@@ -24,6 +24,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: "Compare different ways to take a trip",
     pr: 57,
     changes: [
+      "Chat inside Planning and turn replies into draft paths. Eligible ChatGPT users running Tripboard locally can connect their plan from Ask AI.",
       "Open Planning to branch from any stop, compare dates and prices, and see where connections overlap.",
       "Look up buses and trains with Roadblind, search local transit and hotels, or ask AI to research several paths.",
       "Bring suggestions from your own AI chat or connect a compatible client to a single trip.",

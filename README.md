@@ -78,3 +78,11 @@ Open Planning from a trip (on mobile, use Trip options). Apply `drizzle/0020_pla
 - Roadblind uses public FlixMobility timetables for Europe and North America. [Roadblind sources and agent API](https://roadblind.vercel.app/mcp). Google transit needs geocoding, time zone and routes access. Hotel and place discovery uses the existing place search. Optional `FIRECRAWL_API_KEY` enables web search for the AI team. Search results are leads to check with providers, never guaranteed availability or quotes.
 - Research with the shared OpenRouter setup or an account key runs two specialists and a planner. To use a subscription instead, copy a request from **Research options** into your AI chat and paste the JSON back for review.
 - For clients supporting Streamable HTTP with bearer authentication, use **Connect your AI via MCP**. Configure the displayed server URL and a private `Authorization: Bearer <token>` header in the client. The token belongs to one member and trip, lasts 30 days, and is replaced on regeneration. Revoke it from Planning. Account lists active connections. Use `read_plan`, `roadblind` and `add_paths` to research and append drafts. Clients cannot promote, replace or delete paths. No subscription credentials are collected.
+
+### Chat inside Planning
+
+On a signed-in trip, open **Planning → Ask AI**. Ask follow-ups, then choose **Draft paths** and review before saving. Chat sends up to 12 recent messages and the selected route to the chosen provider. Reloading or switching models clears the conversation. The chat does not verify live fares. Use Research options for live lookups.
+
+For [eligible ChatGPT plans](https://developers.openai.com/siwc/token-sharing-open-source), run Tripboard locally with `npm run dev` over HTTP on localhost or 127.0.0.1 with a port. Choose **Continue with ChatGPT**, approve access and return to the trip. The local server uses a numeric loopback callback, PKCE and verified OpenID tokens. Per-user credentials are kept in owner-only files in `~/.config/tripboard/chatgpt`. **Connections** lets you reauthorize, switch or disconnect accounts. No OpenAI API key is needed for this mode.
+
+Hosted deployments use free models or saved API keys. OpenAI requires separate approval for remotely hosted ChatGPT plan access. No local credential is uploaded to a hosted Tripboard server.
