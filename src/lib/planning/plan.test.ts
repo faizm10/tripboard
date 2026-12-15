@@ -36,3 +36,14 @@ it("rejects unsafe sources and reversed dates", () => {
   for (const patch of [{ source: "javascript:alert(1)" }, { end: "2027-05-09" }])
     expect(treeSchema.safeParse([{ ...nodes[0], ...patch }]).success).toBe(false);
 });
+
+import { parsePaths } from "./plan";
+import { stamp } from "./research";
+it("rolls an overnight timetable into the new year", () => {
+  expect(stamp("2026-12-31", 1510)).toEqual(["2027-01-01", "01:10"]);
+});
+it("requires attribution for imported prices and ignores injected ids", () => {
+  expect(() => parsePaths(JSON.stringify([[flight]]))).toThrow();
+  const input = { ...flight, id: "ignored", source: "https://example.org", checked: "2026-12-15" };
+  expect(parsePaths(JSON.stringify([[input]]))[0][0]).not.toHaveProperty("id");
+});

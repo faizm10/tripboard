@@ -1,4 +1,4 @@
-import { createOpenRouter } from "@openrouter/ai-sdk-provider";
+import { chooseModel } from "@/lib/assistant/choose-model";
 import {
   APICallError,
   convertToModelMessages,
@@ -11,9 +11,7 @@ import {
 } from "ai";
 import { z } from "zod";
 import { assistantInstructions } from "@/lib/assistant/context";
-import { getApiKey } from "@/lib/assistant/api-keys";
-import { assistantModels } from "@/lib/assistant/models";
-import { ownKeyModel, ownKeyProviderOptions, portableHistory, redactKeys } from "@/lib/assistant/own-key-model";
+import { ownKeyProviderOptions, portableHistory, redactKeys } from "@/lib/assistant/own-key-model";
 import { timeoutsAsErrors } from "@/lib/assistant/stream-timeouts";
 import { ASSISTANT_PROVIDERS, PROVIDER_INFO, resolveModel, type AssistantProvider, type OwnKeyProvider } from "@/lib/assistant/providers";
 import { getSaveConversations, recordUsage, saveConversation } from "@/lib/assistant/store";
@@ -73,20 +71,6 @@ function friendlyOwnKeyError(error: unknown, provider: OwnKeyProvider, modelId: 
 function friendlyError(error: unknown, provider: AssistantProvider, modelId: string) {
   const cause = underlyingError(error);
   return provider === "free" ? friendlyFreeError(cause) : friendlyOwnKeyError(cause, provider, modelId);
-}
-
-async function chooseModel(provider: AssistantProvider, modelId: string, userId: string) {
-  if (provider === "free") {
-    const apiKey = process.env.OPENROUTER_API_KEY;
-    if (!apiKey) return { error: "The trip assistant isn't set up yet. Add OPENROUTER_API_KEY.", status: 503 };
-    const models = assistantModels();
-    const openrouter = createOpenRouter({ apiKey, appName: "Tripboard", appUrl: "https://usetripboard.vercel.app" });
-    // OpenRouter walks `models` in order when one is rate limited or retired.
-    return { languageModel: openrouter.chat(models[0], { models }) };
-  }
-  const apiKey = await getApiKey(userId, provider);
-  if (!apiKey) return { error: `Add your ${PROVIDER_INFO[provider].name} key on your account page, or switch to the free models.`, status: 400 };
-  return { languageModel: ownKeyModel(provider, apiKey, modelId) };
 }
 
 export async function POST(request: Request) {

@@ -141,3 +141,21 @@ export function summary(path: PlanNode[], first = "", last = "") {
     warnings,
   };
 }
+
+export const proposals = z.array(z.array(optionSchema).min(1).max(12)).min(1).max(6);
+export const instructions =
+  "Return only a JSON array of alternative paths. Each path is an array of stops in order. Each stop needs title, kind (Flight, Transit, Hotel, Place or Idea), currency (ISO uppercase). Optional fields: location, start and end (YYYY-MM-DD), time and arrival (HH:mm with matching dates), minutes (elapsed travel), amount (total, never nightly), source (http URL), checked (YYYY-MM-DD), note. Omit unknown fields. Include a source and date checked for each price. Never invent fares, schedules or sources. Up to 6 paths of 12 stops.";
+export function parsePaths(text: string) {
+  const paths = proposals.parse(
+    JSON.parse(
+      text
+        .trim()
+        .replace(/^\x60{3}(?:json)?/i, "")
+        .replace(/\x60{3}$/, ""),
+    ),
+  );
+  if (paths.flat().some((n) => n.amount !== undefined && (!n.source || !n.checked)))
+    throw Error("Missing price source");
+  appendPaths([], null, paths);
+  return paths;
+}
