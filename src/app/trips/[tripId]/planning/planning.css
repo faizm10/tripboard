@@ -1,0 +1,221 @@
+.planning {
+  max-width: 1180px;
+  margin: auto;
+  padding: 0 var(--gutter) 80px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.planning :is(header, .p-bar, h2, .p-actions) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.planning header {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+  justify-content: space-between;
+  font-weight: 600;
+}
+.planning :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--accent-deep);
+}
+.planning button {
+  cursor: pointer;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 9px 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.planning button:hover {
+  border-color: var(--accent);
+}
+.planning button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.planning .p-primary {
+  background: var(--ink);
+  color: var(--paper);
+}
+.planning h1 {
+  font-size: clamp(26px, 4vw, 42px);
+  letter-spacing: -0.05em;
+  font-weight: 650;
+  margin-right: auto;
+}
+.planning h2 {
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+.planning .p-bar {
+  margin: 26px 0 16px;
+}
+.planning [role="status"]:not(:empty) {
+  margin: 12px 0;
+  color: var(--accent-deep);
+}
+.planning .p-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(330px, 37%);
+  gap: 24px;
+  align-items: start;
+}
+.planning :is(section, aside, article, details) {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 20px;
+  min-width: 0;
+}
+.planning .p-tree {
+  background: var(--surface);
+  overflow: auto;
+  max-height: 80vh;
+}
+.planning ul {
+  padding-left: 22px;
+}
+.planning li {
+  position: relative;
+  padding-top: 12px;
+  min-width: 255px;
+}
+.planning li:before {
+  content: "";
+  position: absolute;
+  left: -14px;
+  top: 0;
+  height: 100%;
+  border-left: 2px solid var(--quiet);
+}
+.planning li:last-child:before {
+  height: 41px;
+}
+.planning li:after {
+  content: "";
+  position: absolute;
+  left: -14px;
+  top: 39px;
+  width: 14px;
+  border-top: 2px solid var(--quiet);
+}
+.planning li:has(.p-route):before,
+.planning li:has(.p-route):after {
+  border-color: var(--accent);
+}
+.planning li button {
+  width: 100%;
+  text-align: left;
+  gap: 12px;
+  min-height: 56px;
+}
+.planning li button span {
+  flex: 1;
+  min-width: 0;
+}
+.planning li .p-route {
+  border-color: var(--accent-line);
+}
+.planning li [aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.planning :is(p, small) {
+  color: var(--muted);
+  font-weight: 400;
+  white-space: pre-wrap;
+}
+.planning small {
+  display: block;
+  font-size: 12px;
+  margin-top: 4px;
+}
+.planning p {
+  margin: 10px 0;
+}
+.planning .p-actions {
+  margin: 16px 0 24px;
+  gap: 6px;
+}
+.planning form {
+  display: grid;
+  gap: 12px;
+}
+.planning label {
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 0;
+}
+.planning :is(input, textarea, select) {
+  display: block;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 14px;
+  width: 100%;
+  min-width: 0;
+  margin-top: 4px;
+  font-weight: 400;
+}
+.planning .p-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.planning .p-stats {
+  font-variant-numeric: tabular-nums;
+  margin: 16px 0;
+  padding: 14px;
+  background: var(--surface);
+  border-radius: 10px;
+}
+.planning .p-stats strong {
+  display: block;
+  font-size: 18px;
+}
+.planning .p-warning {
+  color: var(--accent-deep);
+}
+.planning .p-compare {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(310px, 85vw);
+  overflow: auto;
+  gap: 12px;
+  padding-bottom: 12px;
+}
+.planning details {
+  margin-bottom: 16px;
+}
+.planning summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+@media (max-width: 740px) {
+  .planning .p-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .planning .p-tree {
+    max-height: 40vh;
+  }
+  .planning :is(section, aside, article, details) {
+    padding: 12px;
+  }
+  .planning ul {
+    padding-left: 15px;
+  }
+  .planning h1 {
+    width: 100%;
+  }
+  .planning :is(input, textarea, select) {
+    font-size: 16px;
+  }
+}
