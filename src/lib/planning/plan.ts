@@ -107,11 +107,16 @@ export function summary(path: PlanNode[], first = "", last = "") {
         warnings.push(n.title + " falls outside trip dates");
       if (n.start < previous) warnings.push(n.title + " starts out of order");
       previous = n.start;
+      if (n.kind !== "Hotel" && free && n.start < free.slice(0, 10) && !n.time)
+        warnings.push(n.title + " starts before the previous arrival");
       if (n.kind !== "Hotel" && n.time) {
         const start = n.start + "T" + n.time;
         if (start < free) warnings.push(n.title + " overlaps an earlier stop");
         const end = n.end && n.arrival ? n.end + "T" + n.arrival : start;
         if (end < start) warnings.push(n.title + " arrives before departure in local time");
+        if (end > free) free = end;
+      } else if ((n.kind === "Flight" || n.kind === "Transit") && n.end && n.arrival) {
+        const end = n.end + "T" + n.arrival;
         if (end > free) free = end;
       }
       if (n.kind === "Hotel" && n.end) {
@@ -132,6 +137,7 @@ export function summary(path: PlanNode[], first = "", last = "") {
   const days = dates.length ? (Date.parse(dates.at(-1)!) - Date.parse(dates[0])) / 86400000 + 1 : 0;
   const window = first && last ? (Date.parse(last) - Date.parse(first)) / 86400000 + 1 : 0;
   return {
+    totals,
     cost: [...totals].map(([code, cents]) => code + " " + (cents / 100).toFixed(2)).join(" + "),
     unknown,
     minutes,
@@ -158,4 +164,29 @@ export function parsePaths(text: string) {
     throw Error("Missing price source");
   appendPaths([], null, paths);
   return paths;
+}
+
+// Only compare complete, conflict-free paths in the same currency.
+export function highlights(paths: PlanNode[][], first: string, last: string) {
+  const stats = paths.map((path) => summary(path, first, last));
+  const eligible = stats.filter((s) => !s.warnings.length);
+  const priced = eligible.filter((s) => !s.unknown && s.totals.size === 1);
+  const currencies = new Set(priced.flatMap((s) => [...s.totals.keys()]));
+  const timed = eligible.filter((s) => !s.missingTime && s.minutes > 0);
+  const cents = (s: ReturnType<typeof summary>) => [...s.totals.values()][0];
+  return stats.map((s) =>
+    [
+      priced.length > 1 &&
+        currencies.size === 1 &&
+        priced.includes(s) &&
+        priced.every((other) => other === s || cents(other) > cents(s)) &&
+        "Lowest complete price",
+      timed.length > 1 &&
+        timed.includes(s) &&
+        timed.every((other) => other === s || other.minutes > s.minutes) &&
+        "Shortest known travel time",
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  );
 }

@@ -11,6 +11,7 @@ export async function research(userId: string, tripId: string, provider: Assista
   const model = await chooseModel(provider, provider === "free" ? "" : resolveModel(provider), userId);
   if ("error" in model) throw Error("Model unavailable");
   const sources = new Set<string>();
+  const priceSources = new Set<string>();
   let calls = 0;
   const lookup = async <T extends { url?: string; source?: string }>(run: () => Promise<T[]>) => {
     if (++calls > 7) return [];
@@ -18,6 +19,7 @@ export async function research(userId: string, tripId: string, provider: Assista
     results.forEach((r) => {
       const url = r.url || r.source;
       if (url) sources.add(url);
+      if (r.url) priceSources.add(r.url);
     });
     return results;
   };
@@ -55,7 +57,7 @@ export async function research(userId: string, tripId: string, provider: Assista
           inputSchema: routeInput,
           execute: (args) => lookup(() => routes(args)),
         }),
-        web,
+        ...(process.env.FIRECRAWL_API_KEY ? { web } : {}),
       },
     },
     {
@@ -66,7 +68,7 @@ export async function research(userId: string, tripId: string, provider: Assista
           inputSchema: placesInput,
           execute: (args) => lookup(() => venues(args)),
         }),
-        web,
+        ...(process.env.FIRECRAWL_API_KEY ? { web } : {}),
       },
     },
   ];
@@ -95,9 +97,9 @@ export async function research(userId: string, tripId: string, provider: Assista
   });
   const paths = parsePaths(result.text);
   for (const n of paths.flat()) {
+    if (!n.source || !priceSources.has(n.source)) delete n.amount;
     if (!n.source || !sources.has(n.source)) {
       delete n.source;
-      delete n.amount;
       delete n.checked;
     }
   }
