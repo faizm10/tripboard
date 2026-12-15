@@ -6,13 +6,15 @@ export const metadata: Metadata = { title: "Privacy", description: "What Tripboa
 
 export default function PrivacyPage() {
   return (
-    <LegalPage eyebrow="privacy" title="Privacy." updated="November 12, 2026">
+    <LegalPage eyebrow="privacy" title="Privacy." updated="December 15, 2026">
       <p>Tripboard is a small, independent trip planner. This page explains, in plain words, what it keeps about you and why.</p>
 
       <h2>What we store</h2>
       <ul>
         <li><strong>Your account.</strong> When you sign in with Google or email we keep your name, email address and profile photo, plus the session that keeps you signed in.</li>
         <li><strong>Your trips.</strong> Everything you add to a board: places, day plans, notes, the agenda, bookings, expenses, and who you invited.</li>
+        <li><strong>Planning.</strong> Draft paths, notes, prices and sources are shared with the trip members. We store a hash of each connection token and its expiry date.</li>
+        <li><strong>Planning chat.</strong> Messages stay in this tab until you reload or change models. The selected provider receives recent messages, saved cities, travel dates, flights, hotels, places, transit and draft branches. When research is enabled, relevant queries can go to timetable, map, place and web search providers. When you connect a ChatGPT plan locally, this computer stores the account registration and tokens. Disconnecting removes the tokens and requests revocation.</li>
         <li><strong>Assistant chats.</strong> Conversations with the trip assistant are saved to your account so you can come back to them. You can delete them from the assistant&rsquo;s history.</li>
         <li><strong>Your own AI keys</strong>, if you add them. They are encrypted before they are stored and are only used to answer your own assistant requests.</li>
       </ul>
@@ -25,6 +27,7 @@ export default function PrivacyPage() {
         <li><strong>Google</strong> handles &ldquo;Sign in with Google&rdquo;. Tripboard receives only your name, email and photo.</li>
         <li><strong>Google Maps Platform, Mapbox and Foursquare</strong> receive place searches and map locations to show maps, photos, routes and transit times.</li>
         <li><strong>Open-Meteo</strong> receives a trip&rsquo;s location and dates to show the weather.</li>
+        <li><strong>Planning tools.</strong> Roadblind receives city and date searches. Firecrawl receives web searches when enabled. A connected MCP client can read the linked trip’s planning board and add drafts until you revoke access, leave the trip or the token expires after 30 days.</li>
         <li><strong>AI model providers</strong> (through OpenRouter, or OpenAI, Anthropic or Google when you use your own key) receive your message and a summary of the trip you&rsquo;re asking about, so they can answer.</li>
       </ul>
       <p>People you invite to a trip can see and edit that trip.</p>

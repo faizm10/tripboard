@@ -19,6 +19,21 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.54.0",
+    date: "2026-12-15",
+    title: "Compare different ways to take a trip",
+    pr: 57,
+    changes: [
+      "Planning chat can check transit, places and web sources alongside your saved itinerary and alternatives. You can review its sources or turn searches off.",
+      "Leave the departure time blank to search all day. If the timetable has no match, check maps or flights for the same journey.",
+      "Turn replies into draft paths. Eligible ChatGPT users running Tripboard locally can connect their plan from Ask AI.",
+      "Open Planning to branch from any stop, compare dates and prices, and see where connections overlap.",
+      "Look up buses and trains with Roadblind, search local transit and hotels, or ask AI to research several paths.",
+      "Bring suggestions from your own AI chat or connect a compatible client to a single trip.",
+      "Add a chosen path to your agenda and day notes while keeping the other options for later.",
+    ],
+  },
+  {
     version: "0.53.0",
     date: "2026-11-25",
     title: "A clear notice when sign-in is down",

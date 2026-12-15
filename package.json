@@ -1,6 +1,6 @@
 {
   "name": "tripboard",
-  "version": "0.53.0",
+  "version": "0.54.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -17,6 +17,7 @@
     "@ai-sdk/google": "^4.0.114",
     "@ai-sdk/openai": "^4.0.111",
     "@ai-sdk/react": "^4.0.170",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@neon/config": "^1.1.0",
     "@neon/env": "^1.1.6",
     "@neondatabase/auth": "^0.5.0-beta",
@@ -28,6 +29,8 @@
     "class-variance-authority": "^0.7.1",
     "cn": "^0.2.6",
     "drizzle-orm": "^0.45.2",
+    "eventsource-parser": "^3.1.1",
+    "jose": "^6.2.5",
     "lucide-react": "^1.38.0",
     "mapbox-gl": "^3.29.0",
     "next": "16.3.3",
