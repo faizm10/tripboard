@@ -3,10 +3,11 @@ import { useState, useRef, useEffect } from "react";
 import { MessageCircle, ArrowUp, X, GitBranch } from "lucide-react";
 import Markdown from "react-markdown";
 import { PROVIDER_INFO, type OwnKeyProvider } from "@/lib/assistant/providers";
+import type { Source } from "@/lib/planning/chat-research";
 import { parsePaths, type Option, type PlanNode } from "@/lib/planning/plan";
 
 export type ChatAccount = { active?: string; accounts: { client: string; email: string; connected: boolean }[] };
-type Message = { role: "user" | "assistant"; content: string };
+type Message = { role: "user" | "assistant"; content: string; sources?: Source[] };
 const status: Record<string, string> = {
   failed: "ChatGPT didn’t connect. Check plan permissions and try again.",
   connected: "ChatGPT connected.",
@@ -49,6 +50,7 @@ export function PlanningChat({
   const [provider, choose] = useState(account?.active ? "subscription" : "free"),
     [welcome, dismiss] = useState(result === "welcome" && Boolean(account?.active));
   const plan = provider === "subscription";
+  const [research, setResearch] = useState(true);
   const [settings, toggle] = useState(false);
   useEffect(() => {
     if (result) {
@@ -89,7 +91,8 @@ export function PlanningChat({
           provider,
           client: plan ? account?.active : undefined,
           draft,
-          messages: next.slice(-12).map((m) => ({ ...m, content: m.content.slice(0, 12000) })),
+          research,
+          messages: next.slice(-12).map((m) => ({ role: m.role, content: m.content.slice(0, 12000) })),
         }),
         signal: controller.signal,
       });
@@ -103,6 +106,10 @@ export function PlanningChat({
         update(messages);
         return;
       }
+      const header = response.headers.get("X-Planning-Sources");
+      const sources: Source[] = header
+        ? JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(header), (c) => c.charCodeAt(0))))
+        : [];
       const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
       let answer = "";
       while (true) {
@@ -122,7 +129,7 @@ export function PlanningChat({
           " paths for review.\n" +
           paths.map((p) => p.map((n) => n.title).join(" → ")).join("\n");
       }
-      update([...next, { role: "assistant", content: answer }]);
+      update([...next, { role: "assistant", content: answer, sources }]);
     } catch {
       update(messages);
       write(content);
@@ -252,9 +259,23 @@ export function PlanningChat({
                   >
                     {m.content}
                   </Markdown>
+                  {!!m.sources?.length && (
+                    <div className="chat-sources">
+                      <small>Research</small>
+                      {m.sources.map((source, j) =>
+                        source.url ? (
+                          <a key={j} href={source.url} target="_blank" rel="noreferrer">
+                            {source.label} ↗
+                          </a>
+                        ) : (
+                          <small key={j}>{source.label}</small>
+                        ),
+                      )}
+                    </div>
+                  )}
                 </div>
               ))}
-              {pending && <p>{reply || "Thinking…"}</p>}
+              {pending && <p>{reply || (research ? "Checking your trip and relevant sources…" : "Thinking…")}</p>}
               {drafts.length > 0 && current?.id !== draftParent && (
                 <p>Return to the original branch or draft new paths for this selection.</p>
               )}
@@ -319,6 +340,15 @@ export function PlanningChat({
                 )}{" "}
                 · {current ? "After " + current.title : "From the start"}
               </small>
+              <label className="chat-research">
+                <input
+                  type="checkbox"
+                  checked={research}
+                  disabled={pending}
+                  onChange={(e) => setResearch(e.target.checked)}
+                />{" "}
+                Search transit, places and the web
+              </label>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -363,8 +393,11 @@ export function PlanningChat({
                 </div>
               </form>
               <small>
-                Shares trip dates, destination, selected stops and recent chat with this provider. Check live
-                prices in Research. Chat clears on reload or model change.
+                Shares itinerary details, saved options and recent chat with this provider.{" "}
+                {research
+                  ? "Searches may use extra model calls and send queries to Roadblind, Maps and web providers."
+                  : "Using saved trip data only."}{" "}
+                Chat clears on reload or model change.
               </small>
             </div>
           </>

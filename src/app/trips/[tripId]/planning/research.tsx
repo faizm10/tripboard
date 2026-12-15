@@ -26,6 +26,7 @@ export function Research({
     [paths, show] = useState<Option[][]>([]),
     [message, say] = useState(""),
     [pending, wait] = useState(false);
+  const [fallback, setFallback] = useState<{ from: string; to: string; date: string } | null>(null);
   const [question, ask] = useState("");
   const context = JSON.stringify({
     destination: trip.destination,
@@ -39,6 +40,7 @@ export function Research({
   async function search(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const fields = Object.fromEntries(new FormData(e.currentTarget));
+    setFallback(null);
     wait(true);
     say("");
     show([]);
@@ -47,8 +49,11 @@ export function Research({
         mode === "import"
           ? { paths: parsePaths(String(fields.json)) }
           : await lookup(trip.id, mode, { ...fields, prompt });
-      if ("error" in result) say(result.error);
-      else if (!result.paths.length) say("No matches. Try another date or location.");
+      if ("error" in result) {
+        say(result.error);
+        if (mode === "routes")
+          setFallback({ from: String(fields.from), to: String(fields.to), date: String(fields.date) });
+      } else if (!result.paths.length) say("No matches. Try another date or location.");
       else show(result.paths);
     } catch {
       say(
@@ -73,6 +78,7 @@ export function Research({
             disabled={pending}
             value={mode}
             onChange={(e) => {
+              setFallback(null);
               setMode(e.target.value);
               show([]);
               say("");
@@ -182,6 +188,38 @@ export function Research({
         </button>
       </form>
       <p role="status">{message}</p>
+      {fallback && (
+        <div className="p-actions">
+          <a
+            target="_blank"
+            rel="noreferrer"
+            href={
+              "https://www.google.com/maps/dir/?" +
+              new URLSearchParams({
+                api: "1",
+                origin: fallback.from,
+                destination: fallback.to,
+                travelmode: "transit",
+              })
+            }
+          >
+            Check Google Maps ↗
+          </a>
+          <a
+            target="_blank"
+            rel="noreferrer"
+            href={
+              "https://www.google.com/travel/flights?" +
+              new URLSearchParams({
+                q: "Flights from " + fallback.from + " to " + fallback.to + " on " + fallback.date,
+              })
+            }
+          >
+            Check flights ↗
+          </a>
+          <small>Confirm the date in the search results.</small>
+        </div>
+      )}
       {paths.length > 0 && (
         <>
           <p>Review dates and prices before saving. All options remain drafts.</p>

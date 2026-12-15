@@ -10,9 +10,9 @@ export const routeInput = z.object({
   to: place,
   date: z.iso.date(),
   region: z.enum(["eu", "us", "local"]),
-  time: z.iso.time({ precision: -1 }).optional(),
+  time: z.union([z.iso.time({ precision: -1 }), z.literal("")]).optional(),
 });
-const road = "https://roadblind.vercel.app";
+export const road = "https://fernbus.vercel.app";
 async function request(path: string, body?: object) {
   const res = await fetch(road + path, {
     cache: "no-store",
@@ -21,11 +21,12 @@ async function request(path: string, body?: object) {
       ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
       : {}),
   });
-  if (!res.ok) throw Error("Timetable unavailable");
+  if (!res.ok) throw Error("Timetable unavailable. Please try again later.");
   return res.json();
 }
 const cities = z.array(z.object({ id: z.string(), name: z.string(), country: z.string() }));
 const timetable = z.object({
+  nextDate: z.iso.date().nullish(),
   trips: z.array(
     z.object({
       depMin: z.int().nonnegative(),
@@ -85,44 +86,54 @@ export async function routes({ from, to, date, region, time }: z.infer<typeof ro
     );
   }
   const [a, b] = await Promise.all([resolve(from), resolve(to)]);
-  const { trips } = timetable.parse(
+  const { trips, nextDate } = timetable.parse(
     await request("/api/plan", { originId: a.id, destinationId: b.id, date, region }),
   );
-  return trips
-    .filter((t) => !time || stamp(date, t.depMin)[1] >= time)
-    .slice(0, 6)
-    .map((t) => {
-      const [start, departure] = stamp(date, t.depMin),
-        [end, arrival] = stamp(date, t.arrMin);
-      return {
-        title: a.name + " → " + b.name,
-        kind: "Transit",
-        currency: "CAD",
-        start,
-        time: departure,
-        end,
-        arrival,
-        checked,
-        source: road + "/",
-        note:
-          t.legs.map((l) => l.mode + " " + l.routeId + " · " + l.from + " → " + l.to).join("\n") +
-          "\nRoadblind timetable · verify local times and fares with the operator.",
-      };
-    });
+  if (!trips.length)
+    throw Error(
+      "No direct or one-change trip found for " +
+        from +
+        " → " +
+        to +
+        " on " +
+        date +
+        ". " +
+        (nextDate
+          ? "Next scheduled date: " + nextDate + "."
+          : "The schedule may not cover this date or the journey may need more transfers. Try searching in shorter legs."),
+    );
+  const matches = trips.filter((t) => !time || t.depMin >= 1440 || stamp(date, t.depMin)[1] >= time);
+  if (!matches.length) throw Error("No departures after " + time + ". Clear Leave after to see earlier trips.");
+  return matches.slice(0, 6).map((t) => {
+    const [start, departure] = stamp(date, t.depMin),
+      [end, arrival] = stamp(date, t.arrMin);
+    return {
+      title: a.name + " → " + b.name,
+      kind: "Transit",
+      currency: "CAD",
+      start,
+      time: departure,
+      end,
+      arrival,
+      checked,
+      source: road + "/",
+      note:
+        t.legs.map((l) => l.mode + " " + l.routeId + " · " + l.from + " → " + l.to).join("\n") +
+        "\nRoadblind timetable · verify local times and fares with the operator.",
+    };
+  });
 }
 export const placesInput = z.object({ query: place, near: place });
 export async function venues({ query, near }: z.infer<typeof placesInput>): Promise<Option[]> {
   const found = await searchPlaces(query, near);
   if (!found.ok || found.demo) throw Error("Live place search is unavailable.");
-  return found.results
-    .slice(0, 6)
-    .map((p) => ({
-      kind: p.category === "Stay" ? "Hotel" : "Place",
-      title: p.name.slice(0, 120),
-      location: p.address.slice(0, 120),
-      currency: "CAD",
-      source: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(p.name + " " + p.address),
-    }));
+  return found.results.slice(0, 6).map((p) => ({
+    kind: p.category === "Stay" ? "Hotel" : "Place",
+    title: p.name.slice(0, 120),
+    location: p.address.slice(0, 120),
+    currency: "CAD",
+    source: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(p.name + " " + p.address),
+  }));
 }
 export async function webSearch(query: string) {
   const key = process.env.FIRECRAWL_API_KEY;
@@ -133,7 +144,7 @@ export async function webSearch(query: string) {
     headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
     body: JSON.stringify({ query, limit: 4 }),
   });
-  if (!res.ok) return [];
+  if (!res.ok) throw Error("Web search unavailable");
   return z
     .array(z.object({ url: z.httpUrl(), title: z.string(), description: z.string().optional() }))
     .parse((await res.json()).data.web);
