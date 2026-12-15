@@ -73,6 +73,7 @@ import { TransitEditor, TransitRideCard, transitLegs, type TransitDraft } from "
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { EditPlaceDialog, type PlaceEditDraft } from "@/components/trip/edit-place-dialog";
 import { DayWeather, PlaceHours } from "@/components/trip/day-context";
+import { FlightArcMap, validFlightArcs } from "@/components/trip/flight-arc-map";
 import { FlightPlanDialog, JourneyIcon, journeyModeOf, type FlightDraft } from "@/components/trip/flight-plan-dialog";
 import { FinancePanel } from "@/components/trip/finance-panel";
 import { HotelStayDialog, type HotelStayDraft } from "@/components/trip/hotel-stay-dialog";
@@ -1148,6 +1149,15 @@ function JourneyBoard({
   const summary = next
     ? `${sorted.length} ${sorted.length === 1 ? "trip" : "trips"} · ${next.departureAirport} → ${next.arrivalAirport}, ${formatDayHeading(next.plannedDate).date}`
     : "Add flights, trains, or buses, or paste a booking email";
+  const airArcs = validFlightArcs(
+    sorted
+      .filter((flight) => journeyModeOf(flight) === "flight")
+      .map((flight) => ({
+        id: flight.id,
+        from: flight.departureAirport,
+        to: flight.arrivalAirport,
+      })),
+  );
   return (
     <section className={`journey-board${open && sorted.length ? " open" : ""}`} aria-label="Getting there">
       <div className="journey-board-head">
@@ -1170,24 +1180,27 @@ function JourneyBoard({
         </DropdownMenu>
       </div>
       {open && sorted.length ? (
-        <div className="flight-list">
-          {sorted.map((flight) => {
-            const mode = journeyModeOf(flight);
-            return (
-              <button className="flight-strip" key={flight.id} onClick={() => onEdit(flight)} type="button">
-                <span className="flight-strip-icon"><JourneyIcon mode={mode} /></span>
-                <span className="flight-strip-route">
-                  <small>{formatDayHeading(flight.plannedDate).date} · {[flight.airline, flight.flightNumber].filter(Boolean).join(" · ") || mode}</small>
-                  <strong>{flight.departureAirport}<ArrowRight size={14} />{flight.arrivalAirport}</strong>
-                </span>
-                <span className="flight-strip-times">
-                  <strong>{flight.departureTime} <span>→</span> {flight.arrivalTime}</strong>
-                  <small>{flight.plannedDate === flight.arrivalDate ? "Same day" : `Arrives ${formatDayHeading(flight.arrivalDate).date}`}</small>
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <>
+          {airArcs.length ? <FlightArcMap arcs={airArcs} className="journey-flight-map" animate /> : null}
+          <div className="flight-list">
+            {sorted.map((flight) => {
+              const mode = journeyModeOf(flight);
+              return (
+                <button className="flight-strip" key={flight.id} onClick={() => onEdit(flight)} type="button">
+                  <span className="flight-strip-icon"><JourneyIcon mode={mode} /></span>
+                  <span className="flight-strip-route">
+                    <small>{formatDayHeading(flight.plannedDate).date} · {[flight.airline, flight.flightNumber].filter(Boolean).join(" · ") || mode}</small>
+                    <strong>{flight.departureAirport}<ArrowRight size={14} />{flight.arrivalAirport}</strong>
+                  </span>
+                  <span className="flight-strip-times">
+                    <strong>{flight.departureTime} <span>→</span> {flight.arrivalTime}</strong>
+                    <small>{flight.plannedDate === flight.arrivalDate ? "Same day" : `Arrives ${formatDayHeading(flight.arrivalDate).date}`}</small>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </>
       ) : null}
     </section>
   );

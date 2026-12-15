@@ -9,6 +9,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
+import { LandingFlights } from "@/components/site/landing-flights";
 import { LandingMap } from "@/components/site/landing-map";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
@@ -94,6 +95,8 @@ export default async function Home() {
         <div className="lp-shot">
           <LandingMap />
         </div>
+
+        <LandingFlights />
 
         <section className="lp-features" id="features">
           <header className="lp-head">
