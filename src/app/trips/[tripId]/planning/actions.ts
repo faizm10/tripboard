@@ -1,8 +1,13 @@
 "use server";
 import { z } from "zod";
 import { getViewer } from "@/lib/auth";
-import { memberTrip, writeBoard } from "@/lib/planning/store";
-import { treeSchema } from "@/lib/planning/plan";
+import { memberTrip, readBoard, writeBoard } from "@/lib/planning/store";
+import { pathTo, treeSchema } from "@/lib/planning/plan";
+import { sql } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { getDatabase } from "@/lib/db";
+import { AGENDA_MAX_LENGTH } from "@/lib/agenda";
+
 export async function savePlan(id: string, revision: number, input: unknown) {
   const viewer = await getViewer();
   if (
@@ -15,13 +20,6 @@ export async function savePlan(id: string, revision: number, input: unknown) {
     return null;
   return writeBoard(id, z.int().nonnegative().parse(revision), treeSchema.parse(input));
 }
-
-import { sql } from "drizzle-orm";
-import { revalidatePath } from "next/cache";
-import { getDatabase } from "@/lib/db";
-import { readBoard } from "@/lib/planning/store";
-import { pathTo } from "@/lib/planning/plan";
-import { AGENDA_MAX_LENGTH } from "@/lib/agenda";
 
 export async function promote(id: string, revision: number, leaf: string) {
   const viewer = await getViewer();

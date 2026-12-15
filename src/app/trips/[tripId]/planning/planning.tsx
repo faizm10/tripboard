@@ -3,6 +3,8 @@ import { useState, type FormEvent } from "react";
 import { ArrowLeft, GitBranch, Plus, Plane, TrainFront, BedDouble, MapPin, Lightbulb } from "lucide-react";
 import {
   kinds,
+  appendPaths,
+  highlights,
   pathTo,
   summary,
   subtree,
@@ -14,7 +16,7 @@ import {
 import { Connection } from "./connection";
 import { Research } from "./research";
 import type { OwnKeyProvider } from "@/lib/assistant/providers";
-import { appendPaths } from "@/lib/planning/plan";
+
 import { savePlan, promote } from "./actions";
 
 type TripInfo = { id: string; title: string; start: string; end: string; destination: string };
@@ -32,7 +34,10 @@ function Stats({ path, trip }: { path: PlanNode[]; trip: TripInfo }) {
       {s.unknown > 0 && <span>{s.unknown} unpriced</span>}
       <p>
         {s.days ? s.days + " days spanned" : "Dates open"}
-        {s.remaining !== null && s.days > 0 && " · " + s.remaining + " days left in budget"}
+        {s.remaining !== null &&
+          s.days > 0 &&
+          " · " +
+            (s.remaining >= 0 ? s.remaining + " days outside this span" : -s.remaining + " days over trip length")}
       </p>
       <p>
         {Math.floor(s.minutes / 60)}h {s.minutes % 60}m travel
@@ -69,6 +74,13 @@ export function Planning({
   const path = pathTo(nodes, selected),
     current = path.at(-1);
   const leaves = nodes.filter((n) => !nodes.some((c) => c.parent === n.id));
+  const badges = compare
+    ? highlights(
+        leaves.map((n) => pathTo(nodes, n.id)),
+        trip.start,
+        trip.end,
+      )
+    : [];
   function focus(id: string | null) {
     select(id);
     edit(null);
@@ -186,6 +198,7 @@ export function Planning({
           <Plus size={16} /> New path
         </button>
       </div>
+      {selected && <button onClick={() => focus(null)}>Clear selection</button>}
       <Research
         key={selected || "root"}
         trip={trip}
@@ -212,6 +225,7 @@ export function Planning({
             return (
               <article key={leaf.id}>
                 <h2>Path {i + 1}</h2>
+                {badges[i] && <strong className="p-warning">{badges[i]}</strong>}
                 <Stats path={route} trip={trip} />
                 {route.map((n) => (
                   <p key={n.id}>
