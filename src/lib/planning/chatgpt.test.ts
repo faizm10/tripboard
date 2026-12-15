@@ -98,3 +98,18 @@ it("rejects partial streams", async () => {
     ).text(),
   ).rejects.toThrow();
 });
+
+it("captures web citations from a completed subscription search", async () => {
+  const citations = new Map<string, string>();
+  const response = {
+    output: [
+      {
+        type: "message",
+        content: [{ annotations: [{ type: "url_citation", title: "Hotel", url: "https://example.org/hotel" }] }],
+      },
+    ],
+  };
+  const event = JSON.stringify({ type: "response.completed", response });
+  await new Response(chatText(new Response("data: " + event + "\n\n").body!, citations)).text();
+  expect(citations.get("https://example.org/hotel")).toBe("Hotel");
+});

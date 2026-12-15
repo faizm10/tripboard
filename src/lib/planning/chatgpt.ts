@@ -208,6 +208,7 @@ export async function planChat(
   instructions: string,
   input: { role: "user" | "assistant"; content: string }[],
   signal: AbortSignal,
+  citations?: Map<string, string>,
 ) {
   const authorization = "Bearer " + (await access(user, client));
   const catalog = await fetch(resource + "/models", { headers: { authorization }, cache: "no-store", signal });
@@ -220,13 +221,20 @@ export async function planChat(
   const response = await fetch(resource + "/responses", {
     method: "POST",
     headers: { authorization, "Content-Type": "application/json" },
-    body: JSON.stringify({ model, instructions, input, store: false, stream: true }),
+    body: JSON.stringify({
+      model,
+      instructions,
+      input,
+      store: false,
+      stream: true,
+      ...(citations ? { tools: [{ type: "web_search" }] } : {}),
+    }),
     signal,
   });
   if (!response.ok || !response.body) return { status: response.status };
-  return { status: 200, stream: chatText(response.body) };
+  return { status: 200, stream: chatText(response.body, citations) };
 }
-export function chatText(body: NonNullable<Response["body"]>) {
+export function chatText(body: NonNullable<Response["body"]>, citations?: Map<string, string>) {
   let complete = false;
   return body
     .pipeThrough(new TextDecoderStream())
@@ -237,7 +245,22 @@ export function chatText(body: NonNullable<Response["body"]>) {
           if (event.data === "[DONE]") return;
           const data = JSON.parse(event.data);
           if (data.type === "response.output_text.delta") controller.enqueue(data.delta);
-          if (data.type === "response.completed") complete = true;
+          if (data.type === "response.completed") {
+            complete = true;
+            if (citations)
+              for (const item of data.response?.output ?? []) {
+                if (item.type !== "message") continue;
+                for (const part of item.content ?? [])
+                  for (const annotation of part.annotations ?? []) {
+                    if (
+                      annotation.type === "url_citation" &&
+                      typeof annotation.url === "string" &&
+                      typeof annotation.title === "string"
+                    )
+                      citations.set(annotation.url, annotation.title);
+                  }
+              }
+          }
           if (["error", "response.failed", "response.incomplete"].includes(data.type))
             controller.error(new Error("Chat interrupted"));
         },

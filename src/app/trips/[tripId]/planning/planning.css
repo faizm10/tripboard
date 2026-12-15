@@ -317,3 +317,24 @@
 .planning .chat-compose [role="alert"] {
   color: var(--accent-deep);
 }
+.planning .chat-research {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 9px 0;
+}
+.planning .chat-research input {
+  width: auto;
+  margin: 0;
+  accent-color: var(--accent-deep);
+}
+.planning .chat-sources {
+  display: grid;
+  gap: 4px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.planning .chat-sources a {
+  display: block;
+  overflow-wrap: anywhere;
+}

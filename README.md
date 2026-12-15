@@ -81,7 +81,7 @@ Open Planning from a trip (on mobile, use Trip options). Apply `drizzle/0020_pla
 
 ### Chat inside Planning
 
-On a signed-in trip, open **Planning → Ask AI**. Ask follow-ups, then choose **Draft paths** and review before saving. Chat sends up to 12 recent messages and the selected route to the chosen provider. Reloading or switching models clears the conversation. The chat does not verify live fares. Use Research options for live lookups.
+On a signed-in trip, open **Planning → Ask AI**. Ask follow-ups, then choose **Draft paths** and review before saving. Chat sends up to 12 recent messages, trip cities, flights, stays, saved places, rides and draft paths to the chosen provider. The search toggle enables up to four lookups per turn. Local ChatGPT can request web search when Firecrawl is unset and the account supports it. Research uses additional model calls. Reloading or switching models clears the conversation. Check any quoted fares with the operator. Roadblind now redirects to Fernbus, whose published timetable API is used directly.
 
 For [eligible ChatGPT plans](https://developers.openai.com/siwc/token-sharing-open-source), run Tripboard locally with `npm run dev` over HTTP on localhost or 127.0.0.1 with a port. Choose **Continue with ChatGPT**, approve access and return to the trip. The local server uses a numeric loopback callback, PKCE and verified OpenID tokens. Per-user credentials are kept in owner-only files in `~/.config/tripboard/chatgpt`. **Connections** lets you reauthorize, switch or disconnect accounts. No OpenAI API key is needed for this mode.
 

@@ -27,7 +27,13 @@ it("sends the connected plan choice and previews a draft before saving", async (
   const save = vi.fn(async () => true);
   const fetcher = vi
     .fn()
-    .mockResolvedValueOnce(new Response("Consider London."))
+    .mockResolvedValueOnce(
+      new Response("Consider London.", {
+        headers: {
+          "X-Planning-Sources": btoa(JSON.stringify([{ label: "Roadblind", url: "https://fernbus.vercel.app/" }])),
+        },
+      }),
+    )
     .mockResolvedValueOnce(new Response('[[{"title":"London","kind":"Place","currency":"GBP"}]]'));
   vi.stubGlobal("fetch", fetcher);
   render(
@@ -43,10 +49,12 @@ it("sends the connected plan choice and previews a draft before saving", async (
   fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Where?" } });
   fireEvent.click(screen.getByText("Send"));
   await screen.findByText("Consider London.");
+  expect(screen.getByRole("link", { name: /Roadblind/ }).getAttribute("href")).toBe("https://fernbus.vercel.app/");
   expect(JSON.parse(fetcher.mock.calls[0][1].body)).toMatchObject({
     client: "test",
     provider: "subscription",
     draft: false,
+    research: true,
   });
   fireEvent.click(screen.getByText("Draft paths"));
   const button = await screen.findByText("Save path");

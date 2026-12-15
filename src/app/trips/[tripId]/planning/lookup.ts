@@ -27,17 +27,23 @@ export async function lookup(
         .parse(input);
       return { paths: await research(viewer.id, id, provider, prompt) };
     }
+    if (mode === "routes" && !routeInput.safeParse(input).success)
+      return { error: "Enter two locations and a valid date. Leave after is optional." };
     const options =
       mode === "venues" ? await venues(placesInput.parse(input)) : await routes(routeInput.parse(input));
     return { paths: options.map((n) => [n]) };
   } catch (error) {
     if (
       error instanceof Error &&
-      /^(Check the two|No Google|Specify a city|City not found|Live place|Timetable unavailable)/.test(
+      /^(No direct or one-change|No departures after|Check the two|No Google|Specify a city|City not found|Live place|Timetable unavailable)/.test(
         error.message,
       )
     )
       return { error: error.message };
+    if (mode === "routes")
+      return {
+        error: "The transit service couldn’t return a timetable. Try again or check the operator directly.",
+      };
     return {
       error:
         mode === "agents"
