@@ -68,3 +68,13 @@ npm run db:generate
 ```
 
 The database schema lives in `src/lib/db/schema.ts`. Invitation tokens are random, SHA-256 hashed at rest, email-bound, single-use, and expire after seven days.
+
+## Planning
+
+Open Planning from a trip (on mobile, use Trip options). Apply `drizzle/0020_planning.sql` to each database before deploying. Planning shares draft paths with trip members. Writes check the board revision. Reload after another member or client edits the board. The public demo keeps drafts in memory.
+
+- Use **New path**, **Add next stop** and **Add alternative** to try different dates or routes. Enter total costs, including all hotel nights, and actual elapsed travel minutes. Times are local. Check cross-time-zone connections with the operator. Prices are grouped by currency.
+- **Add path to itinerary** appends new stops to the shared agenda and adds notes for days inside the trip. Existing bookings, expenses and trip dates stay unchanged. Later edits to drafts do not update previously added notes.
+- Roadblind uses public FlixMobility timetables for Europe and North America. [Roadblind sources and agent API](https://roadblind.vercel.app/mcp). Google transit needs geocoding, time zone and routes access. Hotel and place discovery uses the existing place search. Optional `FIRECRAWL_API_KEY` enables web search for the AI team. Search results are leads to check with providers, never guaranteed availability or quotes.
+- Research with the shared OpenRouter setup or an account key runs two specialists and a planner. To use a subscription instead, copy a request from **Research options** into your AI chat and paste the JSON back for review.
+- For clients supporting Streamable HTTP with bearer authentication, use **Connect your AI via MCP**. Configure the displayed server URL and a private `Authorization: Bearer <token>` header in the client. The token belongs to one member and trip, lasts 30 days, and is replaced on regeneration. Revoke it from Planning. Account lists active connections. Use `read_plan`, `roadblind` and `add_paths` to research and append drafts. Clients cannot promote, replace or delete paths. No subscription credentials are collected.
