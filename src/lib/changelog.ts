@@ -22,6 +22,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "0.54.0",
     date: "2026-12-15",
     title: "Compare different ways to take a trip",
+    pr: 57,
     changes: [
       "Open Planning to branch from any stop, compare dates and prices, and see where connections overlap.",
       "Look up buses and trains with Roadblind, search local transit and hotels, or ask AI to research several paths.",
