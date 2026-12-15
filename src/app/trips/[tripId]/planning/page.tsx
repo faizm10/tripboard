@@ -1,3 +1,5 @@
+import { getViewer } from "@/lib/auth";
+import { listApiKeys } from "@/lib/assistant/api-keys";
 import { notFound } from "next/navigation";
 import { loadVisibleTrip } from "@/lib/trip-access";
 import { isPersistedTripId } from "@/lib/types";
@@ -10,6 +12,7 @@ export default async function PlanningPage({ params }: { params: Promise<{ tripI
   const trip = await loadVisibleTrip(tripId);
   if (!trip) notFound();
   const demo = !isPersistedTripId(trip.id);
+  const viewer = await getViewer();
   return (
     <Planning
       trip={{
@@ -20,6 +23,8 @@ export default async function PlanningPage({ params }: { params: Promise<{ tripI
         destination: trip.destination,
       }}
       initial={demo ? empty : await readBoard(trip.id)}
+      providers={viewer && !demo ? (await listApiKeys(viewer.id)).map((k) => k.provider) : []}
+      web={Boolean(process.env.FIRECRAWL_API_KEY)}
       demo={demo}
     />
   );

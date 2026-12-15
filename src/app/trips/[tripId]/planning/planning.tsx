@@ -11,6 +11,9 @@ import {
   type Board,
   type PlanNode,
 } from "@/lib/planning/plan";
+import { Research } from "./research";
+import type { OwnKeyProvider } from "@/lib/assistant/providers";
+import { appendPaths } from "@/lib/planning/plan";
 import { savePlan, promote } from "./actions";
 
 type TripInfo = { id: string; title: string; start: string; end: string; destination: string };
@@ -42,7 +45,19 @@ function Stats({ path, trip }: { path: PlanNode[]; trip: TripInfo }) {
     </div>
   );
 }
-export function Planning({ trip, initial, demo }: { trip: TripInfo; initial: Board; demo: boolean }) {
+export function Planning({
+  trip,
+  initial,
+  demo,
+  providers,
+  web,
+}: {
+  providers: OwnKeyProvider[];
+  web: boolean;
+  trip: TripInfo;
+  initial: Board;
+  demo: boolean;
+}) {
   const [board, setBoard] = useState(initial),
     [selected, select] = useState<string | null>(null);
   const [form, edit] = useState<{ parent: string | null; node?: PlanNode } | null>(null);
@@ -170,6 +185,24 @@ export function Planning({ trip, initial, demo }: { trip: TripInfo; initial: Boa
           <Plus size={16} /> New path
         </button>
       </div>
+      <Research
+        key={selected || "root"}
+        trip={trip}
+        path={path}
+        providers={providers}
+        web={web}
+        demo={demo}
+        busy={busy}
+        save={async (paths) => {
+          try {
+            const next = appendPaths(nodes, selected, paths);
+            return await persist(next, next.at(-1)!.id);
+          } catch {
+            say("Check the suggested dates and the 150-option limit.");
+            return false;
+          }
+        }}
+      />
       <div role="status">{notice}</div>
       {compare ? (
         <div className="p-compare">
