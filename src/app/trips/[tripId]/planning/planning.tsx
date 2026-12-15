@@ -11,6 +11,7 @@ import {
   type Board,
   type PlanNode,
 } from "@/lib/planning/plan";
+import { Connection } from "./connection";
 import { Research } from "./research";
 import type { OwnKeyProvider } from "@/lib/assistant/providers";
 import { appendPaths } from "@/lib/planning/plan";
@@ -384,6 +385,11 @@ export function Planning({
               </>
             )}
           </aside>
+        </div>
+      )}
+      {!demo && (
+        <div style={{ marginTop: 20 }}>
+          <Connection id={trip.id} />
         </div>
       )}
     </main>
