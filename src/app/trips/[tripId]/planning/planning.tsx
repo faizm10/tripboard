@@ -13,6 +13,7 @@ import {
   type Board,
   type PlanNode,
 } from "@/lib/planning/plan";
+import { PlanningChat, type ChatAccount } from "./chat";
 import { Connection } from "./connection";
 import { Research } from "./research";
 import type { OwnKeyProvider } from "@/lib/assistant/providers";
@@ -57,7 +58,11 @@ export function Planning({
   demo,
   providers,
   web,
+  account,
+  chatResult,
 }: {
+  account?: ChatAccount;
+  chatResult?: string;
   providers: OwnKeyProvider[];
   web: boolean;
   trip: TripInfo;
@@ -170,6 +175,15 @@ export function Planning({
       </ul>
     );
   }
+  async function savePaths(paths: import("@/lib/planning/plan").Option[][]) {
+    try {
+      const next = appendPaths(nodes, selected, paths);
+      return await persist(next, next.at(-1)!.id);
+    } catch {
+      say("Check suggested dates and the 150-option limit.");
+      return false;
+    }
+  }
   function add(parent: string | null) {
     focus(parent);
     edit({ parent });
@@ -185,6 +199,17 @@ export function Planning({
       </header>
       <div className="p-bar">
         <h1>Planning</h1>
+        {!demo && (
+          <PlanningChat
+            trip={trip.id}
+            account={account}
+            result={chatResult}
+            providers={providers}
+            current={current}
+            save={savePaths}
+            busy={busy}
+          />
+        )}
         <button
           onClick={() => {
             edit(null);
@@ -207,15 +232,7 @@ export function Planning({
         web={web}
         demo={demo}
         busy={busy}
-        save={async (paths) => {
-          try {
-            const next = appendPaths(nodes, selected, paths);
-            return await persist(next, next.at(-1)!.id);
-          } catch {
-            say("Check the suggested dates and the 150-option limit.");
-            return false;
-          }
-        }}
+        save={savePaths}
       />
       <div role="status">{notice}</div>
       {compare ? (
