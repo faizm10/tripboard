@@ -3,6 +3,7 @@ import {
   boolean,
   date,
   doublePrecision,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -351,3 +352,20 @@ export const assistantUsage = pgTable(
   },
   (table) => [index("assistant_usage_user_created_idx").on(table.userId, table.createdAt)],
 );
+
+export const tripPlans = pgTable("trip_plans", {
+  tripId: uuid("trip_id").primaryKey().references(() => trips.id, { onDelete: "cascade" }),
+  revision: integer("revision").notNull().default(0),
+  nodes: jsonb("nodes").notNull().default([]),
+  applied: jsonb("applied").$type<string[]>().notNull().default([]),
+});
+
+export const planningConnections = pgTable("planning_connections", {
+  tripId: uuid("trip_id").notNull(),
+  userId: text("user_id").notNull(),
+  tokenHash: text("token_hash").unique().notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+}, (table) => [
+  primaryKey({columns: [table.tripId, table.userId]}),
+  foreignKey({columns:[table.tripId, table.userId], foreignColumns:[tripMembers.tripId, tripMembers.userId]}).onDelete("cascade"),
+]);

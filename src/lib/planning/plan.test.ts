@@ -1,0 +1,38 @@
+import { expect, it } from "vitest";
+import { appendPaths, duplicate, pathTo, summary, subtree, treeSchema, type Option } from "./plan";
+const flight: Option = {
+  kind: "Flight",
+  title: "YYZ → LHR",
+  currency: "CAD",
+  amount: 480,
+  start: "2027-05-10",
+  end: "2027-05-11",
+  time: "22:00",
+  arrival: "10:00",
+  minutes: 420,
+};
+const nodes = appendPaths([], null, [
+  [flight, { kind: "Transit", title: "Train", start: "2027-05-11", time: "09:00", amount: 40, currency: "GBP" }],
+  [flight],
+]);
+it("isolates branches and rewires copies", () => {
+  const copies = duplicate(nodes, nodes[0].id);
+  expect(pathTo([...nodes, ...copies], copies[1].id)).toEqual(copies);
+  expect(subtree(nodes, nodes[0].id)).toEqual(nodes.slice(0, 2));
+  expect(treeSchema.safeParse(nodes.slice(1)).success).toBe(false);
+  expect(treeSchema.safeParse([...nodes, nodes[0]]).success).toBe(false);
+});
+it("keeps currencies separate and flags a connection before landing", () => {
+  expect(summary(nodes.slice(0, 2), "2027-05-10", "2027-05-14")).toMatchObject({
+    days: 2,
+    remaining: 3,
+    cost: "CAD 480.00 + GBP 40.00",
+    minutes: 420,
+    missingTime: 1,
+    warnings: ["Train overlaps an earlier stop"],
+  });
+});
+it("rejects unsafe sources and reversed dates", () => {
+  for (const patch of [{ source: "javascript:alert(1)" }, { end: "2027-05-09" }])
+    expect(treeSchema.safeParse([{ ...nodes[0], ...patch }]).success).toBe(false);
+});
