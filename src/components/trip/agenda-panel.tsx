@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CheckSquare, Eye, FileText, Heading2, Link2, List, Pencil, Sparkles } from "lucide-react";
+import { BedDouble, Check, CheckSquare, Eye, FileText, Heading2, Link2, List, Pencil, Sparkles } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
@@ -8,13 +8,16 @@ import remarkGfm from "remark-gfm";
 import { updateAgendaBrief } from "@/app/trips/actions";
 import { unwrap } from "@/lib/action-result";
 import { AGENDA_MAX_LENGTH, agendaTemplate, describeLink, taskProgress, toggleTaskAt, wordCount } from "@/lib/agenda";
-import type { Flight, HotelStay, TripAgenda } from "@/lib/types";
+import { agendaHotelEvents } from "@/lib/hotels";
+import type { CityStop, Flight, HotelStay, TripAgenda } from "@/lib/types";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 type Mode = "read" | "edit";
 
 export function AgendaPanel({
   agenda,
+  cities = [],
+  destination = "",
   flights,
   hotels,
   persistable,
@@ -24,6 +27,8 @@ export function AgendaPanel({
   onSaveState,
 }: {
   agenda: TripAgenda;
+  cities?: CityStop[];
+  destination?: string;
   flights: Flight[];
   hotels: HotelStay[];
   persistable: boolean;
@@ -40,6 +45,7 @@ export function AgendaPanel({
   const empty = !document.trim();
   const progress = taskProgress(document);
   const words = wordCount(document);
+  const hotelEvents = agendaHotelEvents(hotels, cities, destination);
 
   const reportDocument = useEffectEvent((value: string) => onChange?.(value));
 
@@ -184,6 +190,22 @@ export function AgendaPanel({
           </span>
         </p>
       </header>
+
+      {hotelEvents.length ? (
+        <section className="agenda-stays" aria-label="Selected stay dates">
+          <h2><BedDouble size={15} /> Stay dates</h2>
+          <p>These check-ins and check-outs come from the selected hotels. Edit a stay on Hotels and this list updates.</p>
+          <ol>
+            {hotelEvents.map((event) => (
+              <li key={event.id}>
+                <strong>{event.kind === "check-in" ? "Check in" : "Check out"}</strong>
+                <span>{new Date(`${event.date}T00:00:00.000Z`).toLocaleDateString("en", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })}</span>
+                <span>{event.title}{event.city ? ` · ${event.city}` : ""}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
 
       {mode === "edit" ? (
         <>

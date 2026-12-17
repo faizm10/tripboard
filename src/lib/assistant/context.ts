@@ -28,7 +28,7 @@ export function describeTrip(trip: Trip) {
 
   if (trip.hotels.length) {
     lines.push("", "Hotels:");
-    for (const hotel of trip.hotels) lines.push(`- ${hotel.name}, ${hotel.address} (${hotel.startDate} to ${hotel.endDate})`);
+    for (const hotel of trip.hotels) lines.push(`- ${hotel.name}, ${hotel.address} (${hotel.startDate} to ${hotel.endDate}${hotel.status ? `, ${hotel.status}` : ""})`);
   }
 
   if (trip.flights.length) {
@@ -65,7 +65,7 @@ export function describeTrip(trip: Trip) {
     for (let day = new Date(`${trip.startDate}T00:00:00Z`); day <= new Date(`${trip.endDate}T00:00:00Z`) && empty.length < 30; day.setUTCDate(day.getUTCDate() + 1)) {
       const iso = day.toISOString().slice(0, 10);
       if (plannedDays.has(iso)) continue;
-      const hotel = trip.hotels.find((stay) => stay.startDate <= iso && stay.endDate >= iso);
+      const hotel = trip.hotels.find((stay) => stay.status !== "shortlisted" && stay.startDate <= iso && stay.endDate >= iso);
       empty.push(`${dayLabel(iso)} (${iso})${hotel ? ` — staying at ${hotel.name}` : ""}`);
     }
     lines.push("", empty.length ? "Days with nothing planned yet:" : "Days with nothing planned yet: none");

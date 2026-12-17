@@ -1,3 +1,4 @@
+import { hotelOnDay, selectedStays } from "@/lib/hotels";
 import type { DayNote, Flight, HotelStay, Place, Trip } from "@/lib/types";
 
 export function addIsoDays(iso: string, days: number) {
@@ -21,12 +22,12 @@ export function buildItinerary(trip: Pick<Trip, "startDate" | "endDate" | "fligh
     for (let date = trip.startDate; date <= trip.endDate && dates.size < 60; date = addIsoDays(date, 1)) dates.add(date);
   }
   for (const flight of trip.flights) dates.add(flight.plannedDate);
-  for (const hotel of trip.hotels) dates.add(hotel.startDate);
+  for (const hotel of selectedStays(trip.hotels)) dates.add(hotel.startDate);
   for (const place of trip.places) if (place.plannedDate) dates.add(place.plannedDate);
   const days = [...dates].sort().map((date) => ({
     date,
     journeys: trip.flights.filter((flight) => flight.plannedDate === date).sort((left, right) => left.departureTime.localeCompare(right.departureTime)),
-    hotel: trip.hotels.find((hotel) => hotel.startDate <= date && hotel.endDate >= date) ?? null,
+    hotel: hotelOnDay(trip.hotels, date),
     places: trip.places.filter((place) => place.plannedDate === date).sort((left, right) => (left.daySortOrder ?? 0) - (right.daySortOrder ?? 0)),
     notes: trip.dayNotes.filter((note) => note.plannedDate === date).sort((left, right) => left.sortOrder - right.sortOrder),
   }));
@@ -71,7 +72,7 @@ export function buildTripCalendar(trip: Trip, origin: string, now = new Date()) 
       `DESCRIPTION:${escapeText([flight.airline, flight.flightNumber].filter(Boolean).join(" ") || "Getting there")}`,
     ]);
   }
-  for (const hotel of trip.hotels) {
+  for (const hotel of selectedStays(trip.hotels)) {
     event(`hotel-${hotel.id}`, [
       `DTSTART;VALUE=DATE:${compactDate(hotel.startDate)}`,
       `DTEND;VALUE=DATE:${compactDate(addIsoDays(hotel.endDate, 1))}`,

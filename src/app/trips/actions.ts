@@ -16,6 +16,8 @@ import {
   addDayNoteSchema,
   addFlightSchema,
   addHotelStaySchema,
+  saveHotelBudgetSchema,
+  selectHotelStaySchema,
   addAgendaItemSchema,
   addPlaceSchema,
   addTripCitySchema,
@@ -155,14 +157,57 @@ async function ensureHotelCity(tripId: string, cityId?: string | null) {
   if (!city) throw new Error("Choose a city on this trip.");
 }
 
-async function ensureHotelDatesAvailable(tripId: string, startDate: string, endDate: string, cityId?: string | null, excludingId?: string) {
+function hotelQuoteValues(data: {
+  status?: "shortlisted" | "planned" | "booked";
+  roomType?: string;
+  guestCount?: number | null;
+  rating?: number | null;
+  reviewCount?: number | null;
+  priceCents?: number | null;
+  currency?: string | null;
+  priceIncludesTaxes?: boolean;
+  cancellationDeadline?: string | null;
+  timezone?: string | null;
+  refundable?: boolean | null;
+  sourceUrl?: string | null;
+  creditCents?: number | null;
+}) {
+  return {
+    ...(data.status ? { status: data.status } : {}),
+    ...(data.roomType !== undefined ? { roomType: data.roomType } : {}),
+    ...(data.guestCount !== undefined ? { guestCount: data.guestCount } : {}),
+    ...(data.rating !== undefined ? { rating: data.rating } : {}),
+    ...(data.reviewCount !== undefined ? { reviewCount: data.reviewCount } : {}),
+    ...(data.priceCents !== undefined ? { priceCents: data.priceCents } : {}),
+    ...(data.currency !== undefined ? { currency: data.currency } : {}),
+    ...(data.priceIncludesTaxes !== undefined ? { priceIncludesTaxes: data.priceIncludesTaxes } : {}),
+    ...(data.cancellationDeadline !== undefined ? { cancellationDeadline: data.cancellationDeadline } : {}),
+    ...(data.timezone !== undefined ? { timezone: data.timezone } : {}),
+    ...(data.refundable !== undefined ? { refundable: data.refundable } : {}),
+    ...(data.sourceUrl !== undefined ? { sourceUrl: data.sourceUrl } : {}),
+    ...(data.creditCents !== undefined ? { creditCents: data.creditCents } : {}),
+  };
+}
+
+async function ensureHotelDatesAvailable(tripId: string, startDate: string, endDate: string, cityId?: string | null, excludingId?: string, status?: string | null) {
+  if (status === "shortlisted") return;
   const db = getDatabase();
   if (!db) return;
-  const stays = await db
-    .select({ id: tripHotels.id, cityId: tripHotels.cityId })
-    .from(tripHotels)
-    .where(and(eq(tripHotels.tripId, tripId), lte(tripHotels.startDate, endDate), gte(tripHotels.endDate, startDate)));
-  if (stays.some((stay) => stay.id !== excludingId && stay.cityId === cityId)) throw new Error("Those dates overlap another hotel in this city.");
+  try {
+    const stays = await db
+      .select({ id: tripHotels.id, cityId: tripHotels.cityId, status: tripHotels.status, startDate: tripHotels.startDate, endDate: tripHotels.endDate })
+      .from(tripHotels)
+      .where(and(eq(tripHotels.tripId, tripId)));
+    const overlap = stays.some((stay) => stay.id !== excludingId && stay.cityId === cityId && stay.status !== "shortlisted" && String(stay.startDate).slice(0, 10) < endDate && startDate < String(stay.endDate).slice(0, 10));
+    if (overlap) throw new Error("Those dates overlap another selected stay in this city.");
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("overlap")) throw error;
+    const stays = await db
+      .select({ id: tripHotels.id, cityId: tripHotels.cityId })
+      .from(tripHotels)
+      .where(and(eq(tripHotels.tripId, tripId), lte(tripHotels.startDate, endDate), gte(tripHotels.endDate, startDate)));
+    if (stays.some((stay) => stay.id !== excludingId && stay.cityId === cityId)) throw new Error("Those dates overlap another hotel in this city.");
+  }
 }
 
 async function ensureAgendaPlace(tripId: string, placeId?: string | null) {
@@ -673,8 +718,19 @@ async function addHotelStayAction(input: unknown) {
   await requireEditor(data.tripId, viewer.id);
   try {
     await ensureHotelCity(data.tripId, optionalValue(data.cityId));
-    await ensureHotelDatesAvailable(data.tripId, data.startDate, data.endDate, optionalValue(data.cityId));
-    const [stay] = await db.insert(tripHotels).values({ ...data, cityId: optionalValue(data.cityId) }).returning({ id: tripHotels.id });
+    await ensureHotelDatesAvailable(data.tripId, data.startDate, data.endDate, optionalValue(data.cityId), undefined, data.status);
+    const [stay] = await db.insert(tripHotels).values({
+      tripId: data.tripId,
+      cityId: optionalValue(data.cityId),
+      name: data.name,
+      address: data.address,
+      longitude: data.longitude,
+      latitude: data.latitude,
+      startDate: data.startDate,
+      endDate: data.endDate,
+      status: data.status ?? "planned",
+      ...hotelQuoteValues(data),
+    }).returning({ id: tripHotels.id });
     await recordChange(data.tripId, viewer, `added ${data.name} as a hotel`);
     return { demo: false, id: stay.id };
   } catch (error) {
@@ -691,10 +747,11 @@ async function updateHotelStayAction(input: unknown) {
   await requireEditor(data.tripId, viewer.id);
   try {
     await ensureHotelCity(data.tripId, optionalValue(data.cityId));
-    await ensureHotelDatesAvailable(data.tripId, data.startDate, data.endDate, optionalValue(data.cityId), data.hotelId);
+    await ensureHotelDatesAvailable(data.tripId, data.startDate, data.endDate, optionalValue(data.cityId), data.hotelId, data.status);
     const [stay] = await db.update(tripHotels).set({
       cityId: optionalValue(data.cityId), name: data.name, address: data.address,
       longitude: data.longitude, latitude: data.latitude, startDate: data.startDate, endDate: data.endDate, updatedAt: new Date(),
+      ...hotelQuoteValues(data),
     }).where(and(eq(tripHotels.id, data.hotelId), eq(tripHotels.tripId, data.tripId))).returning({ id: tripHotels.id });
     if (!stay) throw new Error("This hotel stay could not be updated.");
     await recordChange(data.tripId, viewer, `updated the stay at ${data.name}`);
@@ -717,6 +774,65 @@ async function removeHotelStayAction(input: unknown) {
     return { demo: false };
   } catch (error) {
     if (isHotelSchemaMissing(error)) throw hotelMigrationError();
+    throw error;
+  }
+}
+
+async function selectHotelStayAction(input: unknown) {
+  const viewer = await requireViewer();
+  const data = selectHotelStaySchema.parse(input);
+  const db = getDatabase();
+  if (!db) return { demo: true };
+  await requireEditor(data.tripId, viewer.id);
+  try {
+    const stays = await db.select({
+      id: tripHotels.id, cityId: tripHotels.cityId, status: tripHotels.status, startDate: tripHotels.startDate, endDate: tripHotels.endDate, name: tripHotels.name,
+    }).from(tripHotels).where(eq(tripHotels.tripId, data.tripId));
+    const chosen = stays.find((stay) => stay.id === data.hotelId);
+    if (!chosen) throw new Error("This hotel stay could not be updated.");
+    if (data.selected) {
+      if (chosen.status !== "booked") {
+        await db.update(tripHotels).set({ status: "planned", updatedAt: new Date() }).where(and(eq(tripHotels.id, chosen.id), eq(tripHotels.tripId, data.tripId)));
+      }
+      const chosenStart = String(chosen.startDate).slice(0, 10);
+      const chosenEnd = String(chosen.endDate).slice(0, 10);
+      for (const stay of stays) {
+        if (stay.id === chosen.id || stay.status === "shortlisted" || stay.status === "booked") continue;
+        if ((stay.cityId ?? null) !== (chosen.cityId ?? null)) continue;
+        const start = String(stay.startDate).slice(0, 10);
+        const end = String(stay.endDate).slice(0, 10);
+        if (start < chosenEnd && chosenStart < end) {
+          await db.update(tripHotels).set({ status: "shortlisted", updatedAt: new Date() }).where(and(eq(tripHotels.id, stay.id), eq(tripHotels.tripId, data.tripId)));
+        }
+      }
+      await recordChange(data.tripId, viewer, `selected ${chosen.name}`);
+    } else if (chosen.status !== "booked") {
+      await db.update(tripHotels).set({ status: "shortlisted", updatedAt: new Date() }).where(and(eq(tripHotels.id, chosen.id), eq(tripHotels.tripId, data.tripId)));
+      await recordChange(data.tripId, viewer, `moved ${chosen.name} to the shortlist`);
+    }
+    return { demo: false };
+  } catch (error) {
+    if (isHotelSchemaMissing(error)) throw hotelMigrationError();
+    throw error;
+  }
+}
+
+async function saveHotelBudgetAction(input: unknown) {
+  const viewer = await requireViewer();
+  const data = saveHotelBudgetSchema.parse(input);
+  const db = getDatabase();
+  if (!db) return { demo: true };
+  await requireEditor(data.tripId, viewer.id);
+  try {
+    await db.update(trips).set({
+      hotelBudgetCents: data.hotelBudgetCents,
+      hotelBudgetCurrency: data.hotelBudgetCurrency,
+      updatedAt: new Date(),
+    }).where(eq(trips.id, data.tripId));
+    await recordChange(data.tripId, viewer, "updated the hotel budget");
+    return { demo: false };
+  } catch (error) {
+    if (isHotelSchemaMissing(error) || /hotel_budget/i.test(error instanceof Error ? error.message : String(error))) throw hotelMigrationError();
     throw error;
   }
 }
@@ -1207,6 +1323,8 @@ export async function removeFlight(input: unknown) { return runAction(() => remo
 export async function addHotelStay(input: unknown) { return runAction(() => addHotelStayAction(input)); }
 export async function updateHotelStay(input: unknown) { return runAction(() => updateHotelStayAction(input)); }
 export async function removeHotelStay(input: unknown) { return runAction(() => removeHotelStayAction(input)); }
+export async function selectHotelStay(input: unknown) { return runAction(() => selectHotelStayAction(input)); }
+export async function saveHotelBudget(input: unknown) { return runAction(() => saveHotelBudgetAction(input)); }
 export async function updateAgendaBrief(input: unknown) { return runAction(() => updateAgendaBriefAction(input)); }
 export async function saveAgendaDayNote(input: unknown) { return runAction(() => saveAgendaDayNoteAction(input)); }
 export async function addAgendaItem(input: unknown) { return runAction(() => addAgendaItemAction(input)); }

@@ -108,6 +108,53 @@ function isHotelSchemaMissing(error: unknown) {
   return /trip_hotels|relation .* does not exist|column .* does not exist/i.test(message);
 }
 
+function toHotelStay(hotel: {
+  id: string;
+  cityId: string | null;
+  name: string;
+  address: string;
+  longitude: number;
+  latitude: number;
+  startDate: string | Date;
+  endDate: string | Date;
+  status?: string | null;
+  roomType?: string | null;
+  guestCount?: number | null;
+  rating?: number | null;
+  reviewCount?: number | null;
+  priceCents?: number | null;
+  currency?: string | null;
+  priceIncludesTaxes?: boolean | null;
+  cancellationDeadline?: string | null;
+  timezone?: string | null;
+  refundable?: boolean | null;
+  sourceUrl?: string | null;
+  creditCents?: number | null;
+}): HotelStay {
+  return {
+    id: hotel.id,
+    cityId: hotel.cityId,
+    name: hotel.name,
+    address: hotel.address,
+    coordinates: [Number(hotel.longitude), Number(hotel.latitude)] as [number, number],
+    startDate: asIsoDate(hotel.startDate),
+    endDate: asIsoDate(hotel.endDate),
+    status: hotel.status === "shortlisted" || hotel.status === "booked" ? hotel.status : "planned",
+    roomType: hotel.roomType ?? "",
+    guestCount: hotel.guestCount ?? null,
+    rating: hotel.rating == null ? null : Number(hotel.rating),
+    reviewCount: hotel.reviewCount ?? null,
+    priceCents: hotel.priceCents ?? null,
+    currency: hotel.currency ?? null,
+    priceIncludesTaxes: hotel.priceIncludesTaxes ?? true,
+    cancellationDeadline: hotel.cancellationDeadline ?? null,
+    timezone: hotel.timezone ?? null,
+    refundable: hotel.refundable ?? null,
+    sourceUrl: hotel.sourceUrl ?? null,
+    creditCents: hotel.creditCents ?? null,
+  };
+}
+
 function isUniqueConstraintError(error: unknown) {
   const message = error instanceof Error ? `${error.message} ${error.cause ?? ""}` : String(error);
   return /duplicate key|trip_cities_trip_sort_unique/i.test(message);
@@ -160,6 +207,8 @@ function toTrip(row: {
   dayNotes?: DayNote[];
   flights?: Flight[];
   hotels?: HotelStay[];
+  hotelBudgetCents?: number | null;
+  hotelBudgetCurrency?: string | null;
   agenda?: TripAgenda;
   collaborators?: Collaborator[];
 }): Trip {
@@ -179,6 +228,8 @@ function toTrip(row: {
     dayNotes: row.dayNotes ?? [],
     flights: row.flights ?? [],
     hotels: row.hotels ?? [],
+    hotelBudgetCents: row.hotelBudgetCents ?? null,
+    hotelBudgetCurrency: row.hotelBudgetCurrency ?? null,
     agenda: row.agenda ?? { brief: "", dayNotes: [], items: [] },
     places: Array.from({ length: placeCount }, (_, index) => ({
       id: `${row.id}-place-${index}`,
@@ -309,6 +360,19 @@ export async function getViewerTrip(tripId: string, viewer: TripViewer): Promise
     .where(eq(trips.id, tripId))
     .limit(1);
   if (!row) return null;
+  let hotelBudgetCents: number | null = null;
+  let hotelBudgetCurrency: string | null = null;
+  try {
+    const [budget] = await db
+      .select({ hotelBudgetCents: trips.hotelBudgetCents, hotelBudgetCurrency: trips.hotelBudgetCurrency })
+      .from(trips)
+      .where(eq(trips.id, tripId))
+      .limit(1);
+    hotelBudgetCents = budget?.hotelBudgetCents ?? null;
+    hotelBudgetCurrency = budget?.hotelBudgetCurrency ?? null;
+  } catch (error) {
+    if (!isHotelSchemaMissing(error) && !/hotel_budget/i.test(error instanceof Error ? `${error.message} ${error.cause ?? ""}` : String(error))) throw error;
+  }
   await syncMemberProfile(viewer);
   const members = await db
     .select({
@@ -322,6 +386,8 @@ export async function getViewerTrip(tripId: string, viewer: TripViewer): Promise
   const emails = await emailsByMember(db, [tripId], viewer);
   const trip = toTrip({
     ...row,
+    hotelBudgetCents,
+    hotelBudgetCurrency,
     collaborators: sortPlanners(members).map((member) => toCollaborator(member, viewer, emails.get(`${tripId}:${member.userId}`))),
   });
   let planningSchemaAvailable = true;
@@ -516,14 +582,23 @@ export async function getViewerTrip(tripId: string, viewer: TripViewer): Promise
     const hotels = await db.select({
       id: tripHotels.id, cityId: tripHotels.cityId, name: tripHotels.name, address: tripHotels.address,
       longitude: tripHotels.longitude, latitude: tripHotels.latitude, startDate: tripHotels.startDate, endDate: tripHotels.endDate,
+      status: tripHotels.status, roomType: tripHotels.roomType, guestCount: tripHotels.guestCount, rating: tripHotels.rating,
+      reviewCount: tripHotels.reviewCount, priceCents: tripHotels.priceCents, currency: tripHotels.currency,
+      priceIncludesTaxes: tripHotels.priceIncludesTaxes, cancellationDeadline: tripHotels.cancellationDeadline,
+      timezone: tripHotels.timezone, refundable: tripHotels.refundable, sourceUrl: tripHotels.sourceUrl, creditCents: tripHotels.creditCents,
     }).from(tripHotels).where(eq(tripHotels.tripId, tripId)).orderBy(tripHotels.startDate);
-    trip.hotels = hotels.map((hotel) => ({
-      id: hotel.id, cityId: hotel.cityId, name: hotel.name, address: hotel.address,
-      coordinates: [Number(hotel.longitude), Number(hotel.latitude)] as [number, number],
-      startDate: asIsoDate(hotel.startDate), endDate: asIsoDate(hotel.endDate),
-    }));
+    trip.hotels = hotels.map(toHotelStay);
   } catch (error) {
     if (!isHotelSchemaMissing(error)) throw error;
+    try {
+      const hotels = await db.select({
+        id: tripHotels.id, cityId: tripHotels.cityId, name: tripHotels.name, address: tripHotels.address,
+        longitude: tripHotels.longitude, latitude: tripHotels.latitude, startDate: tripHotels.startDate, endDate: tripHotels.endDate,
+      }).from(tripHotels).where(eq(tripHotels.tripId, tripId)).orderBy(tripHotels.startDate);
+      trip.hotels = hotels.map(toHotelStay);
+    } catch (fallbackError) {
+      if (!isHotelSchemaMissing(fallbackError)) throw fallbackError;
+    }
   }
   try {
     const [agendaRows, agendaDayNotes, agendaItems] = await Promise.all([

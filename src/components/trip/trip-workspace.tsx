@@ -49,6 +49,8 @@ import {
   addDayNote as persistAddDayNote,
   addFlight as persistAddFlight,
   addHotelStay as persistAddHotelStay,
+  saveHotelBudget as persistSaveHotelBudget,
+  selectHotelStay as persistSelectHotelStay,
   addExpense as persistAddExpense,
   addPlace as persistPlace,
   reorderDayPlaces as persistReorderDayPlaces,
@@ -76,6 +78,8 @@ import { DayWeather, PlaceHours } from "@/components/trip/day-context";
 import { FlightPlanDialog, JourneyIcon, journeyModeOf, type FlightDraft } from "@/components/trip/flight-plan-dialog";
 import { FinancePanel } from "@/components/trip/finance-panel";
 import { HotelStayDialog, type HotelStayDraft } from "@/components/trip/hotel-stay-dialog";
+import { HotelQuoteDialog, type HotelQuoteDraft } from "@/components/trip/hotel-quote-dialog";
+import { HotelsPanel } from "@/components/trip/hotels-panel";
 import { ImportBookingDialog } from "@/components/trip/import-booking-dialog";
 import { ActivityBanner, ActivityMenu, useTripActivity } from "@/components/trip/trip-activity";
 import { InviteDialog } from "@/components/trip/invite-dialog";
@@ -86,12 +90,13 @@ import { buildAppleMapsUrl, buildGoogleMapsPlaceUrl, buildGoogleMapsUrl } from "
 import type { MapSuggestion } from "@/lib/assistant/suggestions";
 import type { AssistantPick, ProposedChanges } from "@/lib/assistant/tools";
 import { resolvePersistedPlaceIds } from "@/lib/place-persistence";
+import { hotelOnDay, isSelectedStay, selectStay, shortlistStay } from "@/lib/hotels";
 import { PLACE_CATEGORIES, categoryClass, isPersistedTripId, type CityStop, type DayNote, type Flight, type HotelStay, type JourneyMode, type Place, type PlaceCategory, type RouteStop, type TravelMode, type TransitPlan, type Trip, type TripExpense, type TripFinances, type TripViewer } from "@/lib/types";
 
 type RouteStats = { durationSeconds: number; distanceMeters: number };
 type MobileView = "list" | "map";
 type SaveState = "idle" | "saving" | "saved" | "error";
-type WorkspaceMode = "saved" | "day" | "agenda" | "money";
+type WorkspaceMode = "saved" | "day" | "hotels" | "agenda" | "money";
 
 const categoryIcons = {
   Eat: Utensils,
@@ -156,6 +161,7 @@ export function TripWorkspace({
   const [dayNotes, setDayNotes] = useState(trip.dayNotes);
   const [flights, setFlights] = useState(trip.flights);
   const [hotels, setHotels] = useState(trip.hotels);
+  const [hotelBudgetCents, setHotelBudgetCents] = useState(trip.hotelBudgetCents ?? null);
   const [transitPlans, setTransitPlans] = useState(trip.transitPlans ?? []);
   // Money and Agenda edit their own copies; these keep the latest so switching tabs
   // doesn't lose edits, and the assistant can add to them. `panelVersion` remounts
@@ -190,6 +196,7 @@ export function TripWorkspace({
   const [placeEditor, setPlaceEditor] = useState<Place | null>(null);
   const [flightEditor, setFlightEditor] = useState<{ mode: JourneyMode; flight: Flight | null } | null>(null);
   const [hotelEditor, setHotelEditor] = useState<HotelStay | "new" | null>(null);
+  const [hotelQuoteEditor, setHotelQuoteEditor] = useState<HotelStay | "new" | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [routeMode, setRouteMode] = useState<TravelMode | null>(null);
   const [routeStats, setRouteStats] = useState<RouteStats | null>(null);
@@ -233,9 +240,10 @@ export function TripWorkspace({
     [places, filter, placeQuery],
   );
   const activeHotel = useMemo(() => workspaceMode === "day" && activeDate
-    ? hotels.find((hotel) => hotel.startDate <= activeDate && hotel.endDate >= activeDate) ?? null
+    ? hotelOnDay(hotels, activeDate)
     : null, [activeDate, hotels, workspaceMode]);
-  const mapHotels = useMemo(() => workspaceMode === "day" ? (activeHotel ? [activeHotel] : []) : hotels, [activeHotel, hotels, workspaceMode]);
+  const plannedHotels = useMemo(() => hotels.filter(isSelectedStay), [hotels]);
+  const mapHotels = useMemo(() => workspaceMode === "day" ? (activeHotel ? [activeHotel] : []) : plannedHotels, [activeHotel, plannedHotels, workspaceMode]);
   const mapPlaces = useMemo(() => {
     const scoped = places.filter((place) => placeMatchesQuery(place, placeQuery));
     if (workspaceMode === "day" && placeQuery.trim()) return scoped;
@@ -727,8 +735,34 @@ export function TripWorkspace({
     });
   }
 
-  function saveHotel(draft: HotelStayDraft) {
-    const existing = hotelEditor !== "new" ? hotelEditor : null;
+  function hotelPayload(draft: HotelStayDraft | HotelQuoteDraft) {
+    return {
+      tripId: trip.id,
+      cityId: isUuid(draft.cityId) ? draft.cityId : "",
+      name: draft.name,
+      address: draft.address,
+      longitude: draft.coordinates[0],
+      latitude: draft.coordinates[1],
+      startDate: draft.startDate,
+      endDate: draft.endDate,
+      status: draft.status,
+      roomType: draft.roomType,
+      guestCount: draft.guestCount,
+      rating: draft.rating,
+      reviewCount: draft.reviewCount,
+      priceCents: draft.priceCents,
+      currency: draft.currency,
+      priceIncludesTaxes: draft.priceIncludesTaxes,
+      cancellationDeadline: draft.cancellationDeadline,
+      timezone: draft.timezone,
+      refundable: draft.refundable,
+      sourceUrl: draft.sourceUrl,
+      creditCents: draft.creditCents,
+    };
+  }
+
+  function saveHotel(draft: HotelStayDraft | HotelQuoteDraft, editor: HotelStay | "new" | null = hotelEditor) {
+    const existing = editor && editor !== "new" ? editor : null;
     const previous = hotels;
     if (existing) {
       const next = { ...existing, ...draft };
@@ -736,21 +770,43 @@ export function TripWorkspace({
       if (!persistable || existing.id.startsWith("local-")) return;
       enqueuePersist(async () => {
         try {
-          await unwrap(persistUpdateHotelStay({ tripId: trip.id, hotelId: existing.id, cityId: isUuid(draft.cityId) ? draft.cityId : "", name: draft.name, address: draft.address, longitude: draft.coordinates[0], latitude: draft.coordinates[1], startDate: draft.startDate, endDate: draft.endDate }));
+          await unwrap(persistUpdateHotelStay({ ...hotelPayload({ ...existing, ...draft }), hotelId: existing.id }));
         } catch (error) { setHotels(previous); throw error; }
       });
       return;
     }
     localHotelCounter.current += 1;
-    const next: HotelStay = { id: `local-hotel-${localHotelCounter.current}`, ...draft };
+    const next: HotelStay = { id: `local-hotel-${localHotelCounter.current}`, status: draft.status ?? "planned", ...draft };
     setHotels((current) => [...current, next]);
     if (!persistable) return;
     enqueuePersist(async () => {
       try {
-        const saved = await unwrap(persistAddHotelStay({ tripId: trip.id, cityId: isUuid(draft.cityId) ? draft.cityId : "", name: draft.name, address: draft.address, longitude: draft.coordinates[0], latitude: draft.coordinates[1], startDate: draft.startDate, endDate: draft.endDate }));
+        const saved = await unwrap(persistAddHotelStay(hotelPayload(next)));
         if (!("id" in saved) || !saved.id) return;
         setHotels((current) => current.map((hotel) => hotel.id === next.id ? { ...hotel, id: saved.id } : hotel));
       } catch (error) { setHotels((current) => current.filter((hotel) => hotel.id !== next.id)); throw error; }
+    });
+  }
+
+  function chooseHotel(stay: HotelStay, selected: boolean) {
+    const previous = hotels;
+    setHotels((current) => selected ? selectStay(current, stay.id) : shortlistStay(current, stay.id));
+    if (!persistable || stay.id.startsWith("local-")) return;
+    enqueuePersist(async () => {
+      try {
+        await unwrap(persistSelectHotelStay({ tripId: trip.id, hotelId: stay.id, selected }));
+      } catch (error) { setHotels(previous); throw error; }
+    });
+  }
+
+  function saveHotelBudget(cents: number | null) {
+    const previous = hotelBudgetCents;
+    setHotelBudgetCents(cents);
+    if (!persistable) return;
+    enqueuePersist(async () => {
+      try {
+        await unwrap(persistSaveHotelBudget({ tripId: trip.id, hotelBudgetCents: cents, hotelBudgetCurrency: finances?.currency || trip.hotelBudgetCurrency || "USD" }));
+      } catch (error) { setHotelBudgetCents(previous); throw error; }
     });
   }
 
@@ -841,6 +897,7 @@ export function TripWorkspace({
             <div className="workspace-mode" role="tablist" aria-label="Planning mode">
               <button role="tab" aria-selected={workspaceMode === "saved"} className={workspaceMode === "saved" ? "active" : ""} onClick={() => { setWorkspaceMode("saved"); }} type="button"><Bookmark size={14} /> Saved places</button>
               <button role="tab" aria-selected={workspaceMode === "day"} className={workspaceMode === "day" ? "active" : ""} onClick={() => { setWorkspaceMode("day"); setActiveDate((current) => current ?? planDates[0] ?? null); }} type="button"><CalendarDays size={14} /> Day plan</button>
+              <button role="tab" aria-selected={workspaceMode === "hotels"} className={workspaceMode === "hotels" ? "active" : ""} onClick={() => setWorkspaceMode("hotels")} type="button"><BedDouble size={14} /> Hotels</button>
               <button role="tab" aria-selected={workspaceMode === "agenda"} className={workspaceMode === "agenda" ? "active" : ""} onClick={() => setWorkspaceMode("agenda")} type="button"><FileText size={14} /> Agenda</button>
               <button role="tab" aria-selected={workspaceMode === "money"} className={workspaceMode === "money" ? "active" : ""} onClick={() => setWorkspaceMode("money")} type="button"><Wallet size={14} /> Money</button>
             </div>
@@ -914,7 +971,7 @@ export function TripWorkspace({
             places={places.length}
             tripId={trip.id}
           />
-          {workspaceMode === "money" || workspaceMode === "day" ? null : <JourneyBoard
+          {workspaceMode === "money" || workspaceMode === "day" || workspaceMode === "hotels" ? null : <JourneyBoard
             flights={flights}
             onAdd={(mode) => setFlightEditor({ mode, flight: null })}
             onEdit={(flight) => setFlightEditor({ mode: journeyModeOf(flight), flight })}
@@ -937,7 +994,7 @@ export function TripWorkspace({
                 key={place.id}
               >
                 <div className="itinerary-rail"><span>{number}</span><i /></div>
-                <PlacePhoto fsqPlaceId={place.fsqPlaceId} name={place.name} label={place.category} />
+                <PlacePhoto fsqPlaceId={place.fsqPlaceId} name={place.name} label={place.category} sizes="72px" />
                 <div className="saved-place-copy">
                   <p className="place-kicker">
                     <span className={`category-tag ${categoryClass(place.category)}`}>{place.category}</span>
@@ -996,6 +1053,18 @@ export function TripWorkspace({
               places={places}
               selectedId={selectedId}
             />
+          ) : workspaceMode === "hotels" ? (
+            <HotelsPanel
+              budgetCents={hotelBudgetCents}
+              cities={cities}
+              currency={finances?.currency || trip.hotelBudgetCurrency || "USD"}
+              destination={details.destination}
+              hotels={hotels}
+              onAdd={() => setHotelQuoteEditor("new")}
+              onBudgetChange={saveHotelBudget}
+              onEdit={(hotel) => setHotelQuoteEditor(hotel)}
+              onSelect={chooseHotel}
+            />
           ) : workspaceMode === "money" ? (
             <FinancePanel
               dates={itineraryDates}
@@ -1012,6 +1081,8 @@ export function TripWorkspace({
           ) : (
             <AgendaPanel
               agenda={{ ...trip.agenda, brief: agendaBrief }}
+              cities={cities}
+              destination={details.destination}
               key={`agenda-${panelVersion}`}
               onChange={setAgendaBrief}
               flights={flights}
@@ -1103,7 +1174,8 @@ export function TripWorkspace({
         />
       ) : null}
       {importOpen ? <ImportBookingDialog cities={cities} onAddHotel={saveHotel} onAddJourney={saveFlight} onClose={() => setImportOpen(false)} tripStart={planDates[0]} /> : null}
-      {hotelEditor ? <HotelStayDialog cities={cities} dates={planDates} destination={details.destination} flights={flights} hotel={hotelEditor === "new" ? null : hotelEditor} hotels={hotels} initialDate={activeDate ?? planDates[0] ?? ""} onClose={() => setHotelEditor(null)} onDelete={removeHotel} onSave={saveHotel} /> : null}
+      {hotelEditor ? <HotelStayDialog cities={cities} dates={planDates} destination={details.destination} flights={flights} hotel={hotelEditor === "new" ? null : hotelEditor} hotels={plannedHotels} initialDate={activeDate ?? planDates[0] ?? ""} onClose={() => setHotelEditor(null)} onDelete={removeHotel} onSave={saveHotel} /> : null}
+      {hotelQuoteEditor ? <HotelQuoteDialog cities={cities} currency={finances?.currency || trip.hotelBudgetCurrency || "USD"} dates={planDates.length ? planDates : itineraryDates} destination={details.destination} hotel={hotelQuoteEditor === "new" ? null : hotelQuoteEditor} onClose={() => setHotelQuoteEditor(null)} onDelete={removeHotel} onSave={(draft) => saveHotel(draft, hotelQuoteEditor)} /> : null}
       {inviteOpen ? <InviteDialog demo={!persistable} onClose={() => setInviteOpen(false)} tripId={trip.id} /> : null}
       {logisticsOpen ? (
         <TripLogisticsDialog
@@ -1371,10 +1443,10 @@ function DayPlan({
       .toSorted((left, right) => (left.moment === "departing" ? left.flight.departureTime : left.flight.arrivalTime).localeCompare(right.moment === "departing" ? right.flight.departureTime : right.flight.arrivalTime))
     : [];
   const dayHotel = currentDate
-    ? hotels.find((hotel) => hotel.startDate <= currentDate && hotel.endDate >= currentDate)
+    ? hotelOnDay(hotels, currentDate)
     : null;
   const transitStops: RouteStop[] = [
-    ...hotels.filter((hotel) => currentDate && hotel.startDate <= currentDate && hotel.endDate >= currentDate).map((hotel) => ({ id: `hotel-${hotel.id}`, name: hotel.name, coordinates: hotel.coordinates })),
+    ...(currentDate && hotelOnDay(hotels, currentDate) ? [{ id: `hotel-${hotelOnDay(hotels, currentDate)!.id}`, name: hotelOnDay(hotels, currentDate)!.name, coordinates: hotelOnDay(hotels, currentDate)!.coordinates }] : []),
     ...places
       .filter((place) => place.plannedDate === currentDate)
       .toSorted((left, right) => (left.daySortOrder ?? 0) - (right.daySortOrder ?? 0))
@@ -1750,7 +1822,7 @@ function DayPlaceRow({
       title={place.addedBy ? `Added by ${place.addedBy}` : undefined}
     >
       <span className="day-stop-number">{Number(number) || number}</span>
-      <PlacePhoto fsqPlaceId={place.fsqPlaceId} name={place.name} label={place.category} />
+      <PlacePhoto fsqPlaceId={place.fsqPlaceId} name={place.name} label={place.category} sizes="56px" />
       <div className="day-stop-copy">
         <h2>{place.name}</h2>
         <p className="day-stop-meta">

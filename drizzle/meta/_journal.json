@@ -148,6 +148,13 @@
       "when": 1797371648111,
       "tag": "0020_planning",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797527207489,
+      "tag": "0021_hotel_quotes",
+      "breakpoints": true
     }
   ]
 }

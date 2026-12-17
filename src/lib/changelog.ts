@@ -19,6 +19,26 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.56.0",
+    date: "2026-12-17",
+    title: "A Hotels page for every trip",
+    pr: 59,
+    changes: [
+      "Each trip has a Hotels tab for stays grouped by city, with dates, nights, room, guests, rating, full-stay price, cancellation time, and the source link.",
+      "Planners can shortlist, plan, and compare stays. Selecting a stay never marks it booked.",
+      "A hotels-only budget shows the combined cost of selected stays, leaving backups and unverified credits out, and swapping a backup updates the total.",
+      "The Agenda lists check-in and check-out from the selected hotel records, so later edits update both views without rewriting the rest of the page.",
+    ],
+  },
+  {
+    version: "0.55.0",
+    date: "2026-12-15",
+    title: "Tighter place rows on the board",
+    changes: [
+      "Saved places use smaller photos and less space between the title, note, and date, so more of the list fits on screen.",
+    ],
+  },
+  {
     version: "0.54.0",
     date: "2026-12-15",
     title: "Compare different ways to take a trip",

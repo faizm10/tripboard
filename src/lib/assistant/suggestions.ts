@@ -1,3 +1,4 @@
+import { hotelOnDay, selectedStays } from "@/lib/hotels";
 import type { HotelStay } from "@/lib/types";
 import type { AssistantMessage, AssistantPick } from "@/lib/assistant/tools";
 
@@ -61,8 +62,9 @@ export function formatDistance(meters: number) {
  * day, otherwise whichever hotel is closest.
  */
 export function nearestHotel(coordinates: [number, number], hotels: HotelStay[], day?: string | null) {
-  const onDay = day ? hotels.find((hotel) => hotel.startDate <= day && hotel.endDate >= day) : undefined;
-  const candidates = onDay ? [onDay] : hotels;
+  const selected = selectedStays(hotels);
+  const onDay = day ? hotelOnDay(hotels, day) : undefined;
+  const candidates = onDay ? [onDay] : selected;
   let best: { name: string; meters: number } | null = null;
   for (const hotel of candidates) {
     const meters = distanceMeters(coordinates, hotel.coordinates);
