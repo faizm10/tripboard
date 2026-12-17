@@ -81,8 +81,9 @@ export function agendaTemplate({ title, flights, hotels }: { title: string; flig
     lines.push("- ");
   }
   lines.push("", "## Where we're staying");
-  if (hotels.length) {
-    for (const hotel of hotels.toSorted((a, b) => a.startDate.localeCompare(b.startDate))) {
+  const selected = hotels.filter((hotel) => hotel.status !== "shortlisted");
+  if (selected.length) {
+    for (const hotel of selected.toSorted((a, b) => a.startDate.localeCompare(b.startDate))) {
       lines.push(`- **${hotel.name}**, ${shortDate(hotel.startDate)} to ${shortDate(hotel.endDate)}`);
     }
   } else {

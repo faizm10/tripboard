@@ -187,16 +187,41 @@ const hotelStayFields = {
   latitude: z.number().min(-90).max(90),
   startDate: z.iso.date(),
   endDate: z.iso.date(),
+  status: z.enum(["shortlisted", "planned", "booked"]).optional(),
+  roomType: z.string().trim().max(120).optional(),
+  guestCount: z.number().int().min(1).max(20).nullable().optional(),
+  rating: z.number().min(0).max(10).nullable().optional(),
+  reviewCount: z.number().int().min(0).max(1_000_000).nullable().optional(),
+  priceCents: z.number().int().min(0).max(100_000_000).nullable().optional(),
+  currency: z.string().regex(/^[A-Z]{3}$/).nullable().optional(),
+  priceIncludesTaxes: z.boolean().optional(),
+  cancellationDeadline: z.string().trim().max(32).nullable().optional(),
+  timezone: z.string().trim().max(80).nullable().optional(),
+  refundable: z.boolean().nullable().optional(),
+  sourceUrl: z.string().trim().max(500).nullable().optional(),
+  creditCents: z.number().int().min(0).max(100_000_000).nullable().optional(),
 };
 
 export const addHotelStaySchema = z.object(hotelStayFields).refine((stay) => stay.endDate >= stay.startDate, {
-  message: "The last hotel day must be on or after the first.",
+  message: "Check-out must be on or after check-in.",
   path: ["endDate"],
 });
 
 export const updateHotelStaySchema = addHotelStaySchema.extend({ hotelId: z.string().uuid() });
 
 export const removeHotelStaySchema = z.object({ tripId: z.string().uuid(), hotelId: z.string().uuid() });
+
+export const selectHotelStaySchema = z.object({
+  tripId: z.string().uuid(),
+  hotelId: z.string().uuid(),
+  selected: z.boolean(),
+});
+
+export const saveHotelBudgetSchema = z.object({
+  tripId: z.string().uuid(),
+  hotelBudgetCents: z.number().int().min(0).max(100_000_000).nullable(),
+  hotelBudgetCurrency: z.string().regex(/^[A-Z]{3}$/),
+});
 
 export const updateAgendaBriefSchema = z.object({
   tripId: z.string().uuid(),

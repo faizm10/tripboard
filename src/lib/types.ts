@@ -77,14 +77,35 @@ export type Flight = {
   arrivalTime: string;
 };
 
+export const HOTEL_STAY_STATUSES = ["shortlisted", "planned", "booked"] as const;
+export type HotelStayStatus = (typeof HOTEL_STAY_STATUSES)[number];
+
 export type HotelStay = {
   id: string;
   cityId?: string | null;
   name: string;
   address: string;
   coordinates: [longitude: number, latitude: number];
+  /** Check-in date. */
   startDate: string;
+  /** Check-out date. Nights are the days between check-in and check-out. */
   endDate: string;
+  status?: HotelStayStatus;
+  roomType?: string;
+  guestCount?: number | null;
+  rating?: number | null;
+  reviewCount?: number | null;
+  /** Full-stay price in cents, including taxes and fees when `priceIncludesTaxes` is true. */
+  priceCents?: number | null;
+  currency?: string | null;
+  priceIncludesTaxes?: boolean;
+  /** Local date-time at the property, `YYYY-MM-DDTHH:mm`. */
+  cancellationDeadline?: string | null;
+  timezone?: string | null;
+  refundable?: boolean | null;
+  sourceUrl?: string | null;
+  /** Unverified credits or rewards, stored in cents and excluded from stay totals. */
+  creditCents?: number | null;
 };
 
 export type RouteStop = {
@@ -157,6 +178,9 @@ export type Trip = {
   dayNotes: DayNote[];
   flights: Flight[];
   hotels: HotelStay[];
+  /** Hotels-only budget in cents of `hotelBudgetCurrency`, when the planners have set one. */
+  hotelBudgetCents?: number | null;
+  hotelBudgetCurrency?: string | null;
   agenda: TripAgenda;
   /** Missing until someone opens Money; the workspace starts from the trip members. */
   finances?: TripFinances;
