@@ -22,6 +22,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "0.56.0",
     date: "2026-12-17",
     title: "A Hotels page for every trip",
+    pr: 59,
     changes: [
       "Each trip has a Hotels tab for stays grouped by city, with dates, nights, room, guests, rating, full-stay price, cancellation time, and the source link.",
       "Planners can shortlist, plan, and compare stays. Selecting a stay never marks it booked.",
