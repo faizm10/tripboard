@@ -53,7 +53,7 @@ export async function research(userId: string, tripId: string, provider: Assista
       role: "Transport: research flights, buses, trains and local connections.",
       tools: {
         routes: tool({
-          description: "Roadblind eu or us for cities, local for Google Maps addresses. Use YYYY-MM-DD.",
+          description: "Fernbus eu or us for coaches and trains between cities, local for Google Maps addresses. Use YYYY-MM-DD. No fares.",
           inputSchema: routeInput,
           execute: (args) => lookup(() => routes(args)),
         }),

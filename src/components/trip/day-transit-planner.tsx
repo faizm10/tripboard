@@ -3,9 +3,35 @@
 import { useState } from "react";
 import { ExternalLink, Footprints, MoreHorizontal, Pencil, Plus, Search, TramFront, Trash2, X } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { coachQuery, defaultTransitSource, type TransitSource } from "@/lib/coach-network";
 import { buildGoogleMapsLegUrl } from "@/lib/navigation";
-import type { TransitOption, TransitOptionsResult } from "@/lib/transit-routes";
+import type { TransitOption, TransitOptionsResult, TransitStepSummary } from "@/lib/transit-routes";
 import type { RouteStop, TransitPlan } from "@/lib/types";
+
+export type TransitCity = {
+  id: string;
+  name: string;
+  country: string;
+  startDate?: string | null;
+  endDate?: string | null;
+  sortOrder: number;
+};
+
+const FERNBUS_URL = "https://fernbus.vercel.app/";
+
+export function coachCityPair(cities: TransitCity[], date: string) {
+  const ordered = [...cities].sort((left, right) => left.sortOrder - right.sortOrder);
+  const covering = ordered.find((city) => city.startDate && city.endDate && city.startDate <= date && date <= city.endDate);
+  const from = covering ?? ordered[0];
+  const to = ordered.find((city) => from && city.id !== from.id && city.sortOrder > from.sortOrder) ?? ordered.find((city) => from && city.id !== from.id);
+  return { fromId: from?.id ?? "", toId: to?.id ?? "" };
+}
+
+export function coachOptionNote(option: TransitOption) {
+  const rides = option.steps.filter((step): step is Extract<TransitStepSummary, { kind: "ride" }> => step.kind === "ride");
+  const lines = rides.map((step) => [step.vehicle, step.line, step.from && step.to ? `${step.from} → ${step.to}` : ""].filter(Boolean).join(" · "));
+  return `${lines.join(" · ")} · Fernbus timetable · verify times with the operator. No fares.`.slice(0, 500);
+}
 
 export type TransitDraft = Omit<TransitPlan, "id"> & { id?: string };
 
@@ -47,10 +73,11 @@ export function transitOptionNote(option: TransitOption) {
   return `${lines.join(" → ")} · ${option.minutes} min`;
 }
 
-export function DayTransitPlanner({ date, stops, plans, onSave, onRemove }: {
+export function DayTransitPlanner({ date, stops, plans, cities = [], onSave, onRemove }: {
   date: string;
   stops: RouteStop[];
   plans: TransitPlan[];
+  cities?: TransitCity[];
   onSave: (draft: TransitDraft) => Promise<void>;
   onRemove: (id: string) => Promise<void>;
 }) {
@@ -77,7 +104,7 @@ export function DayTransitPlanner({ date, stops, plans, onSave, onRemove }: {
       {orderedPlans.map((plan) => (
         <TransitRideCard key={plan.id} plan={plan} removing={removingId === plan.id} onEdit={() => setEditor(plan)} onRemove={() => void remove(plan.id)} />
       ))}
-      {editor ? <TransitEditor key={editor === "new" ? "new" : editor.id} date={date} plan={editor === "new" ? null : editor} stops={stops} onCancel={() => setEditor(null)} onSave={async (draft) => { await onSave(draft); setEditor(null); }} /> : null}
+      {editor ? <TransitEditor key={editor === "new" ? "new" : editor.id} cities={cities} date={date} plan={editor === "new" ? null : editor} stops={stops} onCancel={() => setEditor(null)} onSave={async (draft) => { await onSave(draft); setEditor(null); }} /> : null}
       {error ? <p className="form-error" role="alert">{error}</p> : null}
     </section>
   );
@@ -96,6 +123,7 @@ export function TransitRideCard({ plan, removing, onEdit, onRemove }: {
         <strong className="transit-leg-route">{plan.from.name} → {plan.to.name}</strong>
         <span className="transit-leg-meta">
           <span>{plan.departureTime ? `Leave around ${plan.departureTime}` : "Any time"}</span>
+          {plan.note.includes("Fernbus timetable") ? <a href={FERNBUS_URL} target="_blank" rel="noreferrer">Timetable <ExternalLink size={12} /></a> : null}
           <a href={buildGoogleMapsLegUrl(plan.from, plan.to, "transit")} target="_blank" rel="noreferrer">Directions <ExternalLink size={12} /></a>
         </span>
         {plan.note ? <p>{plan.note}</p> : null}
@@ -110,10 +138,11 @@ export function TransitRideCard({ plan, removing, onEdit, onRemove }: {
   );
 }
 
-export function TransitEditor({ date, plan, stops, initialFromId = "", initialToId = "", onSave, onCancel }: {
+export function TransitEditor({ date, plan, stops, cities = [], initialFromId = "", initialToId = "", onSave, onCancel }: {
   date: string;
   plan: TransitPlan | null;
   stops: RouteStop[];
+  cities?: TransitCity[];
   initialFromId?: string;
   initialToId?: string;
   onSave: (draft: TransitDraft) => Promise<void>;
@@ -131,31 +160,47 @@ export function TransitEditor({ date, plan, stops, initialFromId = "", initialTo
   const from = options.find((stop) => stop.id === fromId);
   const to = options.find((stop) => stop.id === toId);
   const valid = Boolean(from && to && from.id !== to.id);
-  const [lookup, setLookup] = useState<{ key: string; status: "loading" | "error" } | ({ key: string; status: "done" } & TransitOptionsResult) | null>(null);
-  const lookupKey = `${fromId}|${toId}|${departureTime}`;
+  const pair = coachCityPair(cities, date);
+  const [source, setSource] = useState<TransitSource>(cities.length < 2 ? "local" : defaultTransitSource(cities.map((city) => city.country)));
+  const [fromCityId, setFromCityId] = useState(pair.fromId);
+  const [toCityId, setToCityId] = useState(pair.toId);
+  const resolvedFromId = cities.some((city) => city.id === fromCityId) ? fromCityId : pair.fromId;
+  const resolvedToId = cities.some((city) => city.id === toCityId) && toCityId !== resolvedFromId ? toCityId : pair.toId;
+  const fromCity = cities.find((city) => city.id === resolvedFromId);
+  const toCity = cities.find((city) => city.id === resolvedToId);
+  const coach = source !== "local";
+  const coachReady = !coach || Boolean(fromCity && toCity && fromCity.id !== toCity.id);
+  const [lookup, setLookup] = useState<{ key: string; status: "loading" } | { key: string; status: "error"; message: string } | ({ key: string; status: "done" } & TransitOptionsResult) | null>(null);
+  const lookupKey = `${source}|${fromId}|${toId}|${resolvedFromId}|${resolvedToId}|${departureTime}`;
   const shownLookup = lookup?.key === lookupKey ? lookup : null;
 
   async function findOptions() {
-    if (!from || !to || !valid) return;
+    if (!from || !to || !valid || !coachReady) return;
     const key = lookupKey;
     setLookup({ key, status: "loading" });
     try {
       const response = await fetch("/api/routes/transit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ from: from.coordinates, to: to.coordinates, date, departureTime }),
+        body: JSON.stringify(coach && fromCity && toCity
+          ? { source: "fernbus", region: source, from: coachQuery(fromCity.name, fromCity.country), to: coachQuery(toCity.name, toCity.country), date, departureTime }
+          : { from: from.coordinates, to: to.coordinates, date, departureTime }),
       });
-      if (!response.ok) throw new Error("Transit lookup failed");
-      setLookup({ key, status: "done", ...(await response.json() as TransitOptionsResult) });
+      const body = await response.json().catch(() => null) as (TransitOptionsResult & { error?: string }) | null;
+      if (!response.ok) {
+        setLookup({ key, status: "error", message: body?.error ?? "" });
+        return;
+      }
+      setLookup({ key, status: "done", ...(body as TransitOptionsResult) });
     } catch {
-      setLookup({ key, status: "error" });
+      setLookup({ key, status: "error", message: "" });
     }
   }
 
   function chooseOption(option: TransitOption) {
     const leave = toTimeInput(option.departs);
     if (leave && shownLookup?.status === "done" && shownLookup.timedForTrip) setDepartureTime(leave);
-    setNote(transitOptionNote(option));
+    setNote(coach ? coachOptionNote(option) : transitOptionNote(option));
   }
 
   async function submit(event: React.FormEvent) {
@@ -173,20 +218,33 @@ export function TransitEditor({ date, plan, stops, initialFromId = "", initialTo
       <fieldset disabled={saving}>
         <legend className="sr-only">Choose your transit ride</legend>
         <div className="transit-editor-heading"><strong>{plan ? "Edit ride" : "Where will you take transit?"}</strong><button className="place-menu-trigger" aria-label="Cancel transit plan" onClick={onCancel} type="button"><X size={18} /></button></div>
+        <div className="transit-source" role="group" aria-label="Transit network">
+          <button type="button" aria-pressed={source === "local"} className={source === "local" ? "active" : ""} onClick={() => setSource("local")}>Around this city</button>
+          <button type="button" aria-pressed={source === "eu"} className={source === "eu" ? "active" : ""} disabled={cities.length < 2} onClick={() => setSource("eu")}>Europe</button>
+          <button type="button" aria-pressed={source === "us"} className={source === "us" ? "active" : ""} disabled={cities.length < 2} onClick={() => setSource("us")}>North America</button>
+        </div>
+        {cities.length < 2 ? <p className="transit-help">Add at least two cities to look up a coach or train.</p> : null}
         <p className="transit-help">Places and hotel stays for this day, in itinerary order.</p>
         {plan && (!from || !to) ? <p className="transit-help" role="status">A saved stop is no longer planned for this day. Choose a replacement before saving.</p> : null}
+        {coach && cities.length >= 2 ? (
+          <>
+            <label>Coach from<select aria-label="Coach from" value={resolvedFromId} onChange={(event) => { const nextFrom = event.target.value; setFromCityId(nextFrom); if (nextFrom === resolvedToId) setToCityId(cities.find((city) => city.id !== nextFrom)?.id ?? ""); }}>{cities.map((city) => <option key={city.id} value={city.id}>{city.name}</option>)}</select></label>
+            <label>Coach to<select aria-label="Coach to" value={resolvedToId} onChange={(event) => setToCityId(event.target.value)}>{cities.filter((city) => city.id !== resolvedFromId).map((city) => <option key={city.id} value={city.id}>{city.name}</option>)}</select></label>
+            <p className="transit-help">{source === "eu" ? "FlixBus and FlixTrain between these cities. No fares." : "Greyhound between these cities. No fares."}</p>
+          </>
+        ) : null}
         <label>From<select aria-label="Transit from" value={fromId} onChange={(event) => { setFromId(event.target.value); if (event.target.value === toId) setToId(""); }} required><option value="">Choose a starting point</option>{options.map((stop) => <option key={stop.id} value={stop.id}>{optionLabel(stop)}</option>)}</select></label>
         <label>To<select aria-label="Transit to" value={toId} onChange={(event) => setToId(event.target.value)} required><option value="">Choose a destination</option>{options.filter((stop) => stop.id !== fromId).map((stop) => <option key={stop.id} value={stop.id}>{optionLabel(stop)}</option>)}</select></label>
         <label>Departure time (optional)<input aria-label="Transit departure time" type="time" value={departureTime} onChange={(event) => setDepartureTime(event.target.value)} /></label>
         <label>Note (optional)<input aria-label="Transit note" value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} placeholder="e.g. After lunch, head to the next area" /></label>
         {valid && from && to ? (
           <div className="transit-options">
-            <button className="button button-ghost" disabled={shownLookup?.status === "loading"} onClick={() => void findOptions()} type="button"><Search size={15} /> {shownLookup?.status === "loading" ? "Finding rides…" : "Find transit options"}</button>
-            {shownLookup?.status === "error" ? <p className="transit-help" role="status">Couldn’t load transit options. Compare them in Google Maps instead.</p> : null}
+            <button className="button button-ghost" disabled={shownLookup?.status === "loading" || !coachReady} onClick={() => void findOptions()} type="button"><Search size={15} /> {shownLookup?.status === "loading" ? "Finding rides…" : "Find transit options"}</button>
+            {shownLookup?.status === "error" ? <p className="transit-help" role="status">{shownLookup.message || (coach ? "Couldn’t load the Fernbus timetable." : "Couldn’t load transit options. Compare them in Google Maps instead.")}</p> : null}
             {shownLookup?.status === "done" && !shownLookup.options.length ? <p className="transit-help" role="status">No transit found between these stops.</p> : null}
             {shownLookup?.status === "done" && shownLookup.options.length ? (
               <>
-                <p className="transit-help">{shownLookup.timedForTrip ? `Timetable for ${date}${departureTime ? ` from ${departureTime}` : ""}.` : "Your trip is outside the published timetable, so these times are for today."}</p>
+                <p className="transit-help">{coach ? `Fernbus timetable for ${date}${departureTime ? ` from ${departureTime}` : ""}. No fares.` : shownLookup.timedForTrip ? `Timetable for ${date}${departureTime ? ` from ${departureTime}` : ""}.` : "Your trip is outside the published timetable, so these times are for today."}</p>
                 <ul className="transit-option-list" aria-label="Transit options">
                   {shownLookup.options.map((option, index) => (
                     <li key={index}>
@@ -203,7 +261,7 @@ export function TransitEditor({ date, plan, stops, initialFromId = "", initialTo
                 </ul>
               </>
             ) : null}
-            <a className="transit-compare" href={buildGoogleMapsLegUrl(from, to, "transit")} target="_blank" rel="noreferrer">Compare transit in Google Maps <ExternalLink size={14} /></a>
+            {coach ? <a className="transit-compare" href={FERNBUS_URL} target="_blank" rel="noreferrer">Open the Fernbus timetable <ExternalLink size={14} /></a> : <a className="transit-compare" href={buildGoogleMapsLegUrl(from, to, "transit")} target="_blank" rel="noreferrer">Compare transit in Google Maps <ExternalLink size={14} /></a>}
           </div>
         ) : null}
         {error ? <p className="form-error" role="alert">{error}</p> : null}

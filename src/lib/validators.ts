@@ -262,12 +262,25 @@ export const directionsSchema = z.object({
 
 const coordinateField = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]);
 
-export const transitOptionsSchema = z.object({
-  from: coordinateField,
-  to: coordinateField,
+const transitWhen = {
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   departureTime: z.union([z.literal(""), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)]),
-});
+};
+
+export const transitOptionsSchema = z.union([
+  z.object({
+    source: z.literal("fernbus"),
+    region: z.enum(["eu", "us"]),
+    from: z.string().trim().min(1).max(100),
+    to: z.string().trim().min(1).max(100),
+    ...transitWhen,
+  }),
+  z.object({
+    from: coordinateField,
+    to: coordinateField,
+    ...transitWhen,
+  }),
+]);
 
 const tripIdField = { tripId: z.string().uuid() };
 export const inviteTokenSchema = z.string().trim().min(20).max(160);

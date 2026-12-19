@@ -395,7 +395,7 @@ export function PlanningChat({
               <small>
                 Shares itinerary details, saved options and recent chat with this provider.{" "}
                 {research
-                  ? "Searches may use extra model calls and send queries to Roadblind, Maps and web providers."
+                  ? "Searches may use extra model calls and send queries to Fernbus, Maps and web providers."
                   : "Using saved trip data only."}{" "}
                 Chat clears on reload or model change.
               </small>

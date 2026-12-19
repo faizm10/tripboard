@@ -86,7 +86,7 @@ export function Research({
           >
             {!demo && (
               <>
-                <option value="routes">Roadblind or Google transit</option>
+                <option value="routes">Fernbus or Google transit</option>
                 <option value="venues">Hotels and places</option>
                 <option value="agents">AI research team</option>
               </>
@@ -99,8 +99,8 @@ export function Research({
             <label>
               Network
               <select name="region">
-                <option value="eu">Roadblind · Europe</option>
-                <option value="us">Roadblind · North America</option>
+                <option value="eu">Fernbus · Europe</option>
+                <option value="us">Fernbus · North America</option>
                 <option value="local">Google Maps · local transit</option>
               </select>
             </label>
@@ -123,7 +123,7 @@ export function Research({
               </label>
             </div>
             <small>
-              Roadblind uses FlixMobility schedules (ODbL). No live fares. Google Maps uses 09:00 if the time is
+              Fernbus uses FlixBus and FlixTrain in Europe and Greyhound in North America (ODbL). No live fares. Google Maps uses 09:00 if the time is
               blank.
             </small>
           </>

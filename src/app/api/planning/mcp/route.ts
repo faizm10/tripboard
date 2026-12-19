@@ -27,7 +27,7 @@ export async function POST(request: Request) {
   server.registerTool(
     "roadblind",
     {
-      description: "Look up scheduled buses and trains. Use eu for Europe and us for North America. No fares.",
+      description: "Look up Fernbus coaches and trains. Use eu for Europe and us for North America. No fares.",
       inputSchema: routeInput.extend({ region: z.enum(["eu", "us"]) }),
     },
     async (args) => {

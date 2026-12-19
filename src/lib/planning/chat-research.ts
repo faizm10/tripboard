@@ -114,7 +114,7 @@ export async function runSearches(searches: Search[], nativeWeb?: (query: string
         search.type === "route"
           ? search.region === "local"
             ? "Google Maps"
-            : "Roadblind"
+            : "Fernbus"
           : search.type === "places"
             ? "Place search"
             : "Web search";
@@ -151,7 +151,7 @@ export async function runSearches(searches: Search[], nativeWeb?: (query: string
           sources: [
             {
               label: label + (noMatch ? " · no matches" : " · unavailable"),
-              url: label === "Roadblind" ? road : undefined,
+              url: label === "Fernbus" ? road : undefined,
             },
           ],
         };

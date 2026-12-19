@@ -1701,6 +1701,7 @@ function DayPlan({
                     <div className="transit-leg-editor">
                       <TransitEditor
                         key={`${transitDraft.fromId}-${transitDraft.toId}-${transitDraft.plan?.id ?? "new"}`}
+                        cities={cities}
                         date={currentDate}
                         initialFromId={transitDraft.fromId}
                         initialToId={transitDraft.toId}

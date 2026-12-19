@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { googleGeocode } from "@/lib/google-maps";
-import { googleTransitOptions } from "@/lib/transit-routes";
+import { googleTransitOptions, type TransitOptionsResult } from "@/lib/transit-routes";
 import { searchPlaces } from "@/lib/place-search";
 import type { Option } from "./plan";
 
@@ -39,6 +39,66 @@ export function stamp(date: string, minutes: number) {
   const iso = new Date(Date.parse(date) + minutes * 60000).toISOString();
   return [iso.slice(0, 10), iso.slice(11, 16)];
 }
+type CoachQuery = { from: string; to: string; date: string; region: "eu" | "us"; time?: string };
+async function resolveCity(q: string, region: "eu" | "us") {
+  const [name, country] = q.split(",").map((s) => s.trim());
+  const matches = cities
+    .parse(await request("/api/places?" + new URLSearchParams({ q: name, region })))
+    .filter((c) => !country || c.country.toLowerCase() === country.toLowerCase());
+  const exact = matches.filter((c) => c.name.toLowerCase() === name.toLowerCase());
+  if (exact.length === 1) return exact[0];
+  if (matches.length === 1) return matches[0];
+  throw Error(
+    matches.length
+      ? "Specify a city and country code, e.g. " +
+          matches
+            .slice(0, 3)
+            .map((c) => c.name + ", " + c.country)
+            .join(" or ")
+      : "City not found in this network: " + q,
+  );
+}
+async function coachTrips({ from, to, date, region, time }: CoachQuery) {
+  const [a, b] = await Promise.all([resolveCity(from, region), resolveCity(to, region)]);
+  const { trips, nextDate } = timetable.parse(
+    await request("/api/plan", { originId: a.id, destinationId: b.id, date, region }),
+  );
+  if (!trips.length)
+    throw Error(
+      "No direct or one-change trip found for " +
+        from +
+        " → " +
+        to +
+        " on " +
+        date +
+        ". " +
+        (nextDate
+          ? "Next scheduled date: " + nextDate + "."
+          : "The schedule may not cover this date or the journey may need more transfers. Try searching in shorter legs."),
+    );
+  const matches = trips.filter((t) => !time || t.depMin >= 1440 || stamp(date, t.depMin)[1] >= time);
+  if (!matches.length) throw Error("No departures after " + time + ". Clear Leave after to see earlier trips.");
+  return { from: a, to: b, trips: matches.slice(0, 6) };
+}
+export async function fernbusTransitOptions(input: CoachQuery): Promise<TransitOptionsResult> {
+  const { trips } = await coachTrips(input);
+  return {
+    timedForTrip: true,
+    options: trips.map((trip) => ({
+      minutes: Math.max(1, trip.arrMin - trip.depMin),
+      departs: stamp(input.date, trip.depMin)[1],
+      arrives: stamp(input.date, trip.arrMin)[1],
+      transfers: Math.max(0, trip.legs.length - 1),
+      steps: trip.legs.map((leg) => ({
+        kind: "ride" as const,
+        line: leg.routeId,
+        vehicle: leg.mode === "train" ? "Train" : "Bus",
+        from: leg.from,
+        to: leg.to,
+      })),
+    })),
+  };
+}
 export async function routes({ from, to, date, region, time }: z.infer<typeof routeInput>): Promise<Option[]> {
   const title = (from + " → " + to).slice(0, 120),
     checked = new Date().toISOString().slice(0, 10);
@@ -67,49 +127,13 @@ export async function routes({ from, to, date, region, time }: z.infer<typeof ro
         .join(" · "),
     }));
   }
-  async function resolve(q: string) {
-    const [name, country] = q.split(",").map((s) => s.trim());
-    const matches = cities
-      .parse(await request("/api/places?" + new URLSearchParams({ q: name, region })))
-      .filter((c) => !country || c.country.toLowerCase() === country.toLowerCase());
-    const exact = matches.filter((c) => c.name.toLowerCase() === name.toLowerCase());
-    if (exact.length === 1) return exact[0];
-    if (matches.length === 1) return matches[0];
-    throw Error(
-      matches.length
-        ? "Specify a city and country code, e.g. " +
-            matches
-              .slice(0, 3)
-              .map((c) => c.name + ", " + c.country)
-              .join(" or ")
-        : "City not found in this network: " + q,
-    );
-  }
-  const [a, b] = await Promise.all([resolve(from), resolve(to)]);
-  const { trips, nextDate } = timetable.parse(
-    await request("/api/plan", { originId: a.id, destinationId: b.id, date, region }),
-  );
-  if (!trips.length)
-    throw Error(
-      "No direct or one-change trip found for " +
-        from +
-        " → " +
-        to +
-        " on " +
-        date +
-        ". " +
-        (nextDate
-          ? "Next scheduled date: " + nextDate + "."
-          : "The schedule may not cover this date or the journey may need more transfers. Try searching in shorter legs."),
-    );
-  const matches = trips.filter((t) => !time || t.depMin >= 1440 || stamp(date, t.depMin)[1] >= time);
-  if (!matches.length) throw Error("No departures after " + time + ". Clear Leave after to see earlier trips.");
-  return matches.slice(0, 6).map((t) => {
+  const { from: origin, to: destination, trips } = await coachTrips({ from, to, date, region, time });
+  return trips.map((t) => {
     const [start, departure] = stamp(date, t.depMin),
       [end, arrival] = stamp(date, t.arrMin);
     return {
-      title: a.name + " → " + b.name,
-      kind: "Transit",
+      title: origin.name + " → " + destination.name,
+      kind: "Transit" as const,
       currency: "CAD",
       start,
       time: departure,
@@ -119,7 +143,7 @@ export async function routes({ from, to, date, region, time }: z.infer<typeof ro
       source: road + "/",
       note:
         t.legs.map((l) => l.mode + " " + l.routeId + " · " + l.from + " → " + l.to).join("\n") +
-        "\nRoadblind timetable · verify local times and fares with the operator.",
+        "\nFernbus timetable · verify times with the operator. No fares.",
     };
   });
 }

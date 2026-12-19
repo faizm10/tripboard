@@ -30,7 +30,7 @@ it("sends the connected plan choice and previews a draft before saving", async (
     .mockResolvedValueOnce(
       new Response("Consider London.", {
         headers: {
-          "X-Planning-Sources": btoa(JSON.stringify([{ label: "Roadblind", url: "https://fernbus.vercel.app/" }])),
+          "X-Planning-Sources": btoa(JSON.stringify([{ label: "Fernbus", url: "https://fernbus.vercel.app/" }])),
         },
       }),
     )
@@ -49,7 +49,7 @@ it("sends the connected plan choice and previews a draft before saving", async (
   fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Where?" } });
   fireEvent.click(screen.getByText("Send"));
   await screen.findByText("Consider London.");
-  expect(screen.getByRole("link", { name: /Roadblind/ }).getAttribute("href")).toBe("https://fernbus.vercel.app/");
+  expect(screen.getByRole("link", { name: /Fernbus/ }).getAttribute("href")).toBe("https://fernbus.vercel.app/");
   expect(JSON.parse(fetcher.mock.calls[0][1].body)).toMatchObject({
     client: "test",
     provider: "subscription",

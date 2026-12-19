@@ -50,7 +50,7 @@ it("retains cited web results when a route has no match and limits searches", as
     JSON.stringify([query, query, { type: "web", query: "Rome hotels" }, { type: "web", query: "another" }]),
   );
   const result = await runSearches(searches, async () => [{ title: "Stay", url: "https://example.org/stay" }]);
-  expect(result.sources.map((s) => s.label)).toEqual(["Roadblind · no matches", "Stay"]);
+  expect(result.sources.map((s) => s.label)).toEqual(["Fernbus · no matches", "Stay"]);
 });
 it("only keeps researched links and prices in generated drafts", () => {
   const text = JSON.stringify([

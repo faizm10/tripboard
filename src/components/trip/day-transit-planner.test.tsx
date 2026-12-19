@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DayTransitPlanner, toTimeInput, transitLegs } from "@/components/trip/day-transit-planner";
+import { DayTransitPlanner, toTimeInput, transitLegs, type TransitCity } from "@/components/trip/day-transit-planner";
 import { saveTransitPlanSchema } from "@/lib/validators";
 import type { RouteStop, TransitPlan } from "@/lib/types";
 
@@ -125,6 +125,59 @@ describe("optional transit planning", () => {
     fireEvent.click(screen.getByRole("button", { name: "Find transit options" }));
     expect(await screen.findByText(/Couldn’t load transit options/)).toBeTruthy();
     expect(screen.getByRole("link", { name: /Compare transit/ })).toBeTruthy();
+  });
+
+  it("looks up a European coach between the trip cities and keeps the fare off the note", async () => {
+    const cities: TransitCity[] = [
+      { id: "paris", name: "Paris", country: "France", sortOrder: 0, startDate: date, endDate: date },
+      { id: "lyon", name: "Lyon", country: "France", sortOrder: 1, startDate: date, endDate: date },
+    ];
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      timedForTrip: true,
+      options: [{ minutes: 260, departs: "09:00", arrives: "13:20", transfers: 0, steps: [{ kind: "ride", line: "N123", vehicle: "Bus", from: "Paris", to: "Lyon" }] }],
+    })));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DayTransitPlanner {...props} cities={cities} />);
+    chooseRide();
+    expect((screen.getByRole("button", { name: "Europe" }) as HTMLButtonElement).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Find transit options" }));
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ source: "fernbus", region: "eu", from: "Paris, FR", to: "Lyon, FR", date, departureTime: "" });
+    fireEvent.click(await screen.findByRole("button", { name: "Use N123 · 260 min" }));
+    expect((screen.getByLabelText("Transit note") as HTMLInputElement).value).toContain("Fernbus timetable");
+    expect((screen.getByLabelText("Transit departure time") as HTMLInputElement).value).toBe("09:00");
+    expect(screen.getByRole("link", { name: /Fernbus timetable/ })).toBeTruthy();
+  });
+
+  it("uses the North American network for a US and Canadian trip", () => {
+    const cities: TransitCity[] = [
+      { id: "nyc", name: "New York", country: "United States", sortOrder: 0 },
+      { id: "bos", name: "Boston", country: "Canada", sortOrder: 1 },
+    ];
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ timedForTrip: true, options: [] })));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DayTransitPlanner {...props} cities={cities} />);
+    chooseRide();
+    expect((screen.getByRole("button", { name: "North America" }) as HTMLButtonElement).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Find transit options" }));
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).region).toBe("us");
+  });
+
+  it("keeps coach networks off until the trip has two cities and shows a timetable error", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: "City not found in this network: Paris, FR" }), { status: 422 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { rerender } = render(<DayTransitPlanner {...props} cities={[{ id: "paris", name: "Paris", country: "France", sortOrder: 0 }]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Plan transit" }));
+    expect((screen.getByRole("button", { name: "Europe" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "North America" }) as HTMLButtonElement).disabled).toBe(true);
+    rerender(<DayTransitPlanner {...props} cities={[
+      { id: "paris", name: "Paris", country: "France", sortOrder: 0 },
+      { id: "lyon", name: "Lyon", country: "France", sortOrder: 1 },
+    ]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Europe" }));
+    fireEvent.change(screen.getByLabelText("Transit from"), { target: { value: "hotel-home" } });
+    fireEvent.change(screen.getByLabelText("Transit to"), { target: { value: "market" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find transit options" }));
+    expect(await screen.findByText("City not found in this network: Paris, FR")).toBeTruthy();
   });
 
   it("reads Google's 12- and 24-hour times into the time field", () => {

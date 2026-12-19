@@ -27,7 +27,7 @@ export default function PrivacyPage() {
         <li><strong>Google</strong> handles &ldquo;Sign in with Google&rdquo;. Tripboard receives only your name, email and photo.</li>
         <li><strong>Google Maps Platform, Mapbox and Foursquare</strong> receive place searches and map locations to show maps, photos, routes and transit times.</li>
         <li><strong>Open-Meteo</strong> receives a trip&rsquo;s location and dates to show the weather.</li>
-        <li><strong>Planning tools.</strong> Roadblind receives city and date searches. Firecrawl receives web searches when enabled. A connected MCP client can read the linked trip’s planning board and add drafts until you revoke access, leave the trip or the token expires after 30 days.</li>
+        <li><strong>Planning tools.</strong> Fernbus receives city and date searches for European and North American coaches and trains. Firecrawl receives web searches when enabled. A connected MCP client can read the linked trip’s planning board and add drafts until you revoke access, leave the trip or the token expires after 30 days.</li>
         <li><strong>AI model providers</strong> (through OpenRouter, or OpenAI, Anthropic or Google when you use your own key) receive your message and a summary of the trip you&rsquo;re asking about, so they can answer.</li>
       </ul>
       <p>People you invite to a trip can see and edit that trip.</p>

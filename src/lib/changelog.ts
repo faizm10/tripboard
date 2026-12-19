@@ -19,6 +19,16 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.58.0",
+    date: "2026-12-19",
+    title: "Coach and train timetables for Europe and North America",
+    changes: [
+      "When you plan a ride, choose Around this city, Europe, or North America.",
+      "Europe looks up FlixBus and FlixTrain, and North America looks up Greyhound, from the Fernbus timetable between your trip’s cities. There are no fares.",
+      "Rides around the city still use Google. The assistant is not asked to invent the schedule.",
+    ],
+  },
+  {
     version: "0.57.0",
     date: "2026-12-19",
     title: "Flight arcs on the board and home page",
