@@ -2216,6 +2216,24 @@ input[type="date"]:invalid::-webkit-datetime-edit, input[type="time"]:invalid::-
   * {
     @apply border-border outline-ring/50;
   }
+  .maplibregl-popup-content {
+    @apply bg-transparent! shadow-none! p-0! rounded-none!;
+  }
+  .maplibregl-popup-tip {
+    @apply hidden!;
+  }
+  .maplibregl-ctrl-attrib {
+    @apply bg-background! text-muted-foreground! border-border! rounded-md! border! shadow-sm!;
+  }
+  .maplibregl-ctrl-attrib a {
+    @apply text-muted-foreground!;
+  }
+  .maplibregl-ctrl-attrib a:hover {
+    @apply text-foreground!;
+  }
+  .maplibregl-ctrl-attrib-button {
+    @apply bg-transparent! dark:invert;
+  }
 }
 
 html {
@@ -2246,12 +2264,12 @@ html {
   border-inline: 1px solid var(--line);
   background: var(--paper);
 }
-.lp-frame > :is(.lp-features, .lp-cta, .site-footer) {
+.lp-frame > :is(.lp-flights, .lp-features, .lp-cta, .site-footer) {
   position: relative;
   border-top: 1px solid var(--line);
 }
-.lp-frame > :is(.lp-features, .lp-cta, .site-footer)::before,
-.lp-frame > :is(.lp-features, .lp-cta, .site-footer)::after {
+.lp-frame > :is(.lp-flights, .lp-features, .lp-cta, .site-footer)::before,
+.lp-frame > :is(.lp-flights, .lp-features, .lp-cta, .site-footer)::after {
   content: "";
   position: absolute;
   z-index: 2;
@@ -2262,8 +2280,8 @@ html {
     linear-gradient(var(--quiet), var(--quiet)) center / 11px 1px no-repeat,
     linear-gradient(var(--quiet), var(--quiet)) center / 1px 11px no-repeat;
 }
-.lp-frame > :is(.lp-features, .lp-cta, .site-footer)::before { left: -6px; }
-.lp-frame > :is(.lp-features, .lp-cta, .site-footer)::after { right: -6px; }
+.lp-frame > :is(.lp-flights, .lp-features, .lp-cta, .site-footer)::before { left: -6px; }
+.lp-frame > :is(.lp-flights, .lp-features, .lp-cta, .site-footer)::after { right: -6px; }
 
 /* Two-tone headings: the claim in ink, the explanation in grey. */
 .lp h1 span { color: var(--accent); }
@@ -2373,6 +2391,51 @@ html {
 .lp-shot .board-list { padding: 22px 20px; }
 .lp-shot .board-list-head h2 { font-size: clamp(22px, 1.8vw, 28px); }
 
+.lp-flights {
+  display: grid;
+  padding: clamp(48px, 6vw, 88px) clamp(20px, 5vw, 64px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: center;
+  gap: clamp(28px, 4vw, 56px);
+}
+.lp-flights-copy { display: grid; gap: 12px; max-width: 34ch; }
+.lp-flights-copy h2 {
+  margin: 0;
+  font-size: clamp(28px, 3.4vw, 44px);
+  font-weight: 600;
+  letter-spacing: -.04em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.lp-flights-copy p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.55; }
+.lp-flights-map { display: grid; gap: 10px; }
+.lp-flights-arc {
+  height: clamp(260px, 32vw, 360px);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(160deg, #f7f4ef 0%, #eef3f6 55%, #f8f1ea 100%);
+  box-shadow: 0 28px 60px -40px rgb(17 17 17 / .35);
+}
+.lp-flights-caption { margin: 0; color: var(--muted); font-size: 12px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; }
+
+.flight-arc-map { position: relative; overflow: hidden; }
+.flight-arc-map-canvas { width: 100%; height: 100%; min-height: inherit; }
+.journey-flight-map {
+  height: 180px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f4f6f5;
+}
+.flight-dialog-map {
+  height: 168px;
+  margin: 0 0 18px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: #f4f6f5;
+}
 
 .lp-head { padding: clamp(64px, 8vw, 112px) clamp(20px, 5vw, 64px) clamp(36px, 4vw, 56px); }
 .lp-head h2, .lp-cta h2 {
@@ -2433,6 +2496,8 @@ html {
   .lp-grid li:nth-child(2n) { border-right: 0; }
   .lp-grid li:nth-last-child(-n + 3) { border-bottom: 1px solid var(--line); }
   .lp-grid li:nth-last-child(-n + 2) { border-bottom: 0; }
+  .lp-flights { grid-template-columns: 1fr; gap: 24px; }
+  .lp-flights-copy { max-width: none; }
 }
 
 @media (max-width: 700px) {
@@ -2443,6 +2508,8 @@ html {
   .lp-actions .button { width: 100%; }
   .lp-shot { padding: 0 12px 40px; }
   .lp-shot .board { height: auto; }
+  .lp-flights { padding: 40px 16px; }
+  .lp-flights-arc { height: 220px; }
   .lp-grid { grid-template-columns: 1fr; }
   .lp-grid li, .lp-grid li:nth-child(3n) { border-right: 0; }
   .lp-grid li:nth-last-child(-n + 2) { border-bottom: 1px solid var(--line); }

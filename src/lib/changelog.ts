@@ -19,6 +19,15 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.57.0",
+    date: "2026-12-19",
+    title: "Flight arcs on the board and home page",
+    changes: [
+      "The home page shows a great-circle flight route after the place board, so getting there feels part of the trip story.",
+      "Open Getting there on a trip to see your flights drawn as arcs on a map, and watch the same preview while you add airport codes.",
+    ],
+  },
+  {
     version: "0.56.0",
     date: "2026-12-17",
     title: "A Hotels page for every trip",

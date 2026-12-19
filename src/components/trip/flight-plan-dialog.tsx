@@ -1,7 +1,8 @@
 "use client";
 
 import { Bus, Plane, TrainFront, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { FlightArcMap } from "@/components/trip/flight-arc-map";
 import type { Flight, JourneyMode } from "@/lib/types";
 
 export type FlightDraft = Omit<Flight, "id">;
@@ -80,6 +81,12 @@ export function FlightPlanDialog({
   const [error, setError] = useState("");
   const journeyMode = flight ? journeyModeOf(flight) : mode;
   const copy = journeyCopy[journeyMode];
+  const [fromCode, setFromCode] = useState(flight?.departureAirport ?? "");
+  const [toCode, setToCode] = useState(flight?.arrivalAirport ?? "");
+  const previewArcs = useMemo(
+    () => (journeyMode === "flight" ? [{ from: fromCode, to: toCode }] : []),
+    [journeyMode, fromCode, toCode],
+  );
 
   useEffect(() => {
     dialogRef.current?.focus();
@@ -127,6 +134,7 @@ export function FlightPlanDialog({
         </header>
         <p className="eyebrow"><JourneyIcon mode={journeyMode} size={13} /> Travel day</p>
         <h2 id="flight-plan-title">{flight ? copy.edit : copy.add}</h2>
+        <FlightArcMap arcs={previewArcs} className="flight-dialog-map" showLabel />
         <form className="flight-form" onSubmit={submit}>
           <div className="flight-form-grid">
             <label className="field-label"><span>Departs date</span><input defaultValue={flight?.plannedDate ?? initialDate} name="plannedDate" required type="date" /></label>
@@ -137,8 +145,28 @@ export function FlightPlanDialog({
             <label className="field-label"><span>{copy.number} <small>Optional</small></span><input defaultValue={flight?.flightNumber ?? ""} name="flightNumber" placeholder={copy.numberPlaceholder} /></label>
           </div>
           <div className={`flight-form-grid${journeyMode === "flight" ? " flight-route-fields" : ""}`}>
-            <label className="field-label"><span>From</span><input defaultValue={flight?.departureAirport ?? ""} maxLength={journeyMode === "flight" ? 3 : 80} name="departureAirport" placeholder={copy.fromPlaceholder} required /></label>
-            <label className="field-label"><span>To</span><input defaultValue={flight?.arrivalAirport ?? ""} maxLength={journeyMode === "flight" ? 3 : 80} name="arrivalAirport" placeholder={copy.toPlaceholder} required /></label>
+            <label className="field-label">
+              <span>From</span>
+              <input
+                maxLength={journeyMode === "flight" ? 3 : 80}
+                name="departureAirport"
+                onChange={(event) => setFromCode(event.target.value)}
+                placeholder={copy.fromPlaceholder}
+                required
+                value={fromCode}
+              />
+            </label>
+            <label className="field-label">
+              <span>To</span>
+              <input
+                maxLength={journeyMode === "flight" ? 3 : 80}
+                name="arrivalAirport"
+                onChange={(event) => setToCode(event.target.value)}
+                placeholder={copy.toPlaceholder}
+                required
+                value={toCode}
+              />
+            </label>
           </div>
           <div className="flight-form-grid">
             <label className="field-label"><span>Departs</span><input defaultValue={flight?.departureTime ?? ""} name="departureTime" required type="time" /></label>
