@@ -31,6 +31,10 @@ export type TransitOption = {
   minutes: number;
   departs?: string;
   arrives?: string;
+  /** Calendar day for `departs`, when the timetable is tied to the searched date. */
+  departDate?: string;
+  /** Calendar day for `arrives`. Later than `departDate` when the coach runs overnight. */
+  arriveDate?: string;
   fare?: string;
   transfers: number;
   steps: TransitStepSummary[];

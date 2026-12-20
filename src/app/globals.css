@@ -1950,6 +1950,9 @@ input[type="date"]:invalid::-webkit-datetime-edit, input[type="time"]:invalid::-
 .field-label textarea { resize: vertical; }
 .field-label small { color: var(--muted); font-weight: 400; }
 .flight-dialog .eyebrow { display: flex; align-items: center; gap: 6px; }
+.coach-lookup { display: grid; gap: 8px; margin-bottom: 8px; }
+.coach-lookup .transit-source { grid-template-columns: 1fr 1fr; }
+.coach-lookup .flight-form-grid .field-label { margin-bottom: 0; }
 .flight-form { display: grid; gap: 1px; }
 .flight-form .field-label { margin-bottom: 17px; }
 .flight-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }

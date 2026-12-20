@@ -1166,6 +1166,7 @@ export function TripWorkspace({
       {placeEditor ? <EditPlaceDialog dates={itineraryDates} onClose={() => setPlaceEditor(null)} onSave={savePlaceEdit} place={placeEditor} /> : null}
       {flightEditor ? (
         <FlightPlanDialog
+          cities={cities}
           flight={flightEditor.flight}
           initialDate={activeDate ?? planDates[0] ?? ""}
           mode={flightEditor.mode}

@@ -39,6 +39,16 @@ export function stamp(date: string, minutes: number) {
   const iso = new Date(Date.parse(date) + minutes * 60000).toISOString();
   return [iso.slice(0, 10), iso.slice(11, 16)];
 }
+
+/** A timetable miss that still names the next day a coach runs, when Fernbus has one. */
+export class CoachTimetableError extends Error {
+  nextDate?: string;
+  constructor(message: string, nextDate?: string | null) {
+    super(message);
+    this.name = "CoachTimetableError";
+    if (nextDate) this.nextDate = nextDate;
+  }
+}
 type CoachQuery = { from: string; to: string; date: string; region: "eu" | "us"; time?: string };
 async function resolveCity(q: string, region: "eu" | "us") {
   const [name, country] = q.split(",").map((s) => s.trim());
@@ -64,7 +74,7 @@ async function coachTrips({ from, to, date, region, time }: CoachQuery) {
     await request("/api/plan", { originId: a.id, destinationId: b.id, date, region }),
   );
   if (!trips.length)
-    throw Error(
+    throw new CoachTimetableError(
       "No direct or one-change trip found for " +
         from +
         " → " +
@@ -75,6 +85,7 @@ async function coachTrips({ from, to, date, region, time }: CoachQuery) {
         (nextDate
           ? "Next scheduled date: " + nextDate + "."
           : "The schedule may not cover this date or the journey may need more transfers. Try searching in shorter legs."),
+      nextDate,
     );
   const matches = trips.filter((t) => !time || t.depMin >= 1440 || stamp(date, t.depMin)[1] >= time);
   if (!matches.length) throw Error("No departures after " + time + ". Clear Leave after to see earlier trips.");
@@ -84,19 +95,25 @@ export async function fernbusTransitOptions(input: CoachQuery): Promise<TransitO
   const { trips } = await coachTrips(input);
   return {
     timedForTrip: true,
-    options: trips.map((trip) => ({
-      minutes: Math.max(1, trip.arrMin - trip.depMin),
-      departs: stamp(input.date, trip.depMin)[1],
-      arrives: stamp(input.date, trip.arrMin)[1],
-      transfers: Math.max(0, trip.legs.length - 1),
-      steps: trip.legs.map((leg) => ({
-        kind: "ride" as const,
-        line: leg.routeId,
-        vehicle: leg.mode === "train" ? "Train" : "Bus",
-        from: leg.from,
-        to: leg.to,
-      })),
-    })),
+    options: trips.map((trip) => {
+      const [departDate, departs] = stamp(input.date, trip.depMin);
+      const [arriveDate, arrives] = stamp(input.date, trip.arrMin);
+      return {
+        minutes: Math.max(1, trip.arrMin - trip.depMin),
+        departs,
+        arrives,
+        departDate,
+        arriveDate,
+        transfers: Math.max(0, trip.legs.length - 1),
+        steps: trip.legs.map((leg) => ({
+          kind: "ride" as const,
+          line: leg.routeId,
+          vehicle: leg.mode === "train" ? "Train" : "Bus",
+          from: leg.from,
+          to: leg.to,
+        })),
+      };
+    }),
   };
 }
 export async function routes({ from, to, date, region, time }: z.infer<typeof routeInput>): Promise<Option[]> {

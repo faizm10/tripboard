@@ -1,4 +1,4 @@
-import { fernbusTransitOptions } from "@/lib/planning/research";
+import { CoachTimetableError, fernbusTransitOptions } from "@/lib/planning/research";
 import { googleTransitOptions } from "@/lib/transit-routes";
 import { transitOptionsSchema } from "@/lib/validators";
 
@@ -19,7 +19,11 @@ export async function POST(request: Request) {
     } catch (error) {
       const message = error instanceof Error ? error.message : "Timetable unavailable. Please try again later.";
       const known = /^(No direct or one-change|No departures after|Specify a city|City not found|Timetable unavailable)/.test(message);
-      return Response.json({ error: known ? message : "Timetable unavailable. Please try again later." }, { status: known ? 422 : 502, headers: noStore });
+      const nextDate = error instanceof CoachTimetableError ? error.nextDate : undefined;
+      return Response.json(
+        { error: known ? message : "Timetable unavailable. Please try again later.", ...(nextDate ? { nextDate } : {}) },
+        { status: known ? 422 : 502, headers: noStore },
+      );
     }
   }
   const result = await googleTransitOptions(parsed.data).catch(() => null);

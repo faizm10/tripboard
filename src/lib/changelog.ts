@@ -19,6 +19,16 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.59.0",
+    date: "2026-12-20",
+    title: "Long coach and train journeys",
+    changes: [
+      "When you add a bus or train in Getting there, look up FlixBus, FlixTrain, or Greyhound between your cities.",
+      "Pick a departure and the form fills in, including the day you arrive if the coach runs overnight.",
+      "If nothing runs that day, you can search the next day that does. You can still type the journey yourself.",
+    ],
+  },
+  {
     version: "0.58.0",
     date: "2026-12-19",
     title: "Coach and train timetables for Europe and North America",
