@@ -22,6 +22,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "0.60.0",
     date: "2026-12-21",
     title: "Tripboard moved to Supabase",
+    pr: 60,
     changes: [
       "Trips, places and accounts now live on Supabase. Everything came across, including your password and Google sign-in.",
       "You'll be asked to sign in once more after the move.",
