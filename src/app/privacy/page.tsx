@@ -23,7 +23,7 @@ export default function PrivacyPage() {
       <h2>Who else sees it</h2>
       <p>Tripboard relies on a few services to work. Each gets only what it needs:</p>
       <ul>
-        <li><strong>Vercel</strong> hosts the app and <strong>Neon</strong> hosts the database and sign-in.</li>
+        <li><strong>Vercel</strong> hosts the app and <strong>Supabase</strong> hosts the database, where your account and sign-in details are stored.</li>
         <li><strong>Google</strong> handles &ldquo;Sign in with Google&rdquo;. Tripboard receives only your name, email and photo.</li>
         <li><strong>Google Maps Platform, Mapbox and Foursquare</strong> receive place searches and map locations to show maps, photos, routes and transit times.</li>
         <li><strong>Open-Meteo</strong> receives a trip&rsquo;s location and dates to show the weather.</li>

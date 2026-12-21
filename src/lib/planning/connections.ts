@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { and, eq, gt, sql } from "drizzle-orm";
 import { getDatabase } from "@/lib/db";
 import { planningConnections as connections, trips } from "@/lib/db/schema";
-import { neonAuthUsers } from "@/lib/db/neon-auth-schema";
+import { authUsers } from "@/lib/db/auth-schema";
 export function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
@@ -14,12 +14,12 @@ export async function connectedTrip(header: string | null) {
   const [row] = await db
     .select({ tripId: connections.tripId, userId: connections.userId })
     .from(connections)
-    .innerJoin(neonAuthUsers, eq(sql`${neonAuthUsers.id}::text`, connections.userId))
+    .innerJoin(authUsers, eq(sql`${authUsers.id}::text`, connections.userId))
     .where(
       and(
         eq(connections.tokenHash, hashToken(token)),
         gt(connections.expiresAt, new Date()),
-        eq(neonAuthUsers.banned, false),
+        eq(authUsers.banned, false),
       ),
     );
   return row;

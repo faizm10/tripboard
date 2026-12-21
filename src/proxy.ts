@@ -1,34 +1,20 @@
+import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
-import { getNeonAuth } from "@/lib/auth";
+import { authSettings, databaseUrl } from "@/lib/env";
 import { isPublicAuthPath, LOGIN_URL } from "@/lib/auth-routes";
-import { SESSION_VERIFIER_PARAM } from "@/lib/google-auth";
 
-function isLoginRedirect(response: NextResponse) {
-  const location = response.headers.get("location");
-  if (!location) return false;
-  return new URL(location, "http://proxy.invalid").pathname === LOGIN_URL;
-}
-
+/**
+ * A cheap, cookie-only gate: signed-out visitors to private pages go to the
+ * sign-in page. Pages still validate the session itself through getViewer().
+ */
 export async function proxy(request: NextRequest) {
-  const auth = getNeonAuth();
-  if (!auth) return NextResponse.next();
+  if (!authSettings() || !databaseUrl()) return NextResponse.next();
+  if (isPublicAuthPath(request.nextUrl.pathname)) return NextResponse.next();
+  if (getSessionCookie(request)) return NextResponse.next();
 
-  const publicPath = isPublicAuthPath(request.nextUrl.pathname);
-  const home = request.nextUrl.pathname === "/";
-  if (publicPath && !home && !request.nextUrl.searchParams.has(SESSION_VERIFIER_PARAM)) {
-    return NextResponse.next();
-  }
-
-  const response = await auth.middleware({ loginUrl: LOGIN_URL })(request);
-  if (!publicPath || !isLoginRedirect(response)) return response;
-
-  // Public pages still render. Copy any session refresh cookies first so
-  // Server Components can read the session without writing cookies themselves.
-  const passthrough = NextResponse.next();
-  for (const cookie of response.headers.getSetCookie()) {
-    passthrough.headers.append("set-cookie", cookie);
-  }
-  return passthrough;
+  const login = new URL(LOGIN_URL, request.url);
+  login.searchParams.set("returnTo", request.nextUrl.pathname + request.nextUrl.search);
+  return NextResponse.redirect(login);
 }
 
 export const config = {

@@ -114,7 +114,7 @@ export function PlatformDashboard({ gcp, uptime, vercel, analytics, runtime, dat
 
   return <>
     <header className="admin-heading admin-list-heading">
-      <div><p className="eyebrow">Platform</p><h1>Under the hood.</h1><p>Visitors, traffic, quotas, deploys and storage across Vercel, Google Cloud and Neon. Refreshes every minute.</p></div>
+      <div><p className="eyebrow">Platform</p><h1>Under the hood.</h1><p>Visitors, traffic, quotas, deploys and storage across Vercel, Google Cloud and Supabase. Refreshes every minute.</p></div>
     </header>
 
     <section className="admin-metrics platform-metrics" aria-label="Platform summary">
@@ -200,7 +200,7 @@ export function PlatformDashboard({ gcp, uptime, vercel, analytics, runtime, dat
       </article>
 
       <article className="admin-card">
-        <div className="admin-card-heading"><div><p className="eyebrow">Neon</p><h2>Largest tables</h2></div></div>
+        <div className="admin-card-heading"><div><p className="eyebrow">Supabase</p><h2>Largest tables</h2></div></div>
         {database ? <div className="admin-table-wrap"><table className="platform-table"><thead><tr><th>Table</th><th>Rows</th><th>Size</th></tr></thead>
           <tbody>{database.tables.map((table) => <tr key={table.name}><td><strong>{table.name}</strong></td><td>{number.format(table.rows)}</td><td>{bytes(table.sizeBytes)}</td></tr>)}</tbody></table></div>
           : <Setup title="No database">DATABASE_URL isn&rsquo;t set.</Setup>}

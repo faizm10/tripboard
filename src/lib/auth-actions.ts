@@ -1,7 +1,9 @@
 "use server";
 
+import { isAPIError } from "better-auth/api";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { getNeonAuth } from "@/lib/auth";
+import { getAuth } from "@/lib/auth";
 import { authFailureMessage } from "@/lib/auth-errors";
 import { safeReturnTo } from "@/lib/invitations";
 import { accountNameSchema, signInSchema, signUpSchema } from "@/lib/validators";
@@ -18,6 +20,22 @@ function valuesFrom(formData: FormData) {
     name: String(formData.get("name") ?? ""),
     email: String(formData.get("email") ?? ""),
   };
+}
+
+/** Better Auth throws on failure; this turns that into the shape the forms show. */
+async function attempt(work: () => Promise<unknown>) {
+  try {
+    await work();
+    return null;
+  } catch (error) {
+    if (isAPIError(error)) {
+      const body = (error.body ?? {}) as { code?: string; message?: string };
+      return { status: error.statusCode, code: body.code, message: body.message };
+    }
+    if (error instanceof Error && "digest" in error) throw error; // Next.js redirects
+    console.error("[tripboard] auth failed", error);
+    return { status: 500 };
+  }
 }
 
 function unavailable(formData: FormData): AuthFormState {
@@ -41,14 +59,11 @@ export async function signInWithEmail(
     return { error: parsed.error.issues[0]?.message ?? "Check your details.", returnTo: safeReturnTo(String(formData.get("returnTo") ?? "")), values };
   }
 
-  const auth = getNeonAuth();
+  const auth = getAuth();
   if (!auth) return unavailable(formData);
   const returnTo = safeReturnTo(String(formData.get("returnTo") ?? ""));
 
-  const { error } = await auth.signIn.email({
-    ...parsed.data,
-    callbackURL: returnTo,
-  });
+  const error = await attempt(async () => auth.api.signInEmail({ body: parsed.data, headers: await headers() }));
   if (error) {
     return { error: authFailureMessage(error, "Those details did not match an account."), returnTo, values };
   }
@@ -71,17 +86,12 @@ export async function signUpWithEmail(
     return { error: parsed.error.issues[0]?.message ?? "Check your details.", returnTo: safeReturnTo(String(formData.get("returnTo") ?? "")), values };
   }
 
-  const auth = getNeonAuth();
+  const auth = getAuth();
   if (!auth) return unavailable(formData);
   const returnTo = safeReturnTo(String(formData.get("returnTo") ?? ""));
 
   const { name, email, password } = parsed.data;
-  const { error } = await auth.signUp.email({
-    name,
-    email,
-    password,
-    callbackURL: returnTo,
-  });
+  const error = await attempt(async () => auth.api.signUpEmail({ body: { name, email, password }, headers: await headers() }));
   if (error) {
     return { error: authFailureMessage(error, "The account could not be created."), returnTo, values };
   }
@@ -103,12 +113,12 @@ export async function updateAccountName(
     };
   }
 
-  const auth = getNeonAuth();
+  const auth = getAuth();
   if (!auth) {
     return { error: "Your account cannot be updated right now.", name: parsed.data.name };
   }
 
-  const { error } = await auth.updateUser({ name: parsed.data.name });
+  const error = await attempt(async () => auth.api.updateUser({ body: { name: parsed.data.name }, headers: await headers() }));
   if (error) {
     return { error: error.message || "Your name could not be saved.", name: parsed.data.name };
   }
@@ -117,6 +127,6 @@ export async function updateAccountName(
 }
 
 export async function signOut() {
-  const auth = getNeonAuth();
-  if (auth) await auth.signOut();
+  const auth = getAuth();
+  if (auth) await auth.api.signOut({ headers: await headers() });
 }

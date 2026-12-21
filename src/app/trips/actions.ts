@@ -447,13 +447,15 @@ async function reorderDayPlacesAction(input: unknown) {
     if (expected.size !== data.placeIds.length || data.placeIds.some((id) => !expected.has(id))) {
       throw new Error("This day changed before the new order could be saved. Refresh and try again.");
     }
-    const updates = data.placeIds.map((placeId, daySortOrder) => db
-        .update(tripPlaces)
-        .set({ daySortOrder })
-        .where(and(eq(tripPlaces.id, placeId), eq(tripPlaces.tripId, data.tripId), eq(tripPlaces.plannedDate, data.plannedDate))));
-    const [firstUpdate, ...remainingUpdates] = updates;
-    if (!firstUpdate) throw new Error("Choose at least one place to reorder.");
-    await db.batch([firstUpdate, ...remainingUpdates]);
+    if (!data.placeIds.length) throw new Error("Choose at least one place to reorder.");
+    await db.transaction(async (tx) => {
+      for (const [daySortOrder, placeId] of data.placeIds.entries()) {
+        await tx
+          .update(tripPlaces)
+          .set({ daySortOrder })
+          .where(and(eq(tripPlaces.id, placeId), eq(tripPlaces.tripId, data.tripId), eq(tripPlaces.plannedDate, data.plannedDate)));
+      }
+    });
   } catch (error) {
     if (isPlanningSchemaMissing(error)) throw planningMigrationError();
     throw error;

@@ -32,14 +32,38 @@ export function aiKeysSecret() {
   return secret && secret.length >= 32 ? secret : undefined;
 }
 
-/** Neon Auth needs a base URL and a cookie secret of at least 32 characters. */
-export function neonAuthSettings() {
-  const baseUrl = envValue("NEON_AUTH_BASE_URL");
-  const secret = envValue("NEON_AUTH_COOKIE_SECRET");
-  if (!baseUrl || !secret) return null;
+/** The Supabase session-pooler (or direct) URL, for drizzle-kit and dumps. Falls back to DATABASE_URL. */
+export function directDatabaseUrl() {
+  return envValue("DATABASE_URL_DIRECT") ?? databaseUrl();
+}
+
+/**
+ * The public origin Better Auth signs cookies and OAuth callbacks for. Production
+ * sets BETTER_AUTH_URL; previews fall back to their own Vercel URL.
+ */
+export function authBaseUrl() {
+  const explicit = envValue("BETTER_AUTH_URL");
+  if (explicit) return explicit.replace(/\/$/, "");
+  const vercel = envValue("VERCEL_URL");
+  return vercel ? `https://${vercel}` : undefined;
+}
+
+/**
+ * Sign-in needs a secret of at least 32 characters. Google is optional: without
+ * its client id and secret, only email sign-in is offered.
+ */
+export function authSettings() {
+  const secret = envValue("BETTER_AUTH_SECRET");
+  if (!secret) return null;
   if (secret.length < 32) {
-    warnOnce("auth-secret", "NEON_AUTH_COOKIE_SECRET is shorter than 32 characters, so sign-in is off. Generate one with: openssl rand -base64 32");
+    warnOnce("auth-secret", "BETTER_AUTH_SECRET is shorter than 32 characters, so sign-in is off. Generate one with: openssl rand -base64 32");
     return null;
   }
-  return { baseUrl, secret };
+  const clientId = envValue("GOOGLE_CLIENT_ID");
+  const clientSecret = envValue("GOOGLE_CLIENT_SECRET");
+  return {
+    secret,
+    baseUrl: authBaseUrl(),
+    google: clientId && clientSecret ? { clientId, clientSecret } : null,
+  };
 }

@@ -19,6 +19,18 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.60.0",
+    date: "2026-12-21",
+    title: "Tripboard moved to Supabase",
+    pr: 60,
+    changes: [
+      "Trips, places and accounts now live on Supabase. Everything came across, including your password and Google sign-in.",
+      "You'll be asked to sign in once more after the move.",
+      "Suspending and restoring someone's access from the admin page works again.",
+      "If Google sign-in isn't set up, the sign-in page shows only email instead of a button that can't work.",
+    ],
+  },
+  {
     version: "0.59.0",
     date: "2026-12-20",
     title: "Long coach and train journeys",

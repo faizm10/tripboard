@@ -1,6 +1,15 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { authFailureMessage, isReadonlyCookieStoreError } from "@/lib/auth-errors";
-import { isSignInUnavailable } from "@/lib/auth-status";
+import { isSignInUnavailable, resetSignInProbe } from "@/lib/auth-status";
+
+const execute = vi.fn();
+vi.mock("@/lib/db", () => ({ getDatabase: () => (process.env.DATABASE_URL ? { execute } : null) }));
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  execute.mockReset();
+  resetSignInProbe();
+});
 
 describe("session reads in Server Components", () => {
   it("recognizes Next.js blocking cookie writes during render", () => {
@@ -31,18 +40,26 @@ describe("sign-in failure messages", () => {
 });
 
 describe("sign-in outage probe", () => {
-  it("flags a quota pause once and serves the answer from cache", async () => {
-    const env = { NEON_AUTH_BASE_URL: process.env.NEON_AUTH_BASE_URL, NEON_AUTH_COOKIE_SECRET: process.env.NEON_AUTH_COOKIE_SECRET };
-    process.env.NEON_AUTH_BASE_URL = "https://auth.example.test";
-    process.env.NEON_AUTH_COOKIE_SECRET = "x".repeat(32);
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response('{"code":"GENERIC_QUOTA_EXCEEDED"}', { status: 402 }));
-    try {
-      expect(await isSignInUnavailable()).toBe(true);
-      expect(await isSignInUnavailable()).toBe(true);
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-    } finally {
-      fetchMock.mockRestore();
-      for (const [key, value] of Object.entries(env)) if (value === undefined) delete process.env[key]; else process.env[key] = value;
-    }
+  it("flags a refusing database once and serves the answer from cache", async () => {
+    vi.stubEnv("BETTER_AUTH_SECRET", "x".repeat(32));
+    vi.stubEnv("DATABASE_URL", "postgresql://user:pass@host/db");
+    execute.mockRejectedValue(new Error("Your account or project has exceeded the quota."));
+    expect(await isSignInUnavailable()).toBe(true);
+    expect(await isSignInUnavailable()).toBe(true);
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the form when the database answers", async () => {
+    vi.stubEnv("BETTER_AUTH_SECRET", "x".repeat(32));
+    vi.stubEnv("DATABASE_URL", "postgresql://user:pass@host/db");
+    execute.mockResolvedValue([{ "?column?": 1 }]);
+    expect(await isSignInUnavailable()).toBe(false);
+  });
+
+  it("never probes when sign-in isn't set up", async () => {
+    vi.stubEnv("BETTER_AUTH_SECRET", "");
+    vi.stubEnv("DATABASE_URL", "postgresql://user:pass@host/db");
+    expect(await isSignInUnavailable()).toBe(false);
+    expect(execute).not.toHaveBeenCalled();
   });
 });

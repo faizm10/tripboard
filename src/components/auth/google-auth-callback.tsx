@@ -4,17 +4,15 @@ import { useEffect } from "react";
 import {
   GOOGLE_AUTH_CHANNEL,
   GOOGLE_AUTH_MESSAGE,
-  SESSION_VERIFIER_PARAM,
-  tripsUrlWithVerifier,
+  safeAuthReturnTo,
   type GoogleAuthMessage,
 } from "@/lib/google-auth";
 
 export function GoogleAuthCallback() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const verifier = params.get(SESSION_VERIFIER_PARAM);
-    const returnTo = params.get("returnTo") || "/trips";
-    const payload: GoogleAuthMessage = { type: GOOGLE_AUTH_MESSAGE, verifier };
+    const returnTo = safeAuthReturnTo(params.get("returnTo"));
+    const payload: GoogleAuthMessage = { type: GOOGLE_AUTH_MESSAGE };
 
     window.opener?.postMessage(payload, window.location.origin);
     try {
@@ -30,7 +28,7 @@ export function GoogleAuthCallback() {
       return;
     }
 
-    window.location.replace(tripsUrlWithVerifier(verifier, returnTo));
+    window.location.replace(returnTo);
   }, []);
 
   return (

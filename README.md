@@ -16,8 +16,11 @@ The product opens in demo mode with no credentials, including interactive place 
 
 Fill in `.env.local` (or run `vercel env pull .env.local`) to connect live services:
 
-- `DATABASE_URL`: Neon Postgres for user-owned trip data.
-- `NEON_AUTH_BASE_URL` and `NEON_AUTH_COOKIE_SECRET`: Neon Auth. Configure Google as the only social provider in the Neon console.
+- `DATABASE_URL`: Supabase Postgres for trip data and accounts. Use the **transaction pooler** URI (port 6543) from the project's Connect panel.
+- `DATABASE_URL_DIRECT`: the **session pooler** URI (port 5432), used by `drizzle-kit`, `pg_dump` and `psql`.
+- `BETTER_AUTH_SECRET`: signs sign-in cookies (Better Auth runs inside the app). At least 32 characters (`openssl rand -base64 32`).
+- `BETTER_AUTH_URL`: the public origin, e.g. `https://usetripboard.vercel.app`. Set it for Production only; previews use their own Vercel URL.
+- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (optional): "Sign in with Google". The OAuth client needs `<origin>/api/auth/callback/google` as an authorized redirect URI. Without them, only email sign-in shows.
 - `ADMIN_EMAIL`: server-only email allowed to use the `/admin` control tower. Set it to the verified Tripboard administrator email.
 - `NEXT_PUBLIC_MAPBOX_TOKEN` and `MAPBOX_ACCESS_TOKEN`: Mapbox map rendering and Directions.
 - `GOOGLE_MAPS_API_KEY`: Google Places (New) and Geocoding for city search, place search, and photos, plus Routes and Time Zone for transit options in the day planner. Server-only.
@@ -30,11 +33,15 @@ Fill in `.env.local` (or run `vercel env pull .env.local`) to connect live servi
 
 Create the Google key in [Google Cloud Console](https://console.cloud.google.com/google/maps-apis). Enable **Places API (New)**, **Geocoding API**, **Routes API** and **Time Zone API**, restrict the key to those APIs, and paste it into `.env.local` as `GOOGLE_MAPS_API_KEY`. Do not prefix it with `NEXT_PUBLIC_`. Restart `npm run dev` after adding it.
 
-For a linked Vercel project, `vercel env pull .env.local` fills in the non-secret values. Vercel won't download secrets, so it writes `[SENSITIVE]` for them (including `DATABASE_URL` and `NEON_AUTH_COOKIE_SECRET`). Tripboard treats `[SENSITIVE]`, blank values, and a cookie secret shorter than 32 characters as "not set" and stays in demo mode, logging a warning that says which one. Paste real values from the Neon console to connect live data. Secrets stay server-only; the only browser-exposed value is the intentionally public `NEXT_PUBLIC_MAPBOX_TOKEN`. Drizzle loads `.env.local` for its CLI commands.
+For a linked Vercel project, `vercel env pull .env.local` fills in the non-secret values. Vercel won't download secrets, so it writes `[SENSITIVE]` for them (including `DATABASE_URL` and `BETTER_AUTH_SECRET`). Tripboard treats `[SENSITIVE]`, blank values, and an auth secret shorter than 32 characters as "not set" and stays in demo mode, logging a warning that says which one. Paste real values from the Supabase dashboard to connect live data. Secrets stay server-only; the only browser-exposed value is the intentionally public `NEXT_PUBLIC_MAPBOX_TOKEN`. Drizzle loads `.env.local` for its CLI commands.
 
-## Database migrations
+## Database
 
-Schema changes live in `src/lib/db/schema.ts`. Run `npm run db:generate -- --name <change>` to write a new SQL file in `drizzle/`. Migrations are **not** applied on deploy. After merging one, run the new SQL file on the production branch, either in the Neon SQL editor or with `DATABASE_URL='<direct url>' npx drizzle-kit push`. If the database falls behind the code, `/admin` shows a warning listing the missing tables and columns.
+Tripboard runs on Supabase Postgres (project `tripboard`, linked in `supabase/config.toml`), reached only through Drizzle on the server. The Supabase Data API is **off** and every table has row-level security on with no policies, so nothing is reachable with the public anon key. Keep it that way: enable RLS on any new table too (`alter table … enable row level security`).
+
+Sign-in is [Better Auth](https://better-auth.com) running inside the app, with its tables in the `better_auth` schema. On a fresh database, create them once with `psql "$DATABASE_URL_DIRECT" -f supabase/better-auth-schema.sql`, then apply the files in `drizzle/`.
+
+Schema changes live in `src/lib/db/schema.ts`. Run `npm run db:generate -- --name <change>` to write a new SQL file in `drizzle/`. Migrations are **not** applied on deploy. After merging one, run the new SQL file against production, either in the Supabase SQL editor or with `psql "$DATABASE_URL_DIRECT" -f drizzle/<file>.sql`. If the database falls behind the code, `/admin` shows a warning listing the missing tables and columns.
 
 ## Checks
 
@@ -42,11 +49,11 @@ GitHub Actions runs `npm run typecheck`, `npm run lint`, and `npm test` on every
 
 ## Administration
 
-`/admin` is a first-party operations dashboard for the email in `ADMIN_EMAIL`. Only that account can open it, and only once its email is verified; everyone else gets a 404. The Platform tab charts Google API traffic, Places quota use, uptime, Vercel deployments and Neon table sizes. It reads aggregated account, session, trip, place, and invitation data from Neon, and lets the administrator restrict or restore a user’s access with an audit trail. It does not include third-party tracking, trip notes, source URLs, or deletion controls.
+`/admin` is a first-party operations dashboard for the email in `ADMIN_EMAIL`. Only that account can open it, and only once its email is verified; everyone else gets a 404. The Platform tab charts Google API traffic, Places quota use, uptime, Vercel deployments and database table sizes. It reads aggregated account, session, trip, place, and invitation data from the database, and lets the administrator restrict or restore a user’s access with an audit trail. It does not include third-party tracking, trip notes, source URLs, or deletion controls.
 
 ## Status and uptime
 
-`GET /api/health` reports on the app, Neon, the schema, Neon Auth, and which provider keys are set. It returns 503 only when the app, database, or sign-in is down, and `?scope=app` skips the outside calls. `/status` is the public view and `/admin/status` adds error details. Uptime history comes from Google Cloud Monitoring uptime checks that probe `/api/health`; setup is in [`docs/gcp-integration.md`](docs/gcp-integration.md).
+`GET /api/health` reports on the app, the database, the schema, sign-in, and which provider keys are set. It returns 503 only when the app, database, or sign-in is down, and `?scope=app` skips the outside calls. `/status` is the public view and `/admin/status` adds error details. Uptime history comes from Google Cloud Monitoring uptime checks that probe `/api/health`; setup is in [`docs/gcp-integration.md`](docs/gcp-integration.md).
 
 ## Data boundaries
 

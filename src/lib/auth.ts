@@ -1,9 +1,13 @@
-import { createNeonAuth } from "@neondatabase/auth/next/server";
+import { betterAuth } from "better-auth";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { nextCookies } from "better-auth/next-js";
+import { admin } from "better-auth/plugins/admin";
 import { eq } from "drizzle-orm";
+import { headers } from "next/headers";
 import { isReadonlyCookieStoreError } from "@/lib/auth-errors";
-import { neonAuthSettings } from "@/lib/env";
+import { authSettings } from "@/lib/env";
 import { getDatabase } from "@/lib/db";
-import { neonAuthUsers } from "@/lib/db/neon-auth-schema";
+import { authSchema, authUsers } from "@/lib/db/auth-schema";
 
 type Viewer = {
   id: string;
@@ -14,38 +18,67 @@ type Viewer = {
   restricted?: boolean;
 };
 
-export function isNeonAuthConfigured() {
-  return Boolean(neonAuthSettings());
-}
-
-export function getNeonAuth() {
-  const settings = neonAuthSettings();
-  if (!settings) return null;
-  const { baseUrl, secret } = settings;
-  return createNeonAuth({
-    baseUrl,
-    cookies: { secret, sessionDataTtl: 300 },
-    logLevel: "warn",
+function createAuth(settings: NonNullable<ReturnType<typeof authSettings>>, db: NonNullable<ReturnType<typeof getDatabase>>) {
+  const previewOrigins = [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL]
+    .filter((host): host is string => Boolean(host))
+    .map((host) => `https://${host}`);
+  return betterAuth({
+    secret: settings.secret,
+    baseURL: settings.baseUrl,
+    trustedOrigins: previewOrigins,
+    database: drizzleAdapter(db, { provider: "pg", schema: authSchema }),
+    // Ids are uuids, matching the rows brought over from Neon Auth and the
+    // text user_id columns that point at them.
+    advanced: { database: { generateId: () => crypto.randomUUID() } },
+    emailAndPassword: { enabled: true },
+    socialProviders: settings.google ? { google: settings.google } : {},
+    session: { cookieCache: { enabled: true, maxAge: 300 } },
+    // nextCookies must stay last so Server Actions can set the session cookie.
+    plugins: [admin(), nextCookies()],
+    logger: { level: "warn" },
+    telemetry: { enabled: false },
   });
 }
 
+let instance: { key: string; auth: ReturnType<typeof createAuth> } | null = null;
+
+export function isAuthConfigured() {
+  return Boolean(authSettings() && getDatabase());
+}
+
+/** Whether to offer "Sign in with Google". Without auth at all, the button shows disabled as before. */
+export function isGoogleSignInConfigured() {
+  const settings = authSettings();
+  return !settings || Boolean(settings.google);
+}
+
+/** Better Auth, or null when the secret or database is missing (demo mode). */
+export function getAuth() {
+  const settings = authSettings();
+  const db = getDatabase();
+  if (!settings || !db) return null;
+  const key = `${settings.secret}|${settings.baseUrl}|${settings.google?.clientId ?? ""}`;
+  if (!instance || instance.key !== key) instance = { key, auth: createAuth(settings, db) };
+  return instance.auth;
+}
+
 export async function getViewer(): Promise<Viewer | null> {
-  const auth = getNeonAuth();
+  const auth = getAuth();
   if (!auth) {
     return { id: "demo-user", name: "Faiz", email: "demo@tripboard.app", image: undefined, demo: true } satisfies Viewer;
   }
   try {
-    const { data } = await auth.getSession();
+    const data = await auth.api.getSession({ headers: await headers() });
     if (!data?.user) return null;
-    const viewer: Viewer = { ...data.user, demo: false };
-    // Neon Auth caches session data. Consult the source-of-truth user row so a
-    // newly suspended account loses access on its very next application request.
+    const viewer: Viewer = { id: data.user.id, name: data.user.name, email: data.user.email, image: data.user.image, demo: false };
+    // Session data is cached in a cookie for five minutes. Consult the user row so
+    // a newly suspended account loses access on its very next application request.
     const db = getDatabase();
     if (!db) return viewer;
     const [account] = await db
-      .select({ banned: neonAuthUsers.banned })
-      .from(neonAuthUsers)
-      .where(eq(neonAuthUsers.id, viewer.id))
+      .select({ banned: authUsers.banned })
+      .from(authUsers)
+      .where(eq(authUsers.id, viewer.id))
       .limit(1);
     return account?.banned ? { ...viewer, restricted: true } : viewer;
   } catch (error) {

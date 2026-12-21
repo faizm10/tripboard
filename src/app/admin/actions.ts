@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/admin";
 import { getDatabase } from "@/lib/db";
 import { adminAuditLogs } from "@/lib/db/schema";
-import { neonAuthUsers } from "@/lib/db/neon-auth-schema";
+import { authUsers } from "@/lib/db/auth-schema";
 
 function targetId(formData: FormData) {
   const id = String(formData.get("userId") ?? "");
@@ -23,7 +23,7 @@ export async function suspendUser(formData: FormData) {
   const db = getDatabase();
   if (!db) throw new Error("Database is unavailable.");
   await db.transaction(async (tx) => {
-    await tx.update(neonAuthUsers).set({ banned: true, banReason: reason, banExpires: null }).where(eq(neonAuthUsers.id, userId));
+    await tx.update(authUsers).set({ banned: true, banReason: reason, banExpires: null }).where(eq(authUsers.id, userId));
     await tx.insert(adminAuditLogs).values({ action: "suspend", actorUserId: admin.id, actorEmail: admin.email, targetUserId: userId, reason });
   });
   revalidatePath("/admin");
@@ -38,7 +38,7 @@ export async function restoreUser(formData: FormData) {
   const db = getDatabase();
   if (!db) throw new Error("Database is unavailable.");
   await db.transaction(async (tx) => {
-    await tx.update(neonAuthUsers).set({ banned: false, banReason: null, banExpires: null }).where(eq(neonAuthUsers.id, userId));
+    await tx.update(authUsers).set({ banned: false, banReason: null, banExpires: null }).where(eq(authUsers.id, userId));
     await tx.insert(adminAuditLogs).values({ action: "restore", actorUserId: admin.id, actorEmail: admin.email, targetUserId: userId, reason: "Access restored" });
   });
   revalidatePath("/admin");

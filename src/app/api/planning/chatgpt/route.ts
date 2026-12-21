@@ -2,13 +2,13 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 import { getViewer } from "@/lib/auth";
 import { encryptApiKey } from "@/lib/assistant/key-crypto";
-import { neonAuthSettings } from "@/lib/env";
+import { authSettings } from "@/lib/env";
 import { memberTrip } from "@/lib/planning/store";
 import { authorize, disconnect, localOrigin } from "@/lib/planning/chatgpt";
 
 export async function POST(req: Request) {
   const origin = localOrigin(req.headers),
-    settings = neonAuthSettings();
+    settings = authSettings();
   if (!origin || req.headers.get("origin") !== origin || !settings) return new Response(null, { status: 403 });
   const viewer = await getViewer();
   if (!viewer || viewer.demo || viewer.restricted) return new Response(null, { status: 401 });
