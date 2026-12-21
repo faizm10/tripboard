@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/auth/auth-form";
 import { AuthShell } from "@/components/auth/auth-shell";
-import { getViewer, isNeonAuthConfigured } from "@/lib/auth";
+import { getViewer, isAuthConfigured, isGoogleSignInConfigured } from "@/lib/auth";
 import { isSignInUnavailable } from "@/lib/auth-status";
 import { safeReturnTo } from "@/lib/invitations";
 
@@ -23,7 +23,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
       switchLabel="Sign in"
       title="Start with a shortlist."
     >
-      <AuthForm authEnabled={isNeonAuthConfigured()} mode="sign-up" unavailable={unavailable} returnTo={returnTo} />
+      <AuthForm authEnabled={isAuthConfigured()} googleEnabled={isGoogleSignInConfigured()} mode="sign-up" unavailable={unavailable} returnTo={returnTo} />
     </AuthShell>
   );
 }

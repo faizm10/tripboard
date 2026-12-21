@@ -30,6 +30,6 @@ export async function checkSchemaHealth() {
   const result = await db.execute<{ table_name: string; column_name: string }>(
     sql`select table_name, column_name from information_schema.columns where table_schema = 'public'`,
   );
-  const existing = result.rows.map((row) => ({ table: row.table_name, column: row.column_name }));
+  const existing = result.map((row) => ({ table: row.table_name, column: row.column_name }));
   return missingSchema(expectedSchema(), existing);
 }

@@ -1,6 +1,6 @@
 {
   "name": "tripboard",
-  "version": "0.59.0",
+  "version": "0.60.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -18,16 +18,13 @@
     "@ai-sdk/openai": "^4.0.111",
     "@ai-sdk/react": "^4.0.170",
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@neon/config": "^1.1.0",
-    "@neon/env": "^1.1.6",
-    "@neondatabase/auth": "^0.5.0-beta",
-    "@neondatabase/serverless": "^1.1.0",
     "@openrouter/ai-sdk-provider": "^3.1.0",
     "@tanstack/react-query": "^5.102.8",
     "@turf/bearing": "^7.5.1",
     "@turf/great-circle": "^7.5.1",
     "@vercel/analytics": "^2.0.1",
     "ai": "^7.0.166",
+    "better-auth": "1.6.23",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.2.6",
     "drizzle-orm": "^0.45.2",
@@ -37,6 +34,7 @@
     "mapbox-gl": "^3.29.0",
     "maplibre-gl": "^6.22.0",
     "next": "16.3.3",
+    "postgres": "^3.4.11",
     "radix-ui": "^1.6.7",
     "react": "19.2.8",
     "react-dom": "19.2.8",
@@ -63,5 +61,8 @@
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^4.1.11"
+  },
+  "overrides": {
+    "@better-auth/core": "1.6.23"
   }
 }

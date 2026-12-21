@@ -5,7 +5,7 @@ import { authFailureMessage } from "@/lib/auth-errors";
 import {
   GOOGLE_AUTH_CHANNEL,
   GOOGLE_AUTH_MESSAGE,
-  tripsUrlWithVerifier,
+  safeAuthReturnTo,
   type GoogleAuthMessage,
 } from "@/lib/google-auth";
 
@@ -97,12 +97,12 @@ export function GoogleSignInButton({
     let settled = false;
     let channel: BroadcastChannel | null = null;
 
-    function finish(verifier?: string | null) {
+    function finish() {
       if (settled) return;
       settled = true;
       cleanup();
       window.focus();
-      window.location.replace(tripsUrlWithVerifier(verifier, returnTo));
+      window.location.replace(safeAuthReturnTo(returnTo));
     }
 
     function fail(message: string) {
@@ -121,7 +121,7 @@ export function GoogleSignInButton({
     function onMessage(event: MessageEvent) {
       if (event.origin !== window.location.origin) return;
       if (!isGoogleAuthMessage(event.data)) return;
-      finish(event.data.verifier);
+      finish();
     }
 
     function cleanup() {
@@ -142,7 +142,7 @@ export function GoogleSignInButton({
     try {
       channel = new BroadcastChannel(GOOGLE_AUTH_CHANNEL);
       channel.onmessage = (event) => {
-        if (isGoogleAuthMessage(event.data)) finish(event.data.verifier);
+        if (isGoogleAuthMessage(event.data)) finish();
       };
     } catch {
       channel = null;

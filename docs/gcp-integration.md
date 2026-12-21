@@ -78,7 +78,7 @@ gcloud monitoring uptime create tripboard-app \
   --period=1 --timeout=10 \
   --regions=usa-oregon,usa-virginia,europe,asia-pacific
 
-# Full stack: every 15 minutes, includes Neon and Neon Auth.
+# Full stack: every 15 minutes, includes the database and sign-in.
 gcloud monitoring uptime create tripboard-full \
   --resource-type=uptime-url \
   --resource-labels=host="$HOST",project_id="$PROJECT_ID" \
@@ -89,7 +89,7 @@ gcloud monitoring uptime create tripboard-full \
 
 Google needs at least three regions per check. Valid regions are `usa-oregon`, `usa-iowa`, `usa-virginia`, `europe`, `south-america` and `asia-pacific`.
 
-> **Why the full check runs every 15 minutes, and why that still isn't enough on Neon's free plan:** each full probe runs `select 1` against Neon, and Neon suspends idle compute after about 5 minutes. Google runs the check from every selected region on its own schedule, so three regions at 15 minutes means a probe roughly every 5 minutes, which is just often enough to keep the compute awake almost all the time. In November 2026 that used up the free plan's compute hours by the 23rd, and Neon answered every database and sign-in call with `402 GENERIC_QUOTA_EXCEEDED` until the reset. 15 minutes is the longest period Google allows and three regions is the minimum, so on the free plan leave `tripboard-full` out (or pause it) and rely on `tripboard-app` plus the `/status` page. Turn it on once Neon is on a paid plan.
+> **History (Neon, before the December 2026 move to Supabase):** each full probe runs `select 1` against Neon, and Neon suspends idle compute after about 5 minutes. Google runs the check from every selected region on its own schedule, so three regions at 15 minutes means a probe roughly every 5 minutes, which is just often enough to keep the compute awake almost all the time. In November 2026 that used up the free plan's compute hours by the 23rd, and Neon answered every database and sign-in call with `402 GENERIC_QUOTA_EXCEEDED` until the reset. 15 minutes is the longest period Google allows and three regions is the minimum, so on the free plan leave `tripboard-full` out (or pause it) and rely on `tripboard-app` plus the `/status` page. Supabase doesn't bill by compute hours on the free plan, so `tripboard-full` can run; its probes also keep the free project from pausing for inactivity.
 
 Both checks pass on any 2xx response. `/api/health` returns 503 only on a real outage, so a degraded state (slow database, missing migration) won't page you. To be alerted on degraded too, add `--matcher-content='"status":"operational"' --matcher-type=contains-string` to the full check.
 
@@ -201,7 +201,7 @@ The Platform tab charts everything running Tripboard on one page. Each card work
 | Deployments | Vercel REST `/v6/deployments`, `/v9/projects/{id}` and `/v9/projects/{id}/domains`, as daily ready and failed bars, the last 12 deploys, the success rate and the median build time | `VERCEL_API_TOKEN` |
 | Who's visiting | Vercel Web Analytics through the Observability metrics API (`POST /metrics/v1`, what `vercel metrics vercel.analytics.page_view.count` runs): 30 days of production page views and unique visitors, plus top pages, referrers, countries and devices. Views come from the `<Analytics />` script in the root layout. | `VERCEL_API_TOKEN` with access to Observability, and Web Analytics enabled for the project |
 | This server | Vercel's system env vars (`VERCEL_ENV`, `VERCEL_REGION`, `VERCEL_GIT_COMMIT_*`), plus the project's root directory, Node version and domains when the token is set | nothing |
-| Largest tables | `pg_database_size` and `pg_stat_user_tables` on Neon | `DATABASE_URL` |
+| Largest tables | `pg_database_size` and `pg_stat_user_tables` on Supabase | `DATABASE_URL` |
 
 Google and Vercel results are cached in memory for 60 seconds.
 
@@ -242,7 +242,7 @@ Like the other secrets, blank values and the `[SENSITIVE]` placeholder that `ver
 | "Permission monitoring.uptimeCheckConfigs.list denied" | The service account is missing `roles/monitoring.viewer`, or `GCP_PROJECT_ID` names a different project. |
 | "Cloud Monitoring API has not been used in project…" | Run `gcloud services enable monitoring.googleapis.com`. |
 | Checks are listed but every bar is grey | No history yet. The first points appear a few minutes after a check is created. |
-| Full check fails but the site works | Open `/admin/status` to see which probe failed. A down database or a Neon Auth 5xx returns 503 by design. |
+| Full check fails but the site works | Open `/admin/status` to see which probe failed. A down database (which also takes sign-in down) returns 503 by design. |
 | Uptime check fails with 401 or 403 | Vercel Deployment Protection is on for that URL. Point the check at the production domain, or add a [protection bypass](https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection) header in the check's `--headers`. |
 
 ## Later: keyless auth with Vercel OIDC

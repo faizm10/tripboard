@@ -155,7 +155,7 @@ export default async function TripsPage() {
           </>
         )}
         {viewer.demo ? (
-          <p className="demo-note">Demo mode · Connect Neon and provider keys for live accounts, places, and maps.</p>
+          <p className="demo-note">Demo mode · Connect Supabase and provider keys for live accounts, places, and maps.</p>
         ) : null}
       </section>
       <SiteFooter />

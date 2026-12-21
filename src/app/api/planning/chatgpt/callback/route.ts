@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { getViewer } from "@/lib/auth";
 import { decryptApiKey } from "@/lib/assistant/key-crypto";
-import { neonAuthSettings } from "@/lib/env";
+import { authSettings } from "@/lib/env";
 import { finish, localOrigin } from "@/lib/planning/chatgpt";
 function back(url: string) {
   return new Response(null, {
@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   const jar = await cookies(),
     cookie = jar.get("tb-plan-login")?.value;
   const viewer = await getViewer(),
-    settings = neonAuthSettings();
+    settings = authSettings();
   if (!cookie || !settings || !viewer || viewer.restricted || viewer.demo) return back(origin + "/trips");
   let pending;
   try {

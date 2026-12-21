@@ -67,12 +67,15 @@ function OutageNotice() {
 
 export function AuthForm({
   authEnabled,
+  googleEnabled = true,
   mode,
   restricted = false,
   returnTo = "/trips",
   unavailable = false,
 }: {
   authEnabled: boolean;
+  /** False hides the Google button, for setups without a Google OAuth client. */
+  googleEnabled?: boolean;
   mode: AuthMode;
   restricted?: boolean;
   returnTo?: string;
@@ -172,15 +175,19 @@ export function AuthForm({
         </fieldset>
       </form>
 
-      <p className="auth-divider" role="separator">
-        <span>or</span>
-      </p>
+      {googleEnabled ? (
+        <>
+          <p className="auth-divider" role="separator">
+            <span>or</span>
+          </p>
 
-      <GoogleSignInButton
-        authEnabled={authEnabled && !unavailable}
-        label={isSignUp ? "Continue with Google" : "Sign in with Google"}
-        returnTo={returnTo}
-      />
+          <GoogleSignInButton
+            authEnabled={authEnabled && !unavailable}
+            label={isSignUp ? "Continue with Google" : "Sign in with Google"}
+            returnTo={returnTo}
+          />
+        </>
+      ) : null}
 
       <p className="auth-switch">
         {isSignUp ? (

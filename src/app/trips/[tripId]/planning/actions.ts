@@ -65,7 +65,7 @@ export async function promote(id: string, revision: number, leaf: string) {
  from agenda cross join jsonb_to_recordset(${JSON.stringify(lines)}::jsonb) as x(day date,note text) where x.day is not null)
  update trip_plans set revision=revision+1, applied=${JSON.stringify(applied)}::jsonb from agenda
  where trip_plans.trip_id=agenda.trip_id returning revision`);
-  if (!result.rows.length) return (await readBoard(id)).revision === revision ? "full" : null;
+  if (!result.length) return (await readBoard(id)).revision === revision ? "full" : null;
   revalidatePath("/trips/" + id);
   return { ...board, revision: revision + 1, applied };
 }

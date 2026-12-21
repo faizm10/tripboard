@@ -1,8 +1,9 @@
 import { sql } from "drizzle-orm";
 import { APP_VERSION } from "@/lib/changelog";
 import { getDatabase } from "@/lib/db";
+import { authUsers } from "@/lib/db/auth-schema";
 import { checkSchemaHealth } from "@/lib/db/schema-health";
-import { envValue, neonAuthSettings } from "@/lib/env";
+import { envValue, authSettings } from "@/lib/env";
 
 export type CheckStatus = "operational" | "degraded" | "down" | "not_configured";
 export type OverallStatus = "operational" | "degraded" | "down";
@@ -45,7 +46,7 @@ async function timed<T>(work: () => Promise<T>) {
   }
 }
 
-/** One retry absorbs a cold start (a waking Neon compute or auth server) so a single slow first call isn't reported as an outage. */
+/** One retry absorbs a cold start (a waking database or pooler) so a single slow first call isn't reported as an outage. */
 async function withRetry<T>(work: () => Promise<T>) {
   try {
     return await timed(work);
@@ -68,7 +69,7 @@ async function databaseCheck(): Promise<HealthCheck> {
   if (!db) return { ...base, status: "not_configured", detail: "DATABASE_URL isn't set, so trips are demo data." };
   try {
     const { latencyMs } = await withRetry(() => db.execute(sql`select 1`));
-    return { ...base, status: latencyMs > SLOW_MS ? "degraded" : "operational", latencyMs, detail: latencyMs > SLOW_MS ? "Answering slowly. Neon may be waking from suspend." : "Neon Postgres answered." };
+    return { ...base, status: latencyMs > SLOW_MS ? "degraded" : "operational", latencyMs, detail: latencyMs > SLOW_MS ? "Answering slowly. The database may be waking up." : "Supabase Postgres answered." };
   } catch (error) {
     return { ...base, status: "down", detail: message(error) };
   }
@@ -90,17 +91,13 @@ async function schemaCheck(): Promise<HealthCheck> {
 
 async function authCheck(): Promise<HealthCheck> {
   const base = { id: "auth", label: "Sign-in", probed: true, critical: true } as const;
-  const settings = neonAuthSettings();
-  if (!settings) return { ...base, status: "not_configured", detail: "Neon Auth isn't set up, so everyone uses the demo account." };
+  if (!authSettings()) return { ...base, status: "not_configured", detail: "BETTER_AUTH_SECRET isn't set, so everyone uses the demo account." };
+  const db = getDatabase();
+  if (!db) return { ...base, status: "down", detail: "Sign-in keeps accounts in the database, and DATABASE_URL isn't set." };
   try {
-    // Any answer below 500 means the auth server is up and routing requests; a 5xx throws so it gets one retry.
-    // 402 means Neon has paused the project for going over its plan quota, so every sign-in fails.
-    const { latencyMs } = await withRetry(async () => {
-      const response = await fetch(`${settings.baseUrl.replace(/\/$/, "")}/ok`, { cache: "no-store" });
-      if (response.status === 402) throw new Error("Neon Auth is over its plan quota (402), so sign-in is paused.");
-      if (response.status >= 500) throw new Error(`Neon Auth answered ${response.status}.`);
-    });
-    return { ...base, status: latencyMs > SLOW_MS ? "degraded" : "operational", latencyMs, detail: "Neon Auth answered." };
+    // Sign-in runs inside the app; it works when its account tables answer.
+    const { latencyMs } = await withRetry(() => db.select({ id: authUsers.id }).from(authUsers).limit(1));
+    return { ...base, status: latencyMs > SLOW_MS ? "degraded" : "operational", latencyMs, detail: "Account tables answered." };
   } catch (error) {
     return { ...base, status: "down", detail: message(error) };
   }
@@ -114,7 +111,7 @@ export function overallStatus(checks: Pick<HealthCheck, "status" | "critical">[]
 
 /**
  * Checks Tripboard and the services it depends on. `scope: "app"` skips every
- * outside call, for frequent uptime probes that shouldn't keep Neon awake.
+ * outside call, for frequent uptime probes that shouldn't keep the database awake.
  */
 export async function runHealthChecks({ scope = "full" }: { scope?: "full" | "app" } = {}): Promise<HealthReport> {
   const app: HealthCheck = { id: "app", label: "Web app", status: "operational", probed: true, critical: true, detail: `Serving v${APP_VERSION}.` };

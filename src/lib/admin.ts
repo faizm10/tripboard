@@ -2,7 +2,7 @@ import { and, count, desc, eq, gt, gte, ilike, or, sql } from "drizzle-orm";
 import { getViewer } from "@/lib/auth";
 import { getDatabase } from "@/lib/db";
 import { adminAuditLogs, tripInvitationAcceptances, tripInvitations, tripMembers, tripPlaces, trips } from "@/lib/db/schema";
-import { neonAuthSessions, neonAuthUsers } from "@/lib/db/neon-auth-schema";
+import { authSessions, authUsers } from "@/lib/db/auth-schema";
 import { isAdminEmail, type AdminRange, rangeStart } from "@/lib/admin-config";
 
 export { ADMIN_EMAIL_ENV, ADMIN_RANGES, adminRange, isAdminEmail, normalizeAdminEmail, rangeStart, type AdminRange } from "@/lib/admin-config";
@@ -47,9 +47,9 @@ export async function getAdminViewer(): Promise<AdminViewer | null> {
   const db = getDatabase();
   if (!db) return null;
   const [account] = await db
-    .select({ email: neonAuthUsers.email, name: neonAuthUsers.name, emailVerified: neonAuthUsers.emailVerified, banned: neonAuthUsers.banned })
-    .from(neonAuthUsers)
-    .where(eq(neonAuthUsers.id, viewer.id))
+    .select({ email: authUsers.email, name: authUsers.name, emailVerified: authUsers.emailVerified, banned: authUsers.banned })
+    .from(authUsers)
+    .where(eq(authUsers.id, viewer.id))
     .limit(1);
   if (!account || account.banned || !account.emailVerified || !isAdminEmail(account.email)) return null;
   return { id: viewer.id, email: account.email, name: account.name?.trim() || "Administrator" };
@@ -78,9 +78,9 @@ export async function getAdminDashboard(days: AdminRange) {
   const now = new Date();
 
   const [registered, newUsers, activeUsers, newTrips, savedPlaces, invitations, acceptedInvitations] = await Promise.all([
-    db.select({ value: count() }).from(neonAuthUsers),
-    db.select({ value: count() }).from(neonAuthUsers).where(gte(neonAuthUsers.createdAt, start)),
-    db.select({ value: sql<number>`count(distinct ${neonAuthSessions.userId})::int` }).from(neonAuthSessions).where(and(gte(neonAuthSessions.updatedAt, start), gt(neonAuthSessions.expiresAt, now))),
+    db.select({ value: count() }).from(authUsers),
+    db.select({ value: count() }).from(authUsers).where(gte(authUsers.createdAt, start)),
+    db.select({ value: sql<number>`count(distinct ${authSessions.userId})::int` }).from(authSessions).where(and(gte(authSessions.updatedAt, start), gt(authSessions.expiresAt, now))),
     db.select({ value: count() }).from(trips).where(gte(trips.createdAt, start)),
     db.select({ value: count() }).from(tripPlaces).where(gte(tripPlaces.createdAt, start)),
     db.select({ value: count() }).from(tripInvitations).where(gte(tripInvitations.createdAt, start)),
@@ -96,11 +96,11 @@ export async function getAdminDashboard(days: AdminRange) {
     .having(sql`count(*) > 1`);
 
   const [userTrend, tripTrend, recentUsers, recentTrips, recentInvites] = await Promise.all([
-    db.select({ day: sql<string>`to_char(date_trunc('day', ${neonAuthUsers.createdAt}), 'YYYY-MM-DD')`, value: sql<number>`count(*)::int` })
-      .from(neonAuthUsers).where(gte(neonAuthUsers.createdAt, start)).groupBy(sql`date_trunc('day', ${neonAuthUsers.createdAt})`).orderBy(sql`date_trunc('day', ${neonAuthUsers.createdAt})`),
+    db.select({ day: sql<string>`to_char(date_trunc('day', ${authUsers.createdAt}), 'YYYY-MM-DD')`, value: sql<number>`count(*)::int` })
+      .from(authUsers).where(gte(authUsers.createdAt, start)).groupBy(sql`date_trunc('day', ${authUsers.createdAt})`).orderBy(sql`date_trunc('day', ${authUsers.createdAt})`),
     db.select({ day: sql<string>`to_char(date_trunc('day', ${trips.createdAt}), 'YYYY-MM-DD')`, value: sql<number>`count(*)::int` })
       .from(trips).where(gte(trips.createdAt, start)).groupBy(sql`date_trunc('day', ${trips.createdAt})`).orderBy(sql`date_trunc('day', ${trips.createdAt})`),
-    db.select({ id: neonAuthUsers.id, name: neonAuthUsers.name, email: neonAuthUsers.email, createdAt: neonAuthUsers.createdAt }).from(neonAuthUsers).orderBy(desc(neonAuthUsers.createdAt)).limit(5),
+    db.select({ id: authUsers.id, name: authUsers.name, email: authUsers.email, createdAt: authUsers.createdAt }).from(authUsers).orderBy(desc(authUsers.createdAt)).limit(5),
     db.select({ id: trips.id, title: trips.title, destination: trips.destination, createdAt: trips.createdAt }).from(trips).orderBy(desc(trips.createdAt)).limit(5),
     db.select({ id: tripInvitations.id, email: tripInvitations.email, createdAt: tripInvitations.createdAt, acceptedAt: tripInvitations.acceptedAt }).from(tripInvitations).orderBy(desc(tripInvitations.createdAt)).limit(5),
   ]);
@@ -131,19 +131,19 @@ export async function getAdminDashboard(days: AdminRange) {
   };
 }
 
-const tripCountForUser = sql<number>`(select count(*)::int from ${tripMembers} where ${tripMembers.userId} = ${neonAuthUsers.id}::text)`;
-const lastActiveForUser = sql<Date | null>`(select max(${neonAuthSessions.updatedAt}) from ${neonAuthSessions} where ${neonAuthSessions.userId} = ${neonAuthUsers.id})`;
+const tripCountForUser = sql<number>`(select count(*)::int from ${tripMembers} where ${tripMembers.userId} = ${authUsers.id}::text)`;
+const lastActiveForUser = sql<Date | null>`(select max(${authSessions.updatedAt}) from ${authSessions} where ${authSessions.userId} = ${authUsers.id})`;
 
 export async function listAdminUsers(query = "") {
   await requireAdmin();
   const db = getDatabase();
   if (!db) return [];
   const needle = query.trim();
-  const condition = needle ? or(ilike(neonAuthUsers.name, `%${needle}%`), ilike(neonAuthUsers.email, `%${needle}%`)) : undefined;
+  const condition = needle ? or(ilike(authUsers.name, `%${needle}%`), ilike(authUsers.email, `%${needle}%`)) : undefined;
   const rows = await db.select({
-    id: neonAuthUsers.id, name: neonAuthUsers.name, email: neonAuthUsers.email, createdAt: neonAuthUsers.createdAt,
-    lastActiveAt: lastActiveForUser, banned: neonAuthUsers.banned, banReason: neonAuthUsers.banReason, tripCount: tripCountForUser,
-  }).from(neonAuthUsers).where(condition).orderBy(desc(neonAuthUsers.createdAt)).limit(100);
+    id: authUsers.id, name: authUsers.name, email: authUsers.email, createdAt: authUsers.createdAt,
+    lastActiveAt: lastActiveForUser, banned: authUsers.banned, banReason: authUsers.banReason, tripCount: tripCountForUser,
+  }).from(authUsers).where(condition).orderBy(desc(authUsers.createdAt)).limit(100);
   return rows.map((row) => ({ ...row, tripCount: number(row.tripCount) })) satisfies AdminUser[];
 }
 
@@ -152,9 +152,9 @@ export async function getAdminUser(userId: string) {
   const db = getDatabase();
   if (!db) return null;
   const [user] = await db.select({
-    id: neonAuthUsers.id, name: neonAuthUsers.name, email: neonAuthUsers.email, createdAt: neonAuthUsers.createdAt,
-    lastActiveAt: lastActiveForUser, banned: neonAuthUsers.banned, banReason: neonAuthUsers.banReason, tripCount: tripCountForUser,
-  }).from(neonAuthUsers).where(eq(neonAuthUsers.id, userId)).limit(1);
+    id: authUsers.id, name: authUsers.name, email: authUsers.email, createdAt: authUsers.createdAt,
+    lastActiveAt: lastActiveForUser, banned: authUsers.banned, banReason: authUsers.banReason, tripCount: tripCountForUser,
+  }).from(authUsers).where(eq(authUsers.id, userId)).limit(1);
   if (!user) return null;
   const userTrips = await db.select({ id: trips.id, title: trips.title, destination: trips.destination, createdAt: trips.createdAt })
     .from(tripMembers).innerJoin(trips, eq(trips.id, tripMembers.tripId)).where(eq(tripMembers.userId, userId)).orderBy(desc(trips.createdAt));
@@ -171,8 +171,8 @@ export async function listAdminTrips(query = "") {
   const condition = needle ? or(ilike(trips.title, `%${needle}%`), ilike(trips.destination, `%${needle}%`)) : undefined;
   const rows = await db.select({
     id: trips.id, title: trips.title, destination: trips.destination, ownerId: trips.ownerId, createdAt: trips.createdAt,
-    ownerName: sql<string>`coalesce((select ${neonAuthUsers.name} from ${neonAuthUsers} where ${neonAuthUsers.id}::text = ${trips.ownerId}), 'Unknown owner')`,
-    ownerEmail: sql<string>`coalesce((select ${neonAuthUsers.email} from ${neonAuthUsers} where ${neonAuthUsers.id}::text = ${trips.ownerId}), '')`,
+    ownerName: sql<string>`coalesce((select ${authUsers.name} from ${authUsers} where ${authUsers.id}::text = ${trips.ownerId}), 'Unknown owner')`,
+    ownerEmail: sql<string>`coalesce((select ${authUsers.email} from ${authUsers} where ${authUsers.id}::text = ${trips.ownerId}), '')`,
     memberCount: sql<number>`(select count(*)::int from ${tripMembers} where ${tripMembers.tripId} = ${trips.id})`,
     placeCount: sql<number>`(select count(*)::int from ${tripPlaces} where ${tripPlaces.tripId} = ${trips.id})`,
   }).from(trips).where(condition).orderBy(desc(trips.createdAt)).limit(100);
@@ -181,7 +181,7 @@ export async function listAdminTrips(query = "") {
 
 export type DatabaseStats = { sizeBytes: number; tables: { name: string; rows: number; sizeBytes: number }[] };
 
-/** Size of the Neon database and its largest app tables, for /admin/platform. */
+/** Size of the database and its largest app tables, for /admin/platform. */
 export async function getDatabaseStats(): Promise<DatabaseStats | null> {
   await requireAdmin();
   const db = getDatabase();
@@ -190,11 +190,11 @@ export async function getDatabaseStats(): Promise<DatabaseStats | null> {
     db.execute<{ bytes: string }>(sql`select pg_database_size(current_database())::text as bytes`),
     db.execute<{ name: string; rows: string; bytes: string }>(sql`
       select relname as name, n_live_tup::text as rows, pg_total_relation_size(relid)::text as bytes
-      from pg_stat_user_tables where schemaname in ('public', 'neon_auth')
+      from pg_stat_user_tables where schemaname in ('public', 'better_auth')
       order by pg_total_relation_size(relid) desc limit 8`),
   ]);
   return {
-    sizeBytes: number(size.rows[0]?.bytes),
-    tables: tables.rows.map((row) => ({ name: row.name, rows: number(row.rows), sizeBytes: number(row.bytes) })),
+    sizeBytes: number(size[0]?.bytes),
+    tables: tables.map((row) => ({ name: row.name, rows: number(row.rows), sizeBytes: number(row.bytes) })),
   };
 }
