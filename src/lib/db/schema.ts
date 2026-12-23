@@ -1,6 +1,8 @@
-import type { ExpenseSplit, RouteStop } from "@/lib/types";
+import { sql } from "drizzle-orm";
+import { DAY_STOP_TYPES, type ExpenseSplit, type RouteStop } from "@/lib/types";
 import {
   boolean,
+  check,
   date,
   doublePrecision,
   foreignKey,
@@ -140,6 +142,9 @@ export const tripPlaces = pgTable(
     sortOrder: integer("sort_order").notNull().default(0),
     plannedDate: date("planned_date"),
     daySortOrder: integer("day_sort_order").notNull().default(0),
+    dayStopType: text("day_stop_type", { enum: DAY_STOP_TYPES }).notNull().default("must-do"),
+    dayChoiceGroup: text("day_choice_group"),
+    dayChoiceSelected: boolean("day_choice_selected").notNull().default(false),
     addedBy: text("added_by").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -148,6 +153,11 @@ export const tripPlaces = pgTable(
     index("trip_places_trip_sort_idx").on(table.tripId, table.sortOrder),
     index("trip_places_day_idx").on(table.tripId, table.plannedDate, table.daySortOrder),
     index("trip_places_city_idx").on(table.cityId),
+    check("trip_places_valid_day_choice", sql`(
+      (${table.dayStopType} = 'pick-one' AND ${table.plannedDate} IS NOT NULL AND ${table.dayChoiceGroup} IS NOT NULL AND length(trim(${table.dayChoiceGroup})) > 0)
+      OR (${table.dayStopType} IN ('must-do', 'optional') AND ${table.dayChoiceGroup} IS NULL AND NOT ${table.dayChoiceSelected})
+    ) AND (${table.plannedDate} IS NOT NULL OR ${table.dayStopType} = 'must-do')`),
+    uniqueIndex("trip_places_one_day_choice").on(table.tripId, table.plannedDate, table.dayChoiceGroup).where(sql`${table.dayChoiceSelected}`),
   ],
 );
 

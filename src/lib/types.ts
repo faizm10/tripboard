@@ -10,6 +10,9 @@ export const PLACE_CATEGORIES = [
 
 export type PlaceCategory = (typeof PLACE_CATEGORIES)[number];
 
+export const DAY_STOP_TYPES = ["must-do", "optional", "pick-one"] as const;
+export type DayStopType = (typeof DAY_STOP_TYPES)[number];
+
 export function categoryClass(category: PlaceCategory | "All") {
   return `category-${category.toLowerCase()}`;
 }
@@ -41,6 +44,9 @@ export type Place = {
   saved: boolean;
   plannedDate?: string | null;
   daySortOrder?: number;
+  dayStopType?: DayStopType;
+  dayChoiceGroup?: string | null;
+  dayChoiceSelected?: boolean;
   addedBy: string;
 };
 

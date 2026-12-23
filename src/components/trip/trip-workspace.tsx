@@ -53,6 +53,7 @@ import {
   selectHotelStay as persistSelectHotelStay,
   addExpense as persistAddExpense,
   addPlace as persistPlace,
+  chooseDayStop as persistChooseDayStop,
   reorderDayPlaces as persistReorderDayPlaces,
   removeDayNote as persistRemoveDayNote,
   removeFlight as persistRemoveFlight,
@@ -88,6 +89,7 @@ import { PlacePhoto } from "@/components/trip/place-photo";
 import { TripLogisticsDialog, type TripDetails } from "@/components/trip/trip-logistics-dialog";
 import { TripMap } from "@/components/trip/trip-map";
 import { buildAppleMapsUrl, buildGoogleMapsPlaceUrl, buildGoogleMapsUrl } from "@/lib/navigation";
+import { includedStopsOnDay, isIncludedStop, placesOnDay, routeStopsForPlaces } from "@/lib/day-plan";
 import type { MapSuggestion } from "@/lib/assistant/suggestions";
 import type { AssistantPick, ProposedChanges } from "@/lib/assistant/tools";
 import { resolvePersistedPlaceIds } from "@/lib/place-persistence";
@@ -200,7 +202,7 @@ export function TripWorkspace({
   const [hotelQuoteEditor, setHotelQuoteEditor] = useState<HotelStay | "new" | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [routeMode, setRouteMode] = useState<TravelMode | null>(null);
-  const [routeStats, setRouteStats] = useState<RouteStats | null>(null);
+  const [routeStats, setRouteStats] = useState<{ mode: TravelMode; stops: RouteStop[]; stats: RouteStats } | null>(null);
   const [navOpen, setNavOpen] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [saveNotice, setSaveNotice] = useState("");
@@ -231,31 +233,37 @@ export function TripWorkspace({
 
   const itineraryDates = useMemo(() => tripDates(details.startDate, details.endDate), [details.startDate, details.endDate]);
   const planDates = useMemo(
-    () => Array.from(new Set([...itineraryDates, ...flights.flatMap((flight) => [flight.plannedDate, flight.arrivalDate]), ...hotels.flatMap((hotel) => [hotel.startDate, hotel.endDate])])).sort(),
-    [flights, hotels, itineraryDates],
+    () => Array.from(new Set([
+      ...itineraryDates,
+      ...flights.flatMap((flight) => [flight.plannedDate, flight.arrivalDate]),
+      ...hotels.flatMap((hotel) => [hotel.startDate, hotel.endDate]),
+      ...places.flatMap((place) => place.plannedDate ? [place.plannedDate] : []),
+    ])).sort(),
+    [flights, hotels, itineraryDates, places],
   );
+  const hasUnplannedPlaces = places.some((place) => !place.plannedDate);
+  const currentPlanDate = activeDate && planDates.includes(activeDate) ? activeDate
+    : activeDate || !hasUnplannedPlaces ? planDates[0] ?? null : null;
   const visiblePlaces = useMemo(
     () => places.filter((place) =>
       (filter === "All" || place.category === filter) && placeMatchesQuery(place, placeQuery),
     ),
     [places, filter, placeQuery],
   );
-  const activeHotel = useMemo(() => workspaceMode === "day" && activeDate
-    ? hotelOnDay(hotels, activeDate)
-    : null, [activeDate, hotels, workspaceMode]);
+  const activeHotel = useMemo(() => workspaceMode === "day" && currentPlanDate
+    ? hotelOnDay(hotels, currentPlanDate)
+    : null, [currentPlanDate, hotels, workspaceMode]);
   const plannedHotels = useMemo(() => hotels.filter(isSelectedStay), [hotels]);
   const mapHotels = useMemo(() => workspaceMode === "day" ? (activeHotel ? [activeHotel] : []) : plannedHotels, [activeHotel, plannedHotels, workspaceMode]);
   const mapPlaces = useMemo(() => {
     const scoped = places.filter((place) => placeMatchesQuery(place, placeQuery));
-    if (workspaceMode === "day" && placeQuery.trim()) return scoped;
-    if (workspaceMode === "day" && activeDate) {
-      return scoped
-        .filter((place) => place.plannedDate === activeDate)
-        .toSorted((left, right) => (left.daySortOrder ?? 0) - (right.daySortOrder ?? 0));
-    }
-    return scoped;
-  }, [activeDate, places, placeQuery, workspaceMode]);
-  const routeStops = useMemo<RouteStop[]>(() => activeHotel ? [{ id: `hotel-${activeHotel.id}`, name: activeHotel.name, coordinates: activeHotel.coordinates }, ...mapPlaces.map((place) => ({ id: place.id, name: place.name, coordinates: place.coordinates }))] : mapPlaces.map((place) => ({ id: place.id, name: place.name, coordinates: place.coordinates })), [activeHotel, mapPlaces]);
+    if (workspaceMode !== "day" || placeQuery.trim()) return scoped;
+    return currentPlanDate ? placesOnDay(scoped, currentPlanDate) : scoped.filter((place) => !place.plannedDate);
+  }, [currentPlanDate, places, placeQuery, workspaceMode]);
+  const dayRoutePlaces = useMemo(() => currentPlanDate ? includedStopsOnDay(places, currentPlanDate) : [], [currentPlanDate, places]);
+  const includedRoutePlaces = useMemo(() => workspaceMode === "day" ? dayRoutePlaces : mapPlaces.filter(isIncludedStop), [dayRoutePlaces, mapPlaces, workspaceMode]);
+  const routeStops = useMemo(() => routeStopsForPlaces(includedRoutePlaces, activeHotel), [activeHotel, includedRoutePlaces]);
+  const routeNumbers = useMemo(() => new Map(includedRoutePlaces.map((place, index) => [place.id, index + 1])), [includedRoutePlaces]);
   const routeCoordinates = useMemo(() => routeStops.map((stop) => stop.coordinates), [routeStops]);
   const routeAvailable = routeStops.length >= 2;
   const savedPlaceIds = useMemo(() => new Set(places.map((place) => place.fsqPlaceId)), [places]);
@@ -293,8 +301,12 @@ export function TripWorkspace({
       signal: controller.signal,
     })
       .then((response) => response.ok ? response.json() : Promise.reject(new Error("Route unavailable")))
-      .then((body: RouteStats) => setRouteStats(body))
-      .catch(() => setRouteStats(null));
+      .then((stats: RouteStats) => {
+        if (!controller.signal.aborted) setRouteStats({ mode: routeMode, stops: routeStops, stats });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setRouteStats(null);
+      });
     return () => controller.abort();
   }, [routeMode, routeStops]);
 
@@ -533,6 +545,8 @@ export function TripWorkspace({
       cityId,
       plannedDate,
       daySortOrder,
+      dayChoiceSelected: Boolean(previous.dayChoiceSelected && plannedDate === previous.plannedDate
+        && draft.dayChoiceGroup && draft.dayChoiceGroup === previous.dayChoiceGroup),
     };
     setPlaces((current) => current.map((item) => (item.id === id ? next : item)));
     setSelectedId(id);
@@ -553,12 +567,39 @@ export function TripWorkspace({
           sourceUrl: next.sourceUrl ?? "",
           plannedDate: next.plannedDate ?? "",
           daySortOrder,
+          dayStopType: next.dayStopType,
+          dayChoiceGroup: next.dayChoiceGroup ?? "",
         }));
       } catch (error) {
         setPlaces((current) => current.map((item) => (item.id === id ? previous : item)));
         if (error instanceof Error && error.message) setSaveNotice(error.message);
         throw error;
       }
+    });
+  }
+
+  function chooseDayStop(place: Place) {
+    const { plannedDate, dayChoiceGroup } = place;
+    if (!plannedDate || !dayChoiceGroup || place.dayStopType !== "pick-one") return;
+    const selected = !place.dayChoiceSelected;
+    const applyChoice = () => setPlaces((current) => current.map((item) => {
+      if (item.plannedDate !== plannedDate || item.dayChoiceGroup !== dayChoiceGroup) return item;
+      if (item.id === place.id) return { ...item, dayChoiceSelected: selected };
+      return selected && item.dayChoiceSelected ? { ...item, dayChoiceSelected: false } : item;
+    }));
+    if (!persistable) {
+      applyChoice();
+      return;
+    }
+    enqueuePersist(async () => {
+      await unwrap(persistChooseDayStop({
+        tripId: trip.id,
+        placeId: persistedIds.current.get(place.id) ?? place.id,
+        plannedDate,
+        dayChoiceGroup,
+        selected,
+      }));
+      applyChoice();
     });
   }
 
@@ -844,12 +885,13 @@ export function TripWorkspace({
   const moneyPeople = Array.from(new Set(trip.collaborators.map((person) => person.name.trim()).filter(Boolean)));
   if (!moneyPeople.length) moneyPeople.push(viewer?.name?.trim() || "Me");
   const selected = mapPlaces.find((place) => place.id === selectedId) ?? mapPlaces[0];
-  const activeRouteStats = routeMode && routeStops.length >= 2 ? routeStats : null;
+  const activeRouteStats = routeStats?.mode === routeMode && routeStats.stops === routeStops ? routeStats.stats : null;
   const minutes = activeRouteStats ? Math.max(1, Math.round(activeRouteStats.durationSeconds / 60)) : null;
   const kilometers = activeRouteStats ? (activeRouteStats.distanceMeters / 1000).toFixed(1) : null;
-  const selectedMapLabel = selected?.category === "Transit"
+  const selectedRouteNumber = selected && routeNumbers.get(selected.id);
+  const selectedMapLabel = selected?.category === "Transit" && selectedRouteNumber
     ? "TR"
-    : String(mapPlaces.findIndex((place) => place.id === selected?.id) + 1).padStart(2, "0");
+    : selectedRouteNumber ? String(selectedRouteNumber).padStart(2, "0") : "·";
 
   return (
     <div className={`trip-workspace mobile-${mobileView}${assistantOpen ? " assistant-open" : ""}`} ref={workspaceRef}>
@@ -868,7 +910,7 @@ export function TripWorkspace({
               <DropdownMenuItem asChild><a href={`/trips/${trip.id}/planning`}><GitBranch size={16} /> Planning</a></DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setLogisticsOpen(true)}><Pencil size={16} /> Trip details</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setInviteOpen(true)}><Share2 size={16} /> Invite people</DropdownMenuItem>
-              <DropdownMenuItem asChild><a href={`/trips/${trip.id}/calendar`}><CalendarPlus size={16} /> Add to calendar</a></DropdownMenuItem>
+              <DropdownMenuItem asChild><a href={`/trips/${trip.id}/calendar`}><CalendarPlus size={16} /> Export calendar</a></DropdownMenuItem>
               <DropdownMenuItem asChild><a href={`/trips/${trip.id}/print`}><Printer size={16} /> Printable itinerary</a></DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -883,7 +925,7 @@ export function TripWorkspace({
             </span>
           ) : null}
           <a className="trip-bar-link" href={`/trips/${trip.id}/planning`}><GitBranch size={14} /> Planning</a>
-          <a className="trip-bar-link" href={`/trips/${trip.id}/calendar`}><CalendarPlus size={14} /> Calendar</a>
+          <a className="trip-bar-link" href={`/trips/${trip.id}/calendar`}><CalendarPlus size={14} /> Export calendar</a>
           <a className="trip-bar-link" href={`/trips/${trip.id}/print`}><Printer size={14} /> Print</a>
           {persistable ? <ActivityMenu items={activity.items} now={activity.dataUpdatedAt} /> : null}
           <button onClick={() => setInviteOpen(true)} type="button"><Share2 size={14} /> Invite</button>
@@ -1026,12 +1068,14 @@ export function TripWorkspace({
             );
           }) : workspaceMode === "day" ? (
             <DayPlan
-              activeDate={activeDate}
+              currentDate={currentPlanDate}
               cities={cities}
               dates={planDates}
               dayNotes={dayNotes}
               flights={flights}
-              hotels={hotels}
+              dayHotel={activeHotel}
+              routeStops={routeStops}
+              routeNumbers={routeNumbers}
               transitPlans={transitPlans}
               onSaveTransit={saveTransit}
               onRemoveTransit={removeTransit}
@@ -1045,6 +1089,8 @@ export function TripWorkspace({
               onAddHotel={() => setHotelEditor("new")}
               onEditHotel={(hotel) => setHotelEditor(hotel)}
               onEditPlace={(place) => setPlaceEditor(place)}
+              onChooseStop={chooseDayStop}
+              choicePending={saveState === "saving"}
               onRemoveNote={removeNote}
               onRemovePlace={removePlace}
               onSelectPlace={selectPlace}
@@ -1117,6 +1163,7 @@ export function TripWorkspace({
           places={mapPlaces}
           routeActive={Boolean(routeMode) && routeStops.length >= 2}
           routeCoordinates={routeCoordinates}
+          routeNumbers={routeNumbers}
           selectedId={selectedId}
           suggestions={mapSuggestions}
         />
@@ -1158,12 +1205,12 @@ export function TripWorkspace({
         <AddPlaceDialog
           dates={itineraryDates}
           destination={details.destination}
-          initialPlannedDate={workspaceMode === "day" ? activeDate : null}
+          initialPlannedDate={workspaceMode === "day" ? currentPlanDate : null}
           onAdd={addPlace}
           onClose={() => setAddOpen(false)}
         />
       ) : null}
-      {placeEditor ? <EditPlaceDialog dates={itineraryDates} onClose={() => setPlaceEditor(null)} onSave={savePlaceEdit} place={placeEditor} /> : null}
+      {placeEditor ? <EditPlaceDialog dates={planDates} onClose={() => setPlaceEditor(null)} onSave={savePlaceEdit} place={placeEditor} places={places} /> : null}
       {flightEditor ? (
         <FlightPlanDialog
           cities={cities}
@@ -1190,7 +1237,7 @@ export function TripWorkspace({
           trip={{ ...details, id: trip.id }}
         />
       ) : null}
-      {navOpen ? (
+      {navOpen && routeAvailable ? (
         <div className="dialog-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setNavOpen(false)}>
           <section className="nav-dialog" ref={navDialogRef} role="dialog" aria-modal="true" aria-labelledby="nav-title" tabIndex={-1}>
             <button className="icon-button nav-close" onClick={() => setNavOpen(false)} aria-label="Close" type="button"><X size={19} /></button>
@@ -1380,12 +1427,14 @@ function DayPlan({
   transitPlans,
   onSaveTransit,
   onRemoveTransit,
-  activeDate,
+  currentDate,
   cities,
   dates,
   dayNotes,
   flights,
-  hotels,
+  dayHotel,
+  routeStops,
+  routeNumbers,
   filter,
   query,
   onAddNote,
@@ -1395,6 +1444,8 @@ function DayPlan({
   onAddHotel,
   onEditHotel,
   onEditPlace,
+  onChooseStop,
+  choicePending,
   onFocusDate,
   onReorderDay,
   onRemoveNote,
@@ -1408,12 +1459,14 @@ function DayPlan({
   transitPlans: TransitPlan[];
   onSaveTransit: (draft: TransitDraft) => Promise<void>;
   onRemoveTransit: (id: string) => Promise<void>;
-  activeDate: string | null;
+  currentDate: string | null;
   cities: CityStop[];
   dates: string[];
   dayNotes: DayNote[];
   flights: Flight[];
-  hotels: HotelStay[];
+  dayHotel: HotelStay | null;
+  routeStops: RouteStop[];
+  routeNumbers: ReadonlyMap<string, number>;
   filter: PlaceCategory | "All";
   query: string;
   onAddNote: (plannedDate: string, note: string) => void;
@@ -1423,6 +1476,8 @@ function DayPlan({
   onAddHotel: () => void;
   onEditHotel: (hotel: HotelStay) => void;
   onEditPlace: (place: Place) => void;
+  onChooseStop: (place: Place) => void;
+  choicePending: boolean;
   onFocusDate: (plannedDate: string | null) => void;
   onRemoveNote: (noteId: string) => void;
   onRemovePlace: (placeId: string) => void;
@@ -1436,11 +1491,9 @@ function DayPlan({
   const categoryMatches = (category: PlaceCategory) => filter === "All" || category === filter;
   const visiblePlace = (place: Place) => categoryMatches(place.category) && placeMatchesQuery(place, query);
   const unplannedPlaces = places.filter((place) => !place.plannedDate && visiblePlace(place));
-  const hasUnplannedPage = unplannedPlaces.length > 0;
+  const hasUnplannedPage = places.some((place) => !place.plannedDate);
   const totalPages = dates.length + (hasUnplannedPage ? 1 : 0);
-  const pageIndex = activeDate ? Math.max(0, dates.indexOf(activeDate)) : hasUnplannedPage ? dates.length : 0;
-  const clampedPageIndex = Math.min(pageIndex, Math.max(0, totalPages - 1));
-  const currentDate = clampedPageIndex < dates.length ? dates[clampedPageIndex] : null;
+  const pageIndex = currentDate ? dates.indexOf(currentDate) : dates.length;
   const label = currentDate ? formatDayHeading(currentDate) : null;
   const notes = currentDate
     ? dayNotes
@@ -1456,16 +1509,6 @@ function DayPlan({
       })
       .toSorted((left, right) => (left.moment === "departing" ? left.flight.departureTime : left.flight.arrivalTime).localeCompare(right.moment === "departing" ? right.flight.departureTime : right.flight.arrivalTime))
     : [];
-  const dayHotel = currentDate
-    ? hotelOnDay(hotels, currentDate)
-    : null;
-  const transitStops: RouteStop[] = [
-    ...(currentDate && hotelOnDay(hotels, currentDate) ? [{ id: `hotel-${hotelOnDay(hotels, currentDate)!.id}`, name: hotelOnDay(hotels, currentDate)!.name, coordinates: hotelOnDay(hotels, currentDate)!.coordinates }] : []),
-    ...places
-      .filter((place) => place.plannedDate === currentDate)
-      .toSorted((left, right) => (left.daySortOrder ?? 0) - (right.daySortOrder ?? 0))
-      .map((place) => ({ id: place.id, name: place.name, coordinates: place.coordinates })),
-  ];
   const searching = Boolean(query.trim());
   const matchedPlaces = places
     .filter(visiblePlace)
@@ -1477,11 +1520,9 @@ function DayPlan({
   const dayPlaces = searching
     ? matchedPlaces
     : currentDate
-      ? places
-        .filter((place) => place.plannedDate === currentDate && visiblePlace(place))
-        .sort((left, right) => (left.daySortOrder ?? 0) - (right.daySortOrder ?? 0))
+      ? placesOnDay(places, currentDate).filter(visiblePlace)
       : unplannedPlaces;
-  const stopCount = currentDate ? places.filter((place) => place.plannedDate === currentDate).length : 0;
+  const stopCount = routeNumbers.size;
   const canReorder = Boolean(!searching && currentDate && filter === "All" && dayPlaces.length > 1);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
@@ -1495,7 +1536,7 @@ function DayPlan({
   }
 
   function movePage(delta: number) {
-    const nextIndex = Math.min(Math.max(clampedPageIndex + delta, 0), Math.max(0, totalPages - 1));
+    const nextIndex = Math.min(Math.max(pageIndex + delta, 0), Math.max(0, totalPages - 1));
     onFocusDate(dates[nextIndex] ?? null);
   }
 
@@ -1517,11 +1558,12 @@ function DayPlan({
   }
 
   const dayTransit = currentDate ? transitPlans.filter((plan) => plan.plannedDate === currentDate) : [];
-  const itineraryStops = [
-    ...(dayHotel ? [{ id: `hotel-${dayHotel.id}`, name: dayHotel.name }] : []),
-    ...dayPlaces.map((place) => ({ id: place.id, name: place.name })),
+  const routeIndices = new Map(routeStops.map((stop, index) => [stop.id, index]));
+  const dayRows = [
+    ...(dayHotel ? [{ stop: routeStops[0], place: null, placeIndex: -1 }] : []),
+    ...dayPlaces.map((place, placeIndex) => ({ stop: place, place, placeIndex })),
   ];
-  const legs = transitLegs(itineraryStops, dayTransit);
+  const legs = transitLegs(routeStops, dayTransit.filter((ride) => routeIndices.has(ride.from.id) && routeIndices.has(ride.to.id)));
   const placedTransitIds = new Set(legs.flatMap((leg) => [leg.direct?.id, ...leg.other.map((plan) => plan.id)].filter((id): id is string => Boolean(id))));
   const leftoverPlans = dayTransit.filter((plan) => !placedTransitIds.has(plan.id));
 
@@ -1538,6 +1580,27 @@ function DayPlan({
     }
   }
 
+  function renderTransitEditor() {
+    if (!currentDate || !transitDraft) return null;
+    const savedEndpoints = transitDraft.plan ? [transitDraft.plan.from, transitDraft.plan.to]
+      .filter((stop) => !routeIndices.has(stop.id)) : [];
+    return (
+      <div className="transit-leg-editor">
+        <TransitEditor
+          key={`${transitDraft.fromId}-${transitDraft.toId}-${transitDraft.plan?.id ?? "new"}`}
+          cities={cities}
+          date={currentDate}
+          initialFromId={transitDraft.fromId}
+          initialToId={transitDraft.toId}
+          plan={transitDraft.plan}
+          stops={[...routeStops, ...savedEndpoints]}
+          onCancel={() => setTransitDraft(null)}
+          onSave={async (draft) => { await onSaveTransit(draft); setTransitDraft(null); }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="day-plan">
       {searching ? (
@@ -1547,7 +1610,7 @@ function DayPlan({
           <div className="day-hero-top">
             <div className="day-hero-title">
               <span className="day-hero-kicker">
-                {currentDate ? `Day ${clampedPageIndex + 1} of ${dates.length}` : "Unscheduled"}
+                {currentDate ? `Day ${pageIndex + 1} of ${dates.length}` : "Unscheduled"}
                 {currentDate && stopCount ? ` · ${stopCount} ${stopCount === 1 ? "stop" : "stops"}` : ""}
               </span>
               <DropdownMenu>
@@ -1560,7 +1623,7 @@ function DayPlan({
                   <DropdownMenuRadioGroup value={currentDate ?? ""} onValueChange={(value) => onFocusDate(value || null)}>
                     {dates.map((date, index) => {
                       const heading = formatDayHeading(date);
-                      const stops = places.filter((place) => place.plannedDate === date).length;
+                      const stops = includedStopsOnDay(places, date).length;
                       return (
                         <DropdownMenuRadioItem key={date} value={date}>
                           <span className="day-choice-index">{index + 1}</span>
@@ -1580,8 +1643,8 @@ function DayPlan({
               </DropdownMenu>
             </div>
             <div className="day-hero-nav" aria-label="Day pages">
-              <button aria-label="Previous day" onClick={() => movePage(-1)} disabled={clampedPageIndex === 0} type="button"><ChevronLeft size={17} /></button>
-              <button aria-label="Next day" onClick={() => movePage(1)} disabled={clampedPageIndex >= totalPages - 1} type="button"><ChevronRight size={17} /></button>
+              <button aria-label="Previous day" onClick={() => movePage(-1)} disabled={pageIndex === 0} type="button"><ChevronLeft size={17} /></button>
+              <button aria-label="Next day" onClick={() => movePage(1)} disabled={pageIndex >= totalPages - 1} type="button"><ChevronRight size={17} /></button>
             </div>
           </div>
           {currentDate ? (
@@ -1622,17 +1685,19 @@ function DayPlan({
             </div>
           </header>
           <div className="day-place-list">
-            {matchedPlaces.map((place, placeIndex) => {
-              const number = String(placeIndex + 1).padStart(2, "0");
+            {matchedPlaces.map((place) => {
               return (
                 <DayPlaceRow
                   canMoveDown={false}
+                  canMoveUp={false}
                   canReorder={false}
                   cities={cities}
                   dragging={false}
                   dropTarget={false}
                   key={place.id}
-                  number={number}
+                  number={routeNumbers.get(place.id)}
+                  choicePending={choicePending}
+                  onChooseStop={() => onChooseStop(place)}
                   onDragEnd={() => undefined}
                   onDragOver={() => undefined}
                   onDragStart={() => undefined}
@@ -1653,26 +1718,29 @@ function DayPlan({
         </section>
       ) : null}
       {!searching && currentDate && label ? (
-        <section className={`day-section${activeDate === currentDate ? " active" : ""}`}>
+        <section className="day-section active">
           <div className="day-place-list">
-            {itineraryStops.map((stop, index) => {
-              const place = dayPlaces.find((item) => item.id === stop.id);
-              const placeIndex = place ? dayPlaces.indexOf(place) : -1;
-              const leg = legs[index];
+            {dayRows.map(({ stop, place, placeIndex }) => {
+              const index = routeIndices.get(stop.id) ?? -1;
+              const leg = index >= 0 ? legs[index] : undefined;
               const direct = leg?.direct ?? null;
-              const next = itineraryStops[index + 1];
-              const editingHere = transitDraft?.fromId === stop.id;
-              const number = String(placeIndex + 1).padStart(2, "0");
+              const next = routeStops[index + 1];
+              const editingHere = transitDraft?.fromId === stop.id && (
+                transitDraft.plan ? placedTransitIds.has(transitDraft.plan.id) : Boolean(leg && routeIndices.has(transitDraft.toId))
+              );
               return (
                 <Fragment key={stop.id}>
                   {place ? (
                     <DayPlaceRow
                       canMoveDown={placeIndex < dayPlaces.length - 1}
+                      canMoveUp={placeIndex > 0}
                       cities={cities}
                       canReorder={canReorder}
                       dragging={draggingId === place.id}
                       dropTarget={dropTargetId === place.id}
-                      number={number}
+                      number={routeNumbers.get(place.id)}
+                      choicePending={choicePending}
+                      onChooseStop={() => onChooseStop(place)}
                       onDragEnd={() => { setDraggingId(null); setDropTargetId(null); }}
                       onDragOver={() => { if (canReorder) setDropTargetId(place.id); }}
                       onDragStart={() => setDraggingId(place.id)}
@@ -1698,27 +1766,20 @@ function DayPlan({
                   {leg && !editingHere ? leg.other.map((plan) => (
                     <TransitRideCard key={plan.id} plan={plan} removing={removingTransitId === plan.id} onEdit={() => setTransitDraft({ fromId: plan.from.id, toId: plan.to.id, plan })} onRemove={() => void removeTransitRide(plan.id)} />
                   )) : null}
-                  {editingHere && transitDraft ? (
-                    <div className="transit-leg-editor">
-                      <TransitEditor
-                        key={`${transitDraft.fromId}-${transitDraft.toId}-${transitDraft.plan?.id ?? "new"}`}
-                        cities={cities}
-                        date={currentDate}
-                        initialFromId={transitDraft.fromId}
-                        initialToId={transitDraft.toId}
-                        plan={transitDraft.plan}
-                        stops={transitStops}
-                        onCancel={() => setTransitDraft(null)}
-                        onSave={async (draft) => { await onSaveTransit(draft); setTransitDraft(null); }}
-                      />
-                    </div>
-                  ) : null}
+                  {editingHere ? renderTransitEditor() : null}
                 </Fragment>
               );
             })}
-            {leftoverPlans.map((plan) => (
-              <TransitRideCard key={plan.id} plan={plan} removing={removingTransitId === plan.id} onEdit={() => setTransitDraft({ fromId: plan.from.id, toId: plan.to.id, plan })} onRemove={() => void removeTransitRide(plan.id)} />
-            ))}
+            {leftoverPlans.length ? (
+              <section aria-label="Other saved rides">
+                <h3 className="day-other-rides">Other saved rides</h3>
+                {leftoverPlans.map((plan) => transitDraft?.plan?.id === plan.id ? (
+                  <Fragment key={plan.id}>{renderTransitEditor()}</Fragment>
+                ) : (
+                  <TransitRideCard key={plan.id} plan={plan} removing={removingTransitId === plan.id} onEdit={() => setTransitDraft({ fromId: plan.from.id, toId: plan.to.id, plan })} onRemove={() => void removeTransitRide(plan.id)} />
+                ))}
+              </section>
+            ) : null}
             {!dayPlaces.length && !dayHotel ? <p className="day-empty">{query.trim() ? "No matching places this day." : "No places planned for this day yet."}</p> : null}
             {transitError ? <p className="form-error" role="alert">{transitError}</p> : null}
           </div>
@@ -1742,17 +1803,18 @@ function DayPlan({
       {!searching && !currentDate && hasUnplannedPage ? (
         <section className="day-section unplanned-section">
           <div className="day-place-list">
-            {dayPlaces.map((place, placeIndex) => {
-              const number = String(placeIndex + 1).padStart(2, "0");
+            {dayPlaces.map((place) => {
               return (
                 <DayPlaceRow
                   canMoveDown={false}
+                  canMoveUp={false}
                   canReorder={false}
                   cities={cities}
                   dragging={false}
                   dropTarget={false}
                   key={place.id}
-                  number={number}
+                  choicePending={choicePending}
+                  onChooseStop={() => onChooseStop(place)}
                   onDragEnd={() => undefined}
                   onDragOver={() => undefined}
                   onDragStart={() => undefined}
@@ -1777,7 +1839,9 @@ function DayPlan({
 
 function DayPlaceRow({
   canMoveDown,
+  canMoveUp,
   canReorder,
+  choicePending,
   cities,
   dragging,
   dropTarget,
@@ -1786,6 +1850,7 @@ function DayPlaceRow({
   onDragOver,
   onDragStart,
   onDrop,
+  onChooseStop,
   onEdit,
   onMoveDown,
   onMoveUp,
@@ -1796,15 +1861,18 @@ function DayPlaceRow({
   selected,
 }: {
   canMoveDown: boolean;
+  canMoveUp: boolean;
   canReorder: boolean;
+  choicePending: boolean;
   cities: CityStop[];
   dragging: boolean;
   dropTarget: boolean;
-  number: string;
+  number?: number;
   onDragEnd: () => void;
   onDragOver: () => void;
   onDragStart: () => void;
   onDrop: () => void;
+  onChooseStop: () => void;
   onEdit: () => void;
   onMoveDown: () => void;
   onMoveUp: () => void;
@@ -1817,6 +1885,7 @@ function DayPlaceRow({
   const cityName = place.cityId ? cities.find((city) => city.id === place.cityId)?.name : null;
   const area = placeArea(place) || cityName;
   const Icon = categoryIcons[place.category] ?? MapPin;
+  const choiceGroup = place.dayStopType === "pick-one" ? place.dayChoiceGroup : null;
 
   return (
     <article
@@ -1836,21 +1905,30 @@ function DayPlaceRow({
       aria-label={`Show ${place.name} on the map`}
       title={place.addedBy ? `Added by ${place.addedBy}` : undefined}
     >
-      <span className="day-stop-number">{Number(number) || number}</span>
+      <span className="day-stop-number" aria-hidden={number === undefined}>{number ?? "·"}</span>
       <PlacePhoto fsqPlaceId={place.fsqPlaceId} name={place.name} label={place.category} sizes="56px" />
       <div className="day-stop-copy">
         <h2>{place.name}</h2>
         <p className="day-stop-meta">
           <span className={`day-stop-category ${categoryClass(place.category)}`}><Icon size={11} aria-hidden="true" />{place.category}</span>
           {area ? <span>{area}</span> : null}
+          {place.plannedDate && !choiceGroup ? <span>{place.dayStopType === "optional" ? "Optional" : "Must do"}</span> : null}
           {place.plannedDate && place.fsqPlaceId && place.category !== "Transit" ? <PlaceHours date={place.plannedDate} placeId={place.fsqPlaceId} /> : null}
           {place.sourceUrl ? <a href={place.sourceUrl} onClick={(event) => event.stopPropagation()} target="_blank" rel="noreferrer">Source <ExternalLink size={11} /></a> : null}
         </p>
+        {choiceGroup ? (
+          <div className="day-stop-choice">
+            <span>Pick one · {choiceGroup}</span>
+            <button aria-pressed={Boolean(place.dayChoiceSelected)} aria-label={`Choose ${place.name} for ${choiceGroup}`} disabled={choicePending} onClick={(event) => { event.stopPropagation(); onChooseStop(); }} type="button">
+              {place.dayChoiceSelected ? "Chosen" : "Choose"}
+            </button>
+          </div>
+        ) : null}
         {place.note ? <p className="day-stop-note">{place.note}</p> : null}
       </div>
       <PlaceActions place={place} onEdit={onEdit} onToggleSaved={() => onToggleSaved(place.id)} onRemove={onRemove}
         onMoveUp={canReorder ? onMoveUp : undefined} onMoveDown={canReorder ? onMoveDown : undefined}
-        first={number === "01"} last={!canMoveDown} />
+        first={!canMoveUp} last={!canMoveDown} />
     </article>
   );
 }

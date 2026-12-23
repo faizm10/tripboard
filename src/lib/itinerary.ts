@@ -1,4 +1,6 @@
+import { includedStopsOnDay } from "@/lib/day-plan";
 import { hotelOnDay, selectedStays } from "@/lib/hotels";
+import { journeyInstants } from "@/lib/journey-time";
 import type { DayNote, Flight, HotelStay, Place, Trip } from "@/lib/types";
 
 export function addIsoDays(iso: string, days: number) {
@@ -28,25 +30,34 @@ export function buildItinerary(trip: Pick<Trip, "startDate" | "endDate" | "fligh
     date,
     journeys: trip.flights.filter((flight) => flight.plannedDate === date).sort((left, right) => left.departureTime.localeCompare(right.departureTime)),
     hotel: hotelOnDay(trip.hotels, date),
-    places: trip.places.filter((place) => place.plannedDate === date).sort((left, right) => (left.daySortOrder ?? 0) - (right.daySortOrder ?? 0)),
+    places: includedStopsOnDay(trip.places, date),
     notes: trip.dayNotes.filter((note) => note.plannedDate === date).sort((left, right) => left.sortOrder - right.sortOrder),
   }));
   return { days, unplanned: trip.places.filter((place) => !place.plannedDate && place.saved) };
 }
 
 function escapeText(value: string) {
-  return value.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  return value.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 }
 
-/** Lines over 75 characters continue on the next line with a leading space, per RFC 5545. */
+/** Lines over 75 bytes continue on the next line with a leading space. */
 function fold(line: string) {
-  const parts: string[] = [];
-  for (let rest = line; rest.length; rest = rest.slice(73)) parts.push(rest.slice(0, 73));
-  return parts.join("\r\n ");
+  let folded = "";
+  let bytes = 0;
+  for (const character of line) {
+    const length = Buffer.byteLength(character);
+    if (bytes + length > 75) {
+      folded += "\r\n ";
+      bytes = 1;
+    }
+    folded += character;
+    bytes += length;
+  }
+  return folded;
 }
 
 const compactDate = (iso: string) => iso.replaceAll("-", "");
-const localTime = (iso: string, time: string) => `${compactDate(iso)}T${time.replace(":", "")}00`;
+const compactUtc = (iso: string) => iso.replace(/[-:]/g, "");
 
 function journeyLabel(flight: Flight) {
   const mode = flight.mode === "train" ? "Train" : flight.mode === "bus" ? "Bus" : "Flight";
@@ -54,22 +65,35 @@ function journeyLabel(flight: Flight) {
 }
 
 /**
- * A calendar of the trip: timed events for each flight, train, or bus (in local time, which is how
- * bookings list them), an all-day event per hotel stay, and an all-day event per day listing its stops.
+ * A calendar of the trip with UTC journey times, date-only reminders for unresolved journeys,
+ * and date-only events for stays and daily stops.
  */
-export function buildTripCalendar(trip: Trip, origin: string, now = new Date()) {
+export async function buildTripCalendar(trip: Trip, origin: string, now = new Date()) {
   const stamp = now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
   const events: string[][] = [];
   const event = (uid: string, fields: string[]) => events.push(["BEGIN:VEVENT", `UID:${uid}@usetripboard`, `DTSTAMP:${stamp}`, ...fields, "END:VEVENT"]);
   const tripUrl = `${origin}/trips/${trip.id}`;
 
-  for (const flight of trip.flights) {
+  const journeyTimes = await Promise.all(trip.flights.map(journeyInstants));
+  for (const [index, flight] of trip.flights.entries()) {
+    const instants = journeyTimes[index];
+    const booking = [flight.airline, flight.flightNumber].filter(Boolean).join(" ") || "Getting there";
     event(`journey-${flight.id}`, [
-      `DTSTART:${localTime(flight.plannedDate, flight.departureTime)}`,
-      `DTEND:${localTime(flight.arrivalDate, flight.arrivalTime)}`,
-      `SUMMARY:${escapeText(journeyLabel(flight))}`,
+      ...(instants ? [
+        `DTSTART:${compactUtc(instants.departure.toString({ smallestUnit: "second" }))}`,
+        `DTEND:${compactUtc(instants.arrival.toString({ smallestUnit: "second" }))}`,
+      ] : [
+        `DTSTART;VALUE=DATE:${compactDate(flight.plannedDate)}`,
+        `DTEND;VALUE=DATE:${compactDate(addIsoDays(flight.plannedDate, 1))}`,
+        "TRANSP:TRANSPARENT",
+      ]),
+      `SUMMARY:${escapeText(journeyLabel(flight) + (instants ? "" : " · Time zone unknown"))}`,
       `LOCATION:${escapeText(flight.departureAirport)}`,
-      `DESCRIPTION:${escapeText([flight.airline, flight.flightNumber].filter(Boolean).join(" ") || "Getting there")}`,
+      `DESCRIPTION:${escapeText(instants ? booking : [
+        booking,
+        `Departure (local): ${flight.plannedDate} ${flight.departureTime} · ${flight.departureAirport}`,
+        `Arrival (local): ${flight.arrivalDate} ${flight.arrivalTime} · ${flight.arrivalAirport}`,
+      ].join("\n"))}`,
     ]);
   }
   for (const hotel of selectedStays(trip.hotels)) {

@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { countryFromDestination, formatDateLabel } from "@/lib/dates";
 import { getDatabase } from "@/lib/db";
 import { tripExpenses, tripFinances, tripTransitPlans, tripAgendaDayNotes, tripAgendaItems, tripAgendas, tripCities, tripDayNotes, tripFlights, tripHotels, tripInvitationAcceptances, tripInvitations, tripMembers, tripPlaces, trips } from "@/lib/db/schema";
-import type { CityStop, Collaborator, DayNote, Flight, HotelStay, PlaceCategory, Trip, TripAgenda, TripViewer } from "@/lib/types";
+import type { CityStop, Collaborator, DayNote, DayStopType, Flight, HotelStay, PlaceCategory, Trip, TripAgenda, TripViewer } from "@/lib/types";
 
 function asIsoDate(value: string | Date) {
   if (typeof value === "string") return value.slice(0, 10);
@@ -461,63 +461,43 @@ export async function getViewerTrip(tripId: string, viewer: TripViewer): Promise
   if (!trip.cities.length) trip.cities = [fallbackCity(row)];
   trip.destination = formatCitySummary(trip.cities, row.destination);
   trip.country = trip.cities[0]?.country || countryFromDestination(row.destination);
-  let savedPlaces: {
-    id: string;
-    fsqPlaceId: string;
-    cityId: string | null;
-    name: string;
-    address: string;
-    neighborhood: string;
-    longitude: number;
-    latitude: number;
-    category: string;
-    note: string;
-    sourceUrl: string | null;
-    saved: boolean;
-    plannedDate: string | Date | null;
-    daySortOrder: number;
-    addedBy: string;
-  }[];
+  const basePlaceColumns = {
+    id: tripPlaces.id,
+    fsqPlaceId: tripPlaces.fsqPlaceId,
+    name: tripPlaces.name,
+    address: tripPlaces.address,
+    neighborhood: tripPlaces.neighborhood,
+    longitude: tripPlaces.longitude,
+    latitude: tripPlaces.latitude,
+    category: tripPlaces.category,
+    note: tripPlaces.note,
+    sourceUrl: tripPlaces.sourceUrl,
+    saved: tripPlaces.saved,
+    addedBy: tripPlaces.addedBy,
+  };
+  const selectPlannedPlaces = (hasDayChoices: boolean) => db.select({
+    ...basePlaceColumns,
+    cityId: tripPlaces.cityId,
+    plannedDate: tripPlaces.plannedDate,
+    daySortOrder: tripPlaces.daySortOrder,
+    dayStopType: hasDayChoices ? tripPlaces.dayStopType : sql<DayStopType>`'must-do'`,
+    dayChoiceGroup: hasDayChoices ? tripPlaces.dayChoiceGroup : sql<string | null>`null`,
+    dayChoiceSelected: hasDayChoices ? tripPlaces.dayChoiceSelected : sql<boolean>`false`,
+  }).from(tripPlaces).where(eq(tripPlaces.tripId, tripId)).orderBy(tripPlaces.sortOrder);
+  let savedPlaces: Awaited<ReturnType<typeof selectPlannedPlaces>>;
   try {
-    savedPlaces = await db
-      .select({
-        id: tripPlaces.id,
-        fsqPlaceId: tripPlaces.fsqPlaceId,
-        cityId: tripPlaces.cityId,
-        name: tripPlaces.name,
-        address: tripPlaces.address,
-        neighborhood: tripPlaces.neighborhood,
-        longitude: tripPlaces.longitude,
-        latitude: tripPlaces.latitude,
-        category: tripPlaces.category,
-        note: tripPlaces.note,
-        sourceUrl: tripPlaces.sourceUrl,
-        saved: tripPlaces.saved,
-        plannedDate: tripPlaces.plannedDate,
-        daySortOrder: tripPlaces.daySortOrder,
-        addedBy: tripPlaces.addedBy,
-      })
-      .from(tripPlaces)
-      .where(eq(tripPlaces.tripId, tripId))
-      .orderBy(tripPlaces.sortOrder);
+    try {
+      savedPlaces = await selectPlannedPlaces(true);
+    } catch (error) {
+      const message = error instanceof Error ? `${error.message} ${error.cause ?? ""}` : String(error);
+      if (!/column .*day_(?:stop_type|choice_group|choice_selected).* does not exist/i.test(message)) throw error;
+      savedPlaces = await selectPlannedPlaces(false);
+    }
   } catch (error) {
     if (!isPlanningSchemaMissing(error)) throw error;
     planningSchemaAvailable = false;
     savedPlaces = (await db
-      .select({
-        id: tripPlaces.id,
-        fsqPlaceId: tripPlaces.fsqPlaceId,
-        name: tripPlaces.name,
-        address: tripPlaces.address,
-        neighborhood: tripPlaces.neighborhood,
-        longitude: tripPlaces.longitude,
-        latitude: tripPlaces.latitude,
-        category: tripPlaces.category,
-        note: tripPlaces.note,
-        sourceUrl: tripPlaces.sourceUrl,
-        saved: tripPlaces.saved,
-        addedBy: tripPlaces.addedBy,
-      })
+      .select(basePlaceColumns)
       .from(tripPlaces)
       .where(eq(tripPlaces.tripId, tripId))
       .orderBy(tripPlaces.sortOrder)).map((place) => ({
@@ -525,6 +505,9 @@ export async function getViewerTrip(tripId: string, viewer: TripViewer): Promise
         cityId: null,
         plannedDate: null,
         daySortOrder: 0,
+        dayStopType: "must-do",
+        dayChoiceGroup: null,
+        dayChoiceSelected: false,
       }));
   }
   const namesByUser = new Map(
@@ -690,6 +673,9 @@ export async function getViewerTrip(tripId: string, viewer: TripViewer): Promise
     saved: place.saved,
     plannedDate: place.plannedDate ? asIsoDate(place.plannedDate) : null,
     daySortOrder: place.daySortOrder,
+    dayStopType: place.dayStopType,
+    dayChoiceGroup: place.dayChoiceGroup,
+    dayChoiceSelected: place.dayChoiceSelected,
     addedBy: namesByUser.get(place.addedBy) || place.addedBy,
   }));
   return trip;

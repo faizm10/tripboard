@@ -155,6 +155,13 @@
       "when": 1797527207489,
       "tag": "0021_hotel_quotes",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797983462120,
+      "tag": "0022_day_plan_choices",
+      "breakpoints": true
     }
   ]
 }
