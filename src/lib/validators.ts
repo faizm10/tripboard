@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PLACE_CATEGORIES } from "@/lib/types";
+import { DAY_STOP_TYPES, PLACE_CATEGORIES } from "@/lib/types";
 
 const optionalIsoDate = z.iso.date().optional().or(z.literal(""));
 
@@ -90,6 +90,19 @@ export const updatePlaceDetailsSchema = z.object({
   sourceUrl: z.url().optional().or(z.literal("")),
   plannedDate: z.iso.date().optional().or(z.literal("")),
   daySortOrder: z.number().int().min(0).optional(),
+  dayStopType: z.enum(DAY_STOP_TYPES).optional(),
+  dayChoiceGroup: z.string().trim().max(80).optional(),
+}).refine((data) => data.dayStopType !== "pick-one" || Boolean(data.plannedDate && data.dayChoiceGroup), {
+  path: ["dayChoiceGroup"],
+  message: "Choose a day and enter a group name for this stop.",
+});
+
+export const chooseDayStopSchema = z.object({
+  tripId: z.string().uuid(),
+  placeId: z.string().uuid(),
+  plannedDate: z.iso.date(),
+  dayChoiceGroup: z.string().trim().min(1).max(80),
+  selected: z.boolean(),
 });
 
 export const updatePlacePlanningSchema = z.object({

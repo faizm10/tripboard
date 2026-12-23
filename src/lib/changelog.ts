@@ -19,6 +19,17 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.61.0",
+    date: "2026-12-22",
+    title: "Choose which stops are on the route",
+    pr: 61,
+    changes: [
+      "Mark a day stop Must do, Optional, or Pick one. Optional stops stay visible, and each Pick one group joins the route after you choose a stop.",
+      "The day route, directions, printout, and calendar download use the same stops in the same order.",
+      "Export calendar keeps flight times correct across time zones. Journeys with an unknown time zone appear as all-day reminders with their original local times.",
+    ],
+  },
+  {
     version: "0.60.0",
     date: "2026-12-21",
     title: "Tripboard moved to Supabase",

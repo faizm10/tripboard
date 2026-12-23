@@ -8,7 +8,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ trip
   const trip = await loadVisibleTrip(tripId);
   if (!trip) return new Response("Trip not found", { status: 404 });
   const filename = `${trip.title.replace(/[^\w\s-]/g, "").trim().replace(/\s+/g, "-").toLowerCase() || "trip"}.ics`;
-  return new Response(buildTripCalendar(trip, new URL(request.url).origin), {
+  return new Response(await buildTripCalendar(trip, new URL(request.url).origin), {
     headers: {
       "Content-Type": "text/calendar; charset=utf-8",
       "Content-Disposition": `attachment; filename="${filename}"`,

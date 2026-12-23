@@ -17,6 +17,7 @@ type TripMapProps = {
   hotels: HotelStay[];
   places: Place[];
   routeCoordinates: [number, number][];
+  routeNumbers: ReadonlyMap<string, number>;
   selectedId: string;
   routeActive: boolean;
   mapToken?: string;
@@ -101,8 +102,9 @@ const CATEGORY_STICKERS: Record<PlaceCategory, string> = {
 /** A slightly different tilt per pin so they look stuck on by hand. */
 const PIN_TILTS = [-7, 5, -3, 8, -5, 3];
 
-function mapPlaceTag(place: Place, index: number) {
-  return place.plannedDate ? String(index + 1).padStart(2, "0") : "?";
+function mapPlaceTag(place: Place, number?: number) {
+  if (!place.plannedDate) return "?";
+  return number === undefined ? "·" : String(number).padStart(2, "0");
 }
 
 function placePinTilt(index: number) {
@@ -113,7 +115,7 @@ function placePinClass(place: Place, selectedId: string) {
   return `place-pin${!place.plannedDate ? " unplanned" : ""}${place.id === selectedId ? " selected" : ""}`;
 }
 
-function appendPlacePinFace(element: HTMLElement, place: Place, index: number) {
+function appendPlacePinFace(element: HTMLElement, place: Place, number?: number) {
   const sticker = document.createElement("span");
   sticker.className = `place-pin-sticker ${categoryClass(place.category)}`;
   sticker.ariaHidden = "true";
@@ -121,15 +123,15 @@ function appendPlacePinFace(element: HTMLElement, place: Place, index: number) {
   const tag = document.createElement("span");
   tag.className = "place-pin-tag";
   tag.ariaHidden = "true";
-  tag.textContent = mapPlaceTag(place, index);
+  tag.textContent = mapPlaceTag(place, number);
   element.append(sticker, tag);
 }
 
-function PlacePinFace({ place, index }: { place: Place; index: number }) {
+function PlacePinFace({ place, number }: { place: Place; number?: number }) {
   return (
     <>
       <span className={`place-pin-sticker ${categoryClass(place.category)}`} aria-hidden="true">{CATEGORY_STICKERS[place.category]}</span>
-      <span className="place-pin-tag" aria-hidden="true">{mapPlaceTag(place, index)}</span>
+      <span className="place-pin-tag" aria-hidden="true">{mapPlaceTag(place, number)}</span>
     </>
   );
 }
@@ -265,6 +267,7 @@ export function TripMap({
   hotels,
   places,
   routeCoordinates,
+  routeNumbers,
   selectedId,
   routeActive,
   mapToken,
@@ -423,7 +426,7 @@ export function TripMap({
       element.style.setProperty("--tilt", placePinTilt(index));
       element.type = "button";
       element.ariaLabel = `Select ${place.name}, ${unplanned ? "needs a day" : `planned for ${place.plannedDate}`}, ${place.category}, ${previewSubtitle(place)}`;
-      appendPlacePinFace(element, place, index);
+      appendPlacePinFace(element, place, routeNumbers.get(place.id));
       element.addEventListener("click", () => onSelect(place.id));
       wrapper.append(element);
       const previewCard = createPreviewCard(place);
@@ -464,7 +467,7 @@ export function TripMap({
       popupsRef.current.set(place.id, popup);
     }
 
-  }, [hotels, mapReady, onSelect, places, selectedId]);
+  }, [hotels, mapReady, onSelect, places, routeNumbers, selectedId]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -589,6 +592,22 @@ export function TripMap({
     { left: "26%", top: "76%" },
     { left: "70%", top: "18%" },
   ];
+  const routeLongitudes = routeCoordinates.map(([longitude]) => longitude);
+  const routeLatitudes = routeCoordinates.map(([, latitude]) => latitude);
+  const west = Math.min(...routeLongitudes);
+  const east = Math.max(...routeLongitudes);
+  const south = Math.min(...routeLatitudes);
+  const north = Math.max(...routeLatitudes);
+  const projectAxis = (value: number, min: number, max: number) => min === max ? 50
+    : 12 + 70 * Math.min(1, Math.max(0, (value - min) / (max - min)));
+  const projectPoint = ([longitude, latitude]: [number, number]) => [
+    projectAxis(longitude, west, east), 94 - projectAxis(latitude, south, north),
+  ];
+  const pinPosition = (coordinates: [number, number], index: number) => {
+    if (!routeActive) return positions[index % positions.length];
+    const [left, top] = projectPoint(coordinates);
+    return { left: `${left}%`, top: `${top}%` };
+  };
 
   return (
     <div className="demo-map" aria-label="Interactive demo map of saved places">
@@ -601,14 +620,17 @@ export function TripMap({
       <div className="demo-park park-b">GRAÇA</div>
       {routeActive && (
         <svg className="workspace-route" viewBox="0 0 1000 700" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M630 420 C 510 340, 270 235, 350 168 S 460 335, 440 350 S 650 175, 780 252 S 445 620, 260 532" />
+          <path d={`M ${routeCoordinates.map((point) => {
+            const [x, y] = projectPoint(point);
+            return `${x * 10} ${y * 7}`;
+          }).join(" L ")}`} />
         </svg>
       )}
       {places.map((place, index) => {
         return (
           <div
             className="workspace-pin"
-            style={positions[index % positions.length]}
+            style={pinPosition(place.coordinates, index)}
             key={place.id}
           >
             <button
@@ -618,7 +640,7 @@ export function TripMap({
               aria-label={`Select ${place.name}, ${place.plannedDate ? `planned for ${place.plannedDate}` : "needs a day"}, ${place.category}, ${previewSubtitle(place)}`}
               type="button"
             >
-              <PlacePinFace place={place} index={index} />
+              <PlacePinFace place={place} number={routeNumbers.get(place.id)} />
             </button>
             <MapPlacePreview place={place} />
           </div>
@@ -647,7 +669,7 @@ export function TripMap({
           </span>
         </div>
       ))}
-      {hotels.map((hotel, index) => <div className="workspace-pin workspace-hotel-pin" style={positions[(index + places.length + 2) % positions.length]} key={`hotel-${hotel.id}`}><button className="workspace-pin-button" aria-label={`Hotel: ${hotel.name}`} type="button">H</button><MapHotelPreview hotel={hotel} /></div>)}
+      {hotels.map((hotel, index) => <div className="workspace-pin workspace-hotel-pin" style={pinPosition(hotel.coordinates, index + places.length + 2)} key={`hotel-${hotel.id}`}><button className="workspace-pin-button" aria-label={`Hotel: ${hotel.name}`} type="button">H</button><MapHotelPreview hotel={hotel} /></div>)}
       <div className="map-demo-label">Map preview · {destination || "Add a Mapbox key for live tiles"}</div>
       {unplannedCount || transitCount ? <MapLegend transitCount={transitCount} unplannedCount={unplannedCount} /> : null}
       <SuggestionChip count={suggestions.length} onClear={onClearSuggestions} />

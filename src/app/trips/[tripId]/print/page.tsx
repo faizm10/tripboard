@@ -38,7 +38,7 @@ export default async function PrintItineraryPage({ params }: { params: Promise<{
     <main className="itinerary-page">
       <nav className="itinerary-toolbar" aria-label="Itinerary actions">
         <Link className="button button-ghost" href={`/trips/${trip.id}`}><ArrowLeft size={16} /> Back to trip</Link>
-        <a className="button button-ghost" href={`/trips/${trip.id}/calendar`}><CalendarPlus size={16} /> Add to calendar</a>
+        <a className="button button-ghost" href={`/trips/${trip.id}/calendar`}><CalendarPlus size={16} /> Export calendar</a>
         <PrintButton />
       </nav>
       <header className="itinerary-head">

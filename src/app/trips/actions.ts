@@ -21,6 +21,7 @@ import {
   addAgendaItemSchema,
   addPlaceSchema,
   addTripCitySchema,
+  chooseDayStopSchema,
   createEmailInviteSchema,
   createShareInviteSchema,
   createTripSchema,
@@ -102,6 +103,18 @@ async function recordChange(tripId: string, viewer: { id: string; name?: string 
 
 function optionalValue(value?: string) {
   return value?.trim() || null;
+}
+
+const clearedDayStop = { dayStopType: "must-do", dayChoiceGroup: null, dayChoiceSelected: false } as const;
+
+function dayStopFieldsForMove(plannedDate: string | null) {
+  if (!plannedDate) return clearedDayStop;
+  const sameDay = sql`${tripPlaces.plannedDate} = ${plannedDate}`;
+  return {
+    dayStopType: sql`CASE WHEN ${sameDay} OR ${tripPlaces.dayStopType} = 'optional' THEN ${tripPlaces.dayStopType} ELSE 'must-do' END`,
+    dayChoiceGroup: sql`CASE WHEN ${sameDay} THEN ${tripPlaces.dayChoiceGroup} END`,
+    dayChoiceSelected: sql`CASE WHEN ${sameDay} THEN ${tripPlaces.dayChoiceSelected} ELSE false END`,
+  };
 }
 
 function isPlanningSchemaMissing(error: unknown) {
@@ -371,6 +384,15 @@ async function updatePlaceDetailsAction(input: unknown) {
   const db = getDatabase();
   if (!db) return { demo: true };
   await requireEditor(data.tripId, viewer.id);
+  const plannedDate = optionalValue(data.plannedDate);
+  const dayChoiceGroup = data.dayStopType === "pick-one" ? optionalValue(data.dayChoiceGroup) : null;
+  const dayStop = plannedDate && data.dayStopType ? {
+    dayStopType: data.dayStopType,
+    dayChoiceGroup,
+    dayChoiceSelected: dayChoiceGroup
+      ? sql`CASE WHEN ${tripPlaces.plannedDate} = ${plannedDate} AND ${tripPlaces.dayChoiceGroup} = ${dayChoiceGroup} THEN ${tripPlaces.dayChoiceSelected} ELSE false END`
+      : false,
+  } : dayStopFieldsForMove(plannedDate);
   let updated: { id: string } | undefined;
   try {
     [updated] = await db
@@ -383,8 +405,9 @@ async function updatePlaceDetailsAction(input: unknown) {
         category: data.category,
         note: data.note,
         sourceUrl: data.sourceUrl || null,
-        plannedDate: optionalValue(data.plannedDate),
-        daySortOrder: data.plannedDate ? data.daySortOrder ?? 0 : 0,
+        plannedDate,
+        daySortOrder: plannedDate ? data.daySortOrder ?? 0 : 0,
+        ...dayStop,
       })
       .where(and(eq(tripPlaces.id, data.placeId), eq(tripPlaces.tripId, data.tripId)))
       .returning({ id: tripPlaces.id });
@@ -420,6 +443,7 @@ async function updatePlacePlanningAction(input: unknown) {
         cityId: plannedDate ? optionalValue(data.cityId) : null,
         plannedDate,
         daySortOrder: data.daySortOrder ?? 0,
+        ...dayStopFieldsForMove(plannedDate),
       })
       .where(and(eq(tripPlaces.id, data.placeId), eq(tripPlaces.tripId, data.tripId)))
       .returning({ id: tripPlaces.id });
@@ -429,6 +453,34 @@ async function updatePlacePlanningAction(input: unknown) {
   }
   if (!updated) throw new Error("This place could not be updated.");
   await recordChange(data.tripId, viewer, data.plannedDate ? `moved a place to ${data.plannedDate}` : "moved a place off its day");
+  return { demo: false };
+}
+
+async function chooseDayStopAction(input: unknown) {
+  const viewer = await requireViewer();
+  const data = chooseDayStopSchema.parse(input);
+  const db = getDatabase();
+  if (!db) return { demo: true };
+  await requireEditor(data.tripId, viewer.id);
+
+  const group = and(
+    eq(tripPlaces.tripId, data.tripId),
+    eq(tripPlaces.plannedDate, data.plannedDate),
+    eq(tripPlaces.dayStopType, "pick-one"),
+    eq(tripPlaces.dayChoiceGroup, data.dayChoiceGroup),
+  );
+  await db.transaction(async (tx) => {
+    // Serialize group choices across collaborators. The unique index also enforces a single choice.
+    await tx.select({ id: trips.id }).from(trips).where(eq(trips.id, data.tripId)).for("update");
+    if (data.selected) {
+      await tx.update(tripPlaces).set({ dayChoiceSelected: false })
+        .where(and(group, eq(tripPlaces.dayChoiceSelected, true)));
+    }
+    const [updated] = await tx.update(tripPlaces).set({ dayChoiceSelected: data.selected })
+      .where(and(group, eq(tripPlaces.id, data.placeId))).returning({ id: tripPlaces.id });
+    if (!updated) throw new Error("This stop changed before the choice could be saved. Refresh and try again.");
+  });
+  await recordChange(data.tripId, viewer, data.selected ? "chose a Day Plan stop" : "cleared a Day Plan choice");
   return { demo: false };
 }
 
@@ -548,7 +600,7 @@ async function removeTripCityAction(input: unknown) {
   }
   await db
     .update(tripPlaces)
-    .set({ cityId: null, plannedDate: null, daySortOrder: 0 })
+    .set({ cityId: null, plannedDate: null, daySortOrder: 0, ...clearedDayStop })
     .where(and(eq(tripPlaces.tripId, data.tripId), eq(tripPlaces.cityId, data.cityId)));
   await db
     .update(tripDayNotes)
@@ -1311,6 +1363,7 @@ export async function addPlace(input: unknown) { return runAction(() => addPlace
 export async function updatePlace(input: unknown) { return runAction(() => updatePlaceAction(input)); }
 export async function updatePlaceDetails(input: unknown) { return runAction(() => updatePlaceDetailsAction(input)); }
 export async function updatePlacePlanning(input: unknown) { return runAction(() => updatePlacePlanningAction(input)); }
+export async function chooseDayStop(input: unknown) { return runAction(() => chooseDayStopAction(input)); }
 export async function reorderDayPlaces(input: unknown) { return runAction(() => reorderDayPlacesAction(input)); }
 export async function removePlace(input: unknown) { return runAction(() => removePlaceAction(input)); }
 export async function addTripCity(input: unknown) { return runAction(() => addTripCityAction(input)); }

@@ -3230,6 +3230,11 @@ ul.itinerary-places { list-style: disc; }
 .day-stop-meta .place-hours svg { display: none; }
 .day-stop-meta a { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); text-decoration: none; }
 .day-stop-meta a:hover { color: var(--accent); }
+.day-stop-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 5px; color: var(--muted); font-size: 12px; }
+.day-stop-choice button { min-height: 28px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper-raised); color: var(--ink); cursor: pointer; }
+.day-stop-choice button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.day-stop-choice button:disabled { cursor: wait; opacity: .65; }
+.day-other-rides { margin: 14px 0 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .day-stop-note { margin: 3px 0 0; padding: 6px 10px; border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 12.5px; line-height: 1.45; }
 .day-stop .place-row-controls { align-self: start; }
 .day-stop .place-menu-trigger { width: 32px; height: 32px; }

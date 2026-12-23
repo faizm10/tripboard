@@ -2,7 +2,7 @@
 
 import { CalendarDays, ExternalLink, MapPin, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { PLACE_CATEGORIES, categoryClass, type Place, type PlaceCategory } from "@/lib/types";
+import { PLACE_CATEGORIES, categoryClass, type DayStopType, type Place, type PlaceCategory } from "@/lib/types";
 
 export type PlaceEditDraft = {
   name: string;
@@ -13,6 +13,8 @@ export type PlaceEditDraft = {
   sourceUrl?: string;
   cityId?: string | null;
   plannedDate?: string | null;
+  dayStopType: DayStopType;
+  dayChoiceGroup: string | null;
 };
 
 function formatSaveDay(iso: string) {
@@ -24,11 +26,13 @@ function formatSaveDay(iso: string) {
 
 export function EditPlaceDialog({
   dates = [],
+  places,
   onClose,
   onSave,
   place,
 }: {
   dates?: string[];
+  places: Place[];
   onClose: () => void;
   onSave: (placeId: string, draft: PlaceEditDraft) => void;
   place: Place;
@@ -36,6 +40,11 @@ export function EditPlaceDialog({
   const dialogRef = useRef<HTMLElement>(null);
   const [category, setCategory] = useState<PlaceCategory>(place.category);
   const [plannedDate, setPlannedDate] = useState(place.plannedDate ?? "");
+  const [dayStopType, setDayStopType] = useState<DayStopType>(place.dayStopType ?? "must-do");
+  const [dayChoiceGroup, setDayChoiceGroup] = useState(place.dayChoiceGroup ?? "");
+  const groups = Array.from(new Set(places.flatMap((entry) =>
+    entry.id !== place.id && entry.plannedDate === plannedDate && entry.dayChoiceGroup ? [entry.dayChoiceGroup] : [],
+  ))).sort();
 
   useEffect(() => {
     dialogRef.current?.focus();
@@ -59,6 +68,8 @@ export function EditPlaceDialog({
       note: String(form.get("note") ?? "").trim(),
       sourceUrl: String(form.get("sourceUrl") ?? "").trim() || undefined,
       plannedDate: plannedDate || null,
+      dayStopType: plannedDate ? dayStopType : "must-do",
+      dayChoiceGroup: plannedDate && dayStopType === "pick-one" ? dayChoiceGroup.trim() : null,
     });
     onClose();
   }
@@ -100,12 +111,34 @@ export function EditPlaceDialog({
             <span>Plan day <small>Optional</small></span>
             <div className="day-select-input">
               <CalendarDays size={16} />
-              <select value={plannedDate} onChange={(event) => setPlannedDate(event.target.value)} aria-label={`Planned day for ${place.name}`}>
+              <select value={plannedDate} onChange={(event) => {
+                setPlannedDate(event.target.value);
+                if (dayStopType === "pick-one") setDayStopType("must-do");
+                setDayChoiceGroup("");
+              }} aria-label={`Planned day for ${place.name}`}>
                 <option value="">Save without a day</option>
                 {dates.map((date) => <option value={date} key={date}>{formatSaveDay(date)}</option>)}
               </select>
             </div>
           </label>
+          {plannedDate ? (
+            <label className="field-label">
+              <span>Stop type</span>
+              <select value={dayStopType} onChange={(event) => setDayStopType(event.target.value as DayStopType)}>
+                <option value="must-do">Must do</option>
+                <option value="optional">Optional</option>
+                <option value="pick-one">Pick one</option>
+              </select>
+            </label>
+          ) : null}
+          {plannedDate && dayStopType === "pick-one" ? (
+            <label className="field-label">
+              <span>Pick one group</span>
+              <input value={dayChoiceGroup} onChange={(event) => setDayChoiceGroup(event.target.value)} list="day-choice-groups" maxLength={80} pattern={".*\\S.*"} placeholder="Choose or name a group" required />
+              <datalist id="day-choice-groups">{groups.map((group) => <option key={group} value={group} />)}</datalist>
+              <small>Use the same group for stops you want to choose between.</small>
+            </label>
+          ) : null}
           <label className="field-label"><span>Where you found it <small>Optional</small></span><div className="url-input"><ExternalLink size={16} /><input defaultValue={place.sourceUrl ?? ""} name="sourceUrl" placeholder="Instagram, TikTok, article..." type="url" /></div></label>
           <div className="flight-dialog-actions"><span /><button className="button button-ink" type="submit">Save changes</button></div>
         </form>
