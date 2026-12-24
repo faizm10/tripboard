@@ -6,7 +6,7 @@ import { linkImessage, saveNotificationSettings, unlinkImessage } from "@/app/ac
 import { unwrap } from "@/lib/action-result";
 import type { ImessageLink, NotificationSettings } from "@/lib/notify/settings";
 
-const SEVERITY_LABELS = { info: "Everything, including gate changes", warning: "Delays, tight connections and worse", critical: "Only cancellations, diversions and missed connections" } as const;
+const SEVERITY_LABELS = { info: "Everything, including minor weather notes", warning: "Bad weather and travel advice changes", critical: "Only severe weather and do-not-travel advice" } as const;
 
 /** Push keys arrive base64url-encoded; the browser wants raw bytes. */
 export function urlBase64ToUint8Array(value: string) {
