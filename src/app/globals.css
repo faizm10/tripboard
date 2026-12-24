@@ -3597,3 +3597,17 @@ ul.itinerary-places { list-style: disc; }
 .account-imessage form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
 .account-imessage label { display: grid; gap: 4px; }
 .account-imessage input { padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; }
+.admin-ai-range { display: flex; gap: 6px; }
+.admin-ai-range a { padding: 6px 11px; border: 1px solid var(--line); border-radius: 999px; color: inherit; font-size: 12.5px; text-decoration: none; }
+.admin-ai-range a.active { background: #17211b; border-color: #17211b; color: #fff; }
+.admin-ai-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 15px; align-items: start; }
+.admin-ai-table { overflow-x: auto; }
+.admin-ai-table table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.admin-ai-table th, .admin-ai-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.admin-ai-table th { color: #708076; font-weight: 600; font-size: 12px; }
+.admin-ai-flags { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.admin-ai-flags span { display: inline-block; min-width: 34px; margin-right: 6px; padding: 2px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 600; text-align: center; }
+.admin-ai-flags .on { background: #e3f1e6; color: #1e6b35; }
+.admin-ai-flags .off { background: #f8e3e1; color: #9b2c22; }
+.admin-ai-note { margin: 14px 0 0; color: #708076; font-size: 12.5px; line-height: 1.5; }
+@media (max-width: 900px) { .admin-ai-grid { grid-template-columns: 1fr; } }
