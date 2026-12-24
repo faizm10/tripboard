@@ -1,7 +1,10 @@
 "use client";
 
 import type { BookingExtras } from "@/lib/booking-details";
-import { BedDouble, ClipboardPaste, Loader2, X } from "lucide-react";
+import { BedDouble, ClipboardPaste, Copy, Inbox, Loader2, X } from "lucide-react";
+import { closeInboundMessage, getForwardingAddress } from "@/app/trips/group-actions";
+import { unwrap } from "@/lib/action-result";
+import type { InboundSummary, TripInbox } from "@/lib/inbound/store";
 import { useEffect, useState } from "react";
 import { JourneyIcon, type FlightDraft } from "@/components/trip/flight-plan-dialog";
 import type { HotelStayDraft } from "@/components/trip/hotel-stay-dialog";
@@ -14,8 +17,11 @@ function dayLabel(date: string) {
 
 const hasTimes = (journey: ImportedJourney) => Boolean(journey.departureTime && journey.arrivalTime);
 
-export function ImportBookingDialog({ cities, onAddHotel, onAddJourney, onClose, tripStart }: {
+export function ImportBookingDialog({ cities, inbox, onAddHotel, onAddJourney, onClose, tripId, tripStart }: {
   cities: CityStop[];
+  /** Forwarding address and emails waiting for review; omitted in demo trips. */
+  inbox?: TripInbox;
+  tripId?: string;
   onAddHotel: (stay: HotelStayDraft, extras?: BookingExtras) => void;
   onAddJourney: (journey: FlightDraft, extras?: BookingExtras) => void;
   onClose: () => void;
@@ -27,6 +33,10 @@ export function ImportBookingDialog({ cities, onAddHotel, onAddJourney, onClose,
   const [found, setFound] = useState<ImportedBookings | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
+  const [address, setAddress] = useState(inbox?.address ?? null);
+  const [messages, setMessages] = useState<InboundSummary[]>(inbox?.messages ?? []);
+  const [reviewing, setReviewing] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => event.key === "Escape" && onClose();
@@ -49,6 +59,37 @@ export function ImportBookingDialog({ cities, onAddHotel, onAddJourney, onClose,
     } finally {
       setReading(false);
     }
+  }
+
+  async function fetchAddress(rotate = false) {
+    if (!tripId) return;
+    setError("");
+    try {
+      const result = await unwrap(getForwardingAddress(tripId, rotate));
+      setAddress(result.address);
+      setCopied(false);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Couldn’t make a forwarding address.");
+    }
+  }
+
+  async function copyAddress() {
+    if (!address) return;
+    await navigator.clipboard?.writeText(address).catch(() => undefined);
+    setCopied(true);
+  }
+
+  function review(message: InboundSummary) {
+    if (!message.found) return;
+    setFound(message.found);
+    setReviewing(message.id);
+    setPicked(new Set([...message.found.journeys.map((_, index) => `j${index}`), ...message.found.hotels.map((_, index) => `h${index}`)]));
+  }
+
+  async function closeMessage(id: string, status: "imported" | "dismissed") {
+    if (!tripId) return;
+    setMessages((current) => current.filter((message) => message.id !== id));
+    await closeInboundMessage(tripId, id, status).catch(() => undefined);
   }
 
   function updateJourney(index: number, patch: Partial<ImportedJourney>) {
@@ -74,7 +115,8 @@ export function ImportBookingDialog({ cities, onAddHotel, onAddJourney, onClose,
     if (missingTimes.length) { setError("Add departure and arrival times for the highlighted trips, or untick them."); return; }
     setAdding(true);
     setError("");
-    journeys.forEach(({ confirmationCode, ...journey }) => onAddJourney(journey, { confirmationCode, source: "paste" }));
+    const source = reviewing ? "email" : "paste";
+    journeys.forEach(({ confirmationCode, ...journey }) => onAddJourney(journey, { confirmationCode, source }));
     const unplaced: string[] = [];
     for (const [index, stay] of found.hotels.entries()) {
       if (!picked.has(`h${index}`)) continue;
@@ -82,9 +124,10 @@ export function ImportBookingDialog({ cities, onAddHotel, onAddJourney, onClose,
       const response = await fetch(`/api/cities/geocode?q=${encodeURIComponent(query)}`).catch(() => null);
       const body = response?.ok ? await response.json() as { coordinates?: [number, number] | null } : null;
       if (!body?.coordinates) { unplaced.push(stay.name); continue; }
-      onAddHotel({ cityId: cityFor(stay)?.id ?? null, name: stay.name, address: stay.address, coordinates: body.coordinates, startDate: stay.startDate, endDate: stay.endDate }, { confirmationCode: stay.confirmationCode, source: "paste" });
+      onAddHotel({ cityId: cityFor(stay)?.id ?? null, name: stay.name, address: stay.address, coordinates: body.coordinates, startDate: stay.startDate, endDate: stay.endDate }, { confirmationCode: stay.confirmationCode, source });
     }
     setAdding(false);
+    if (reviewing) { await closeMessage(reviewing, "imported"); setReviewing(null); }
     if (unplaced.length) {
       setError(`Added the rest. Couldn’t find ${unplaced.join(" and ")} on the map, so add ${unplaced.length === 1 ? "it" : "them"} from “Add hotel stay”.`);
       setFound(null);
@@ -101,6 +144,7 @@ export function ImportBookingDialog({ cities, onAddHotel, onAddJourney, onClose,
       {!found ? <>
         <p className="import-hint">Copy the whole email from your airline, rail, bus, or hotel booking and paste it here. Tripboard pulls out the dates, times, and places, and you check them before anything is added.</p>
         <textarea aria-label="Confirmation email" autoFocus className="import-text" maxLength={20_000} onChange={(event) => setText(event.target.value)} placeholder="Your booking is confirmed…" rows={9} value={text} />
+        {inbox?.available && tripId ? <ForwardingBox address={address} copied={copied} messages={messages} onCopy={copyAddress} onDismiss={(id) => closeMessage(id, "dismissed")} onGetAddress={() => fetchAddress(false)} onReview={review} onRotate={() => fetchAddress(true)} /> : null}
         {error ? <p className="form-error" role="alert">{error}</p> : null}
         <div className="flight-dialog-actions"><span /><button className="button button-ink" disabled={reading || text.trim().length < 20} onClick={read} type="button">{reading ? <><Loader2 className="spin" size={16} /> Reading…</> : <><ClipboardPaste size={16} /> Find bookings</>}</button></div>
       </> : <>
@@ -129,10 +173,47 @@ export function ImportBookingDialog({ cities, onAddHotel, onAddJourney, onClose,
         </ul>
         {error ? <p className="form-error" role="alert">{error}</p> : null}
         <div className="flight-dialog-actions">
-          <button className="button button-ghost" onClick={() => { setFound(null); setError(""); }} type="button">Paste something else</button>
+          <button className="button button-ghost" onClick={() => { setFound(null); setReviewing(null); setError(""); }} type="button">{reviewing ? "Back" : "Paste something else"}</button>
           <button className="button button-ink" disabled={!count || adding} onClick={addPicked} type="button">{adding ? <><Loader2 className="spin" size={16} /> Adding…</> : `Add ${count} to trip`}</button>
         </div>
       </>}
     </section>
+  </div>;
+}
+
+const INBOUND_STATUS: Record<InboundSummary["status"], string> = {
+  received: "Reading…",
+  ready: "Ready to review",
+  empty: "No bookings found in it",
+  rejected: "Not from someone on this trip, so it was ignored",
+  failed: "Couldn’t be read",
+};
+
+function ForwardingBox({ address, copied, messages, onCopy, onDismiss, onGetAddress, onReview, onRotate }: {
+  address: string | null;
+  copied: boolean;
+  messages: InboundSummary[];
+  onCopy: () => void;
+  onDismiss: (id: string) => void;
+  onGetAddress: () => void;
+  onReview: (message: InboundSummary) => void;
+  onRotate: () => void;
+}) {
+  return <div className="import-forward">
+    <p><Inbox aria-hidden="true" size={15} /> <strong>Or forward booking emails to this trip.</strong> Anyone on the trip can forward from the address they sign in with. Nothing is added until someone reviews it.</p>
+    {address ? <div className="import-forward-address">
+      <code>{address}</code>
+      <button className="button button-ghost" onClick={onCopy} type="button"><Copy size={14} /> {copied ? "Copied" : "Copy"}</button>
+      <button className="link-button" onClick={onRotate} type="button">New address</button>
+    </div> : <button className="button button-ghost" onClick={onGetAddress} type="button">Get a forwarding address</button>}
+    {messages.length ? <ul className="import-inbox">
+      {messages.map((message) => <li key={message.id}>
+        <div><strong>{message.subject || "(no subject)"}</strong><small>{message.fromAddress} · {message.error ?? INBOUND_STATUS[message.status]}</small></div>
+        <span>
+          {message.status === "ready" ? <button className="button button-ink" onClick={() => onReview(message)} type="button">Review</button> : null}
+          {message.status !== "received" ? <button className="button button-ghost" onClick={() => onDismiss(message.id)} type="button">Dismiss</button> : null}
+        </span>
+      </li>)}
+    </ul> : null}
   </div>;
 }
