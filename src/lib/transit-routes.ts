@@ -90,7 +90,10 @@ export function summarizeTransitRoute(route: GoogleRoute): TransitOption | null 
     const coordinates = step.polyline?.encodedPolyline ? decodePolyline(step.polyline.encodedPolyline) : [];
     if (coordinates.length >= 2) {
       const color = details?.transitLine?.color;
-      path.push(step.travelMode === "TRANSIT" ? { kind: "ride", ...(color ? { color } : {}), coordinates } : { kind: "walk", coordinates });
+      const previous = path.at(-1);
+      // Google splits walks into many short steps; join them so each walk draws as one line.
+      if (step.travelMode !== "TRANSIT" && previous?.kind === "walk") previous.coordinates.push(...coordinates.slice(1));
+      else path.push(step.travelMode === "TRANSIT" ? { kind: "ride", ...(color ? { color } : {}), coordinates } : { kind: "walk", coordinates });
     }
     if (step.travelMode === "TRANSIT" && details) {
       const line = details.transitLine;
