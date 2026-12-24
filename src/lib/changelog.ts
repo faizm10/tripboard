@@ -19,6 +19,16 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.77.0",
+    date: "2026-12-23",
+    title: "TripGuard alerts by iMessage",
+    pr: 82,
+    changes: [
+      "Get TripGuard alerts and the morning brief as iMessages: add your mobile number in your account, then send one message to the number Tripboard shows you to finish.",
+      "Reply STOP at any time to turn iMessage alerts off.",
+    ],
+  },
+  {
     version: "0.76.0",
     date: "2026-12-23",
     title: "A morning brief on every travel day",

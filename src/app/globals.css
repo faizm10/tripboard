@@ -3591,3 +3591,9 @@ ul.itinerary-places { list-style: disc; }
 .tripguard-rights section { display: grid; gap: 4px; margin: 8px 0; }
 .tripguard-rights ul { margin: 0; padding-left: 18px; line-height: 1.45; color: var(--muted); }
 .tripguard-rights small { color: var(--muted); }
+.account-imessage { display: grid; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13.5px; }
+.account-imessage h3 { margin: 0; font-size: 14px; }
+.account-imessage p { margin: 0; line-height: 1.5; }
+.account-imessage form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.account-imessage label { display: grid; gap: 4px; }
+.account-imessage input { padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; }

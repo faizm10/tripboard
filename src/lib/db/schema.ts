@@ -585,3 +585,21 @@ export const tripBriefs = pgTable("trip_briefs", {
   sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
   recipients: integer("recipients").notNull().default(0),
 }, (table) => [primaryKey({ columns: [table.tripId, table.date] })]);
+
+/**
+ * A person's iMessage link through Photon. It is pending until they text the assigned line (Photon's
+ * shared lines can only message people who wrote first), then active with the space to reply in.
+ */
+export const messagingLinks = pgTable("messaging_links", {
+  userId: text("user_id").primaryKey(),
+  platform: text("platform", { enum: ["imessage"] }).notNull().default("imessage"),
+  handle: text("handle").notNull().unique(),
+  assignmentId: text("assignment_id").notNull(),
+  assignedNumber: text("assigned_number").notNull(),
+  status: text("status", { enum: ["pending", "active"] }).notNull().default("pending"),
+  photonUserId: text("photon_user_id"),
+  agentId: text("agent_id"),
+  spaceId: text("space_id"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  activatedAt: timestamp("activated_at", { withTimezone: true }),
+});
