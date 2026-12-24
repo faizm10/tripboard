@@ -19,6 +19,17 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.79.0",
+    date: "2026-12-24",
+    title: "TripGuard focuses on weather and travel advice",
+    pr: 62,
+    changes: [
+      "TripGuard no longer watches flight status, so the flight list and Watch switches are gone from the TripGuard panel.",
+      "Rebooking suggestions and passenger rights notes went with it, since they only came from flight problems.",
+      "TripGuard keeps checking the forecast for each city and government travel advice for each country before you go.",
+    ],
+  },
+  {
     version: "0.78.1",
     date: "2026-12-24",
     title: "Trip pages load again with TripGuard",
