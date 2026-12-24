@@ -1599,9 +1599,9 @@ input[type="date"]:invalid::-webkit-datetime-edit, input[type="time"]:invalid::-
 .map-controls { position: absolute; right: 14px; bottom: 28px; z-index: 12; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--paper-raised); }
 .map-legend { position: absolute; bottom: 28px; left: 14px; z-index: 12; display: grid; padding: 9px 10px; grid-template-columns: 20px auto; align-items: center; gap: 5px 8px; border: 1px solid var(--line); background: color-mix(in srgb, var(--paper) 92%, transparent); color: var(--muted); font-size: 9px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; }
 .map-legend-key { display: grid; width: 18px; height: 18px; place-items: center; border-radius: 50%; font-size: 7px; font-weight: 750; }
-.map-legend-key.planned { width: 20px; height: 14px; border-radius: var(--radius-round); background: var(--ink); color: var(--paper); letter-spacing: 0; }
-.map-legend-key.transit { border-radius: 6px; background: var(--cat-transit); font-size: 11px; }
-.map-legend-key.unplanned { border: 1px dashed var(--muted); color: var(--muted); }
+.map-legend-key.planned { width: 16px; height: 16px; border: 1.5px solid var(--paper); background: var(--ink); box-shadow: 0 0 0 1px var(--line); color: var(--paper); font-size: 8px; letter-spacing: 0; }
+.map-legend-key.transit { width: 16px; height: 16px; background: var(--cat-transit-ink); color: var(--paper); }
+.map-legend-key.unplanned { width: 16px; height: 16px; border: 1.5px dashed var(--muted); }
 .map-controls button { display: grid; width: 36px; height: 36px; padding: 0; place-items: center; border: 0; border-bottom: 1px solid var(--line); background: var(--paper); cursor: pointer; }
 .map-controls button:last-child { border-bottom: 0; }
 .map-controls button.map-transit-toggle { color: var(--muted); }
@@ -1618,30 +1618,28 @@ input[type="date"]:invalid::-webkit-datetime-edit, input[type="time"]:invalid::-
 .mapbox-marker-with-preview { z-index: 6; width: max-content; min-width: 34px; min-height: 34px; }
 .mapbox-marker-with-preview:has(.place-pin.selected) { z-index: 12; }
 .mapbox-marker-with-preview.preview-open { z-index: 16; }
-/* Place pins: a category sticker with a little tail and a day-number tag */
-.place-pin { position: relative; display: block; width: 40px; height: 48px; padding: 0; border: 0; background: none; cursor: pointer; filter: drop-shadow(0 5px 6px rgb(26 24 20 / .22)); transform: rotate(var(--tilt, 0deg)); transform-origin: 50% 100%; transition: transform 220ms cubic-bezier(.34, 1.56, .64, 1); }
-.place-pin::after { content: ""; position: absolute; bottom: 3px; left: 50%; width: 12px; height: 12px; border-radius: 0 0 3px; background: var(--paper); transform: translateX(-50%) rotate(45deg); }
-.place-pin-sticker { position: absolute; top: 0; left: 1px; z-index: 1; display: grid; width: 38px; height: 38px; place-items: center; border: 3px solid var(--paper); border-radius: 13px; font-size: 19px; line-height: 1; }
-.place-pin-tag { position: absolute; top: -7px; right: -10px; z-index: 2; display: grid; min-width: 21px; height: 17px; padding: 0 4px; place-items: center; border: 1.5px solid var(--paper); border-radius: var(--radius-round); background: var(--ink); color: var(--paper); font-size: 9px; font-weight: 800; letter-spacing: .02em; line-height: 1; transform: rotate(calc(var(--tilt, 0deg) * -1)); }
-.place-pin:hover, .place-pin:focus-visible { outline: none; transform: rotate(0deg) translateY(-3px) scale(1.1); }
-.place-pin:focus-visible .place-pin-sticker { border-color: var(--accent); }
-.place-pin.unplanned .place-pin-sticker { border: 2px dashed var(--muted); background: var(--paper); filter: grayscale(.7); opacity: .85; }
-.place-pin.unplanned .place-pin-tag { border: 1.5px dashed var(--muted); background: var(--paper); color: var(--muted); }
-.place-pin.selected { z-index: 2; transform: rotate(0deg) scale(1.22); animation: place-pin-hop 420ms cubic-bezier(.34, 1.56, .64, 1); }
-.place-pin.selected .place-pin-sticker { border-color: var(--accent); }
-.place-pin.selected .place-pin-tag { background: var(--accent); }
-.place-pin.selected::after { background: var(--accent); }
-@keyframes place-pin-hop {
-  0% { transform: rotate(var(--tilt, 0deg)) scale(1); }
-  45% { transform: rotate(-4deg) translateY(-8px) scale(1.26); }
-  100% { transform: rotate(0deg) scale(1.22); }
-}
+/* Place pins: a flat dot in the category's colour with a line icon (or the stop number on a day route), on a short stem */
+.place-pin { --pin-fill: var(--ink); position: relative; display: grid; width: 30px; height: 37px; padding: 0; justify-items: center; align-content: start; border: 0; background: none; cursor: pointer; transform-origin: 50% 100%; transition: transform 160ms ease; }
+.place-pin::after { content: ""; position: absolute; bottom: 0; left: 50%; width: 2px; height: 9px; border-radius: 1px; background: var(--pin-fill); transform: translateX(-50%); }
+.place-pin-face { position: relative; z-index: 1; display: grid; width: 30px; height: 30px; place-items: center; border: 2px solid var(--paper); border-radius: 50%; background: var(--pin-fill); box-shadow: 0 1px 2px rgb(26 24 20 / .2), 0 4px 10px -4px rgb(26 24 20 / .35); color: var(--paper); font-size: 12px; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1; }
+.place-pin.pin-eat { --pin-fill: var(--cat-eat-ink); }
+.place-pin.pin-drink { --pin-fill: var(--cat-drink-ink); }
+.place-pin.pin-see { --pin-fill: var(--cat-see-ink); }
+.place-pin.pin-shop { --pin-fill: var(--cat-shop-ink); }
+.place-pin.pin-stay { --pin-fill: var(--cat-stay-ink); }
+.place-pin.pin-transit { --pin-fill: var(--cat-transit-ink); }
+.place-pin.pin-other { --pin-fill: var(--cat-other-ink); }
+.place-pin:hover, .place-pin:focus-visible { outline: none; transform: translateY(-2px); }
+.place-pin:focus-visible .place-pin-face { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--accent); }
+.place-pin.unplanned .place-pin-face { border: 1.5px dashed var(--muted); background: var(--paper); box-shadow: none; color: var(--muted); }
+.place-pin.unplanned::after { background: var(--muted); opacity: .6; }
+.place-pin.selected { z-index: 2; transform: scale(1.18); }
+.place-pin.selected .place-pin-face { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--accent), 0 6px 14px -6px rgb(26 24 20 / .45); }
 @media (prefers-reduced-motion: reduce) {
   .place-pin { transition: none; }
-  .place-pin.selected { animation: none; }
 }
 .mapbox-hotel-marker { z-index: 8; }
-.mapbox-hotel-pin { display: grid; width: 34px; height: 34px; padding: 0; place-items: center; border: 2px solid var(--paper); border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--ink); color: var(--paper); font-size: 10px; font-weight: 750; cursor: pointer; }
+.mapbox-hotel-pin { display: grid; width: 32px; height: 32px; padding: 0; place-items: center; border: 2px solid var(--paper); border-radius: 9px; background: var(--ink); box-shadow: 0 1px 2px rgb(26 24 20 / .2), 0 4px 10px -4px rgb(26 24 20 / .4); color: var(--paper); cursor: pointer; }
 .place-map-popup { z-index: 18; }
 .mapbox-suggestion-marker { z-index: 3; }
 .mapbox-suggestion-marker.focused, .mapbox-suggestion-marker.preview-open { z-index: 6; }
