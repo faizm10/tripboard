@@ -516,6 +516,7 @@ export const notificationSettings = pgTable("notification_settings", {
   email: boolean("email").notNull().default(true),
   push: boolean("push").notNull().default(true),
   minSeverity: text("min_severity", { enum: ["info", "warning", "critical"] }).notNull().default("warning"),
+  dailyBrief: boolean("daily_brief").notNull().default(true),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -576,3 +577,11 @@ export const recoveryPlans = pgTable("recovery_plans", {
   decidedAt: timestamp("decided_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [index("recovery_plans_trip_idx").on(table.tripId)]);
+
+/** One morning brief per trip per local day. The primary key makes sending it idempotent. */
+export const tripBriefs = pgTable("trip_briefs", {
+  tripId: uuid("trip_id").notNull().references(() => trips.id, { onDelete: "cascade" }),
+  date: date("date").notNull(),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  recipients: integer("recipients").notNull().default(0),
+}, (table) => [primaryKey({ columns: [table.tripId, table.date] })]);
