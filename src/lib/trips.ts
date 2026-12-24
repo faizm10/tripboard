@@ -1,8 +1,9 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { countryFromDestination, formatDateLabel } from "@/lib/dates";
 import { getDatabase } from "@/lib/db";
-import { travelerProfiles, tripPreferences, tripExpenses, tripFinances, tripTransitPlans, tripAgendaDayNotes, tripAgendaItems, tripAgendas, tripCities, tripDayNotes, tripFlights, tripHotels, tripInvitationAcceptances, tripInvitations, tripMembers, tripPlaces, trips } from "@/lib/db/schema";
+import { travelerProfiles, tripChoiceVotes, tripPreferences, tripExpenses, tripFinances, tripTransitPlans, tripAgendaDayNotes, tripAgendaItems, tripAgendas, tripCities, tripDayNotes, tripFlights, tripHotels, tripInvitationAcceptances, tripInvitations, tripMembers, tripPlaces, trips } from "@/lib/db/schema";
 import { mergeTravelerPreferences } from "@/lib/preferences";
+import { groupVotes } from "@/lib/votes";
 import type { CityStop, Collaborator, DayNote, DayStopType, Flight, HotelStay, PlaceCategory, Trip, TripAgenda, TripViewer } from "@/lib/types";
 
 function asIsoDate(value: string | Date) {
@@ -414,6 +415,16 @@ export async function getViewerTrip(tripId: string, viewer: TripViewer): Promise
       tripRows,
       profileRows,
     );
+    const voteRows = await db
+      .select({ placeId: tripChoiceVotes.placeId, userId: tripChoiceVotes.userId })
+      .from(tripChoiceVotes)
+      .where(eq(tripChoiceVotes.tripId, tripId))
+      .catch((error: unknown) => {
+        if (/relation .* does not exist/i.test(error instanceof Error ? `${error.message} ${error.cause ?? ""}` : String(error))) return [];
+        throw error;
+      });
+    const names = new Map((trip.travelers ?? []).map((traveler) => [traveler.userId, traveler.name]));
+    trip.choiceVotes = groupVotes(voteRows.map((row) => ({ ...row, name: names.get(row.userId) ?? "Someone" })));
   } catch (error) {
     // Before the preferences migration runs the group simply has none to show.
     if (!/relation .* does not exist/i.test(error instanceof Error ? `${error.message} ${error.cause ?? ""}` : String(error))) throw error;
