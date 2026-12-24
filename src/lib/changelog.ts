@@ -19,6 +19,15 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.73.0",
+    date: "2026-12-23",
+    title: "Import bookings from PDFs and calendar files",
+    pr: 78,
+    changes: [
+      "Import now takes the PDF or calendar (.ics) file your airline, rail company or hotel sent, as well as pasted emails. You still check everything before it's added.",
+    ],
+  },
+  {
     version: "0.72.0",
     date: "2026-12-23",
     title: "Forward booking emails to your trip",

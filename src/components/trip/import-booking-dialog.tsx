@@ -1,7 +1,7 @@
 "use client";
 
 import type { BookingExtras } from "@/lib/booking-details";
-import { BedDouble, ClipboardPaste, Copy, Inbox, Loader2, X } from "lucide-react";
+import { BedDouble, ClipboardPaste, Copy, FileUp, Inbox, Loader2, X } from "lucide-react";
 import { closeInboundMessage, getForwardingAddress } from "@/app/trips/group-actions";
 import { unwrap } from "@/lib/action-result";
 import type { InboundSummary, TripInbox } from "@/lib/inbound/store";
@@ -44,11 +44,15 @@ export function ImportBookingDialog({ cities, inbox, onAddHotel, onAddJourney, o
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [onClose]);
 
-  async function read() {
+  async function read(file?: File) {
     setError("");
     setReading(true);
     try {
-      const response = await fetch("/api/bookings/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, tripStart }) });
+      const form = new FormData();
+      if (file) { form.set("file", file); form.set("tripStart", tripStart ?? ""); }
+      const response = file
+        ? await fetch("/api/bookings/import-file", { method: "POST", body: form })
+        : await fetch("/api/bookings/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, tripStart }) });
       const body = await response.json() as ImportedBookings & { error?: string };
       if (!response.ok) throw new Error(body.error || "Couldn’t read that confirmation.");
       if (!body.journeys.length && !body.hotels.length) throw new Error("No flights, trains, buses, or hotels found. Paste the whole email, including dates.");
@@ -142,11 +146,11 @@ export function ImportBookingDialog({ cities, inbox, onAddHotel, onAddJourney, o
       <header><span className="dialog-step">Import bookings</span><button className="icon-button" onClick={onClose} aria-label="Close" type="button"><X size={20} /></button></header>
       <h2 id="import-title">{found ? "Here’s what we found" : "Paste a confirmation email"}</h2>
       {!found ? <>
-        <p className="import-hint">Copy the whole email from your airline, rail, bus, or hotel booking and paste it here. Tripboard pulls out the dates, times, and places, and you check them before anything is added.</p>
+        <p className="import-hint">Copy the whole email from your airline, rail, bus, or hotel booking and paste it here, or upload the PDF or calendar file they sent. Tripboard pulls out the dates, times, and places, and you check them before anything is added.</p>
         <textarea aria-label="Confirmation email" autoFocus className="import-text" maxLength={20_000} onChange={(event) => setText(event.target.value)} placeholder="Your booking is confirmed…" rows={9} value={text} />
         {inbox?.available && tripId ? <ForwardingBox address={address} copied={copied} messages={messages} onCopy={copyAddress} onDismiss={(id) => closeMessage(id, "dismissed")} onGetAddress={() => fetchAddress(false)} onReview={review} onRotate={() => fetchAddress(true)} /> : null}
         {error ? <p className="form-error" role="alert">{error}</p> : null}
-        <div className="flight-dialog-actions"><span /><button className="button button-ink" disabled={reading || text.trim().length < 20} onClick={read} type="button">{reading ? <><Loader2 className="spin" size={16} /> Reading…</> : <><ClipboardPaste size={16} /> Find bookings</>}</button></div>
+        <div className="flight-dialog-actions"><label className={`button button-ghost import-upload${reading ? " disabled" : ""}`}><FileUp size={16} /> Upload PDF or .ics<input accept="application/pdf,.pdf,text/calendar,.ics,.txt,.eml" disabled={reading} hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void read(file); }} type="file" /></label><button className="button button-ink" disabled={reading || text.trim().length < 20} onClick={() => read()} type="button">{reading ? <><Loader2 className="spin" size={16} /> Reading…</> : <><ClipboardPaste size={16} /> Find bookings</>}</button></div>
       </> : <>
         <ul className="import-results">
           {found.journeys.map((journey, index) => {
