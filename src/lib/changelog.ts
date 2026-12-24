@@ -19,6 +19,16 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.78.1",
+    date: "2026-12-24",
+    title: "Trip pages load again with TripGuard",
+    pr: 62,
+    changes: [
+      "Fixed trip pages failing to load with “This page couldn’t load” while TripGuard looked up recent alerts.",
+      "Fixed TripGuard's scheduled weather, travel advice and flight checks failing before they started.",
+    ],
+  },
+  {
     version: "0.78.0",
     date: "2026-12-23",
     title: "AI runs, cost and kill switches in admin",
