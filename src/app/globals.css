@@ -1857,6 +1857,13 @@ input[type="date"]:invalid::-webkit-datetime-edit, input[type="time"]:invalid::-
 .group-pace label, .group-default { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
 .group-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
 .group-form footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.group-decisions { display: grid; gap: 8px; margin: 0 0 18px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-md, 12px); }
+.group-decisions h3 { display: flex; margin: 0; align-items: center; gap: 6px; font-size: 14px; }
+.group-decisions ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.group-decisions li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13.5px; }
+.group-decisions small { color: var(--muted); }
+.group-decision-form { display: flex; gap: 8px; }
+.group-decision-form input { flex: 1; min-width: 0; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
 .invite-mode { display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); }
 .invite-mode button { display: inline-flex; min-height: 38px; align-items: center; justify-content: center; gap: 7px; border: 0; border-right: 1px solid var(--line); background: var(--paper); color: var(--muted); font-size: 11px; font-weight: 650; cursor: pointer; }
 .invite-mode button:last-child { border-right: 0; }
