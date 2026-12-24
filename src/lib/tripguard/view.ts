@@ -1,7 +1,3 @@
-import type { RecoveryOption } from "@/lib/recovery/options";
-import type { RightsNote } from "@/lib/recovery/rights";
-import type { FlightMonitorState } from "./check";
-
 export type TripGuardIncident = {
   id: string;
   kind: string;
@@ -11,18 +7,12 @@ export type TripGuardIncident = {
   subjectKey: string;
   status: "open" | "resolved" | "dismissed";
   detectedAt: string;
-  /** Options TripGuard drafted for this disruption, if any. */
-  recovery?: RecoveryPlanView | null;
-  /** What the passenger is owed under the rules that cover the flight. */
-  rights?: RightsNote[];
 };
-
-export type RecoveryPlanView = { id: string; status: "ready" | "applied" | "dismissed"; summary: string; options: RecoveryOption[]; appliedOptionId: string | null };
 
 /** One line of "what TripGuard checked": the last look at a subject and when the next one is due. */
 export type TripGuardCheck = {
   subjectKey: string;
-  kind: "flight" | "weather" | "advisory";
+  kind: "weather" | "advisory";
   lastCheckedAt: string | null;
   nextCheckAt: string | null;
   lastError: string | null;
@@ -45,14 +35,6 @@ export function sortIncidents(incidents: TripGuardIncident[]) {
 
 export function openIncidents(view: TripGuardView | undefined) {
   return sortIncidents((view?.incidents ?? []).filter((incident) => incident.status === "open"));
-}
-
-/** A short line for the last flight status TripGuard saw, e.g. "Delayed · gate D41 · via FlightAware". */
-export function describeFlightState(state: unknown): string | null {
-  const status = (state as FlightMonitorState | null)?.status;
-  if (!status) return null;
-  const label = { scheduled: "On schedule", delayed: "Delayed", departed: "Departed", landed: "Landed", cancelled: "Cancelled", diverted: "Diverted", unknown: "Status unknown" }[status.status];
-  return [label, status.departureGate ? `gate ${status.departureGate}` : "", `via ${status.source}`].filter(Boolean).join(" · ");
 }
 
 /** Label and summary for a weather or advisory monitor's saved state. */

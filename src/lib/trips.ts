@@ -1,15 +1,13 @@
 import { and, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { countryFromDestination, formatDateLabel } from "@/lib/dates";
 import { getDatabase } from "@/lib/db";
-import { recoveryPlans, travelerProfiles, tripBookingDetails, tripguardIncidents, tripguardMonitors, tripChoiceVotes, tripDecisions, tripPreferences, tripExpenses, tripFinances, tripTransitPlans, tripAgendaDayNotes, tripAgendaItems, tripAgendas, tripCities, tripDayNotes, tripFlights, tripHotels, tripInvitationAcceptances, tripInvitations, tripMembers, tripPlaces, trips } from "@/lib/db/schema";
+import { travelerProfiles, tripBookingDetails, tripguardIncidents, tripguardMonitors, tripChoiceVotes, tripDecisions, tripPreferences, tripExpenses, tripFinances, tripTransitPlans, tripAgendaDayNotes, tripAgendaItems, tripAgendas, tripCities, tripDayNotes, tripFlights, tripHotels, tripInvitationAcceptances, tripInvitations, tripMembers, tripPlaces, trips } from "@/lib/db/schema";
 import { mergeTravelerPreferences } from "@/lib/preferences";
 import { groupVotes } from "@/lib/votes";
 import { toDetailsMap } from "@/lib/booking-details";
-import { envValue } from "@/lib/env";
+import { featureEnabled } from "@/lib/flags";
 import { loadTripInbox } from "@/lib/inbound/store";
-import { describeConditionState, describeFlightState, type RecoveryPlanView, type TripGuardView } from "@/lib/tripguard/view";
-import type { RecoveryOption } from "@/lib/recovery/options";
-import { rightsForJourney } from "@/lib/recovery/rights";
+import { describeConditionState, type TripGuardView } from "@/lib/tripguard/view";
 import type { CityStop, Collaborator, DayNote, DayStopType, Flight, HotelStay, PlaceCategory, Trip, TripAgenda, TripViewer } from "@/lib/types";
 
 function asIsoDate(value: string | Date) {
@@ -752,12 +750,12 @@ export async function getViewerTrip(tripId: string, viewer: TripViewer): Promise
 
 /** Open incidents, the last two weeks of closed ones, and every monitor's latest check. Missing tables mean none yet. */
 async function loadTripGuard(db: NonNullable<ReturnType<typeof getDatabase>>, tripId: string): Promise<TripGuardView> {
-  const enabled = Boolean(envValue("FLIGHTAWARE_API_KEY") || envValue("AERODATABOX_API_KEY"));
+  const enabled = featureEnabled("tripguard_conditions");
   try {
     const since = new Date(Date.now() - 14 * 86_400_000);
     const [incidents, monitors] = await Promise.all([
       db
-        .select({ id: tripguardIncidents.id, kind: tripguardIncidents.kind, severity: tripguardIncidents.severity, title: tripguardIncidents.title, detail: tripguardIncidents.detail, subjectKey: tripguardIncidents.subjectKey, status: tripguardIncidents.status, detectedAt: tripguardIncidents.detectedAt, impact: tripguardIncidents.impact })
+        .select({ id: tripguardIncidents.id, kind: tripguardIncidents.kind, severity: tripguardIncidents.severity, title: tripguardIncidents.title, detail: tripguardIncidents.detail, subjectKey: tripguardIncidents.subjectKey, status: tripguardIncidents.status, detectedAt: tripguardIncidents.detectedAt })
         .from(tripguardIncidents)
         .where(and(eq(tripguardIncidents.tripId, tripId), or(eq(tripguardIncidents.status, "open"), gt(tripguardIncidents.detectedAt, since))))
         .orderBy(desc(tripguardIncidents.detectedAt))
@@ -767,34 +765,17 @@ async function loadTripGuard(db: NonNullable<ReturnType<typeof getDatabase>>, tr
         .from(tripguardMonitors)
         .where(eq(tripguardMonitors.tripId, tripId)),
     ]);
-    const plans = incidents.length
-      ? await db.select().from(recoveryPlans).where(inArray(recoveryPlans.incidentId, incidents.map((row) => row.id))).catch((error: unknown) => {
-        if (/relation .* does not exist/i.test(error instanceof Error ? `${error.message} ${error.cause ?? ""}` : String(error))) return [];
-        throw error;
-      })
-      : [];
-    const planOf = new Map(plans.map((plan): [string, RecoveryPlanView] => [plan.incidentId, { id: plan.id, status: plan.status, summary: plan.summary, options: plan.options as RecoveryOption[], appliedOptionId: plan.appliedOptionId }]));
-    // Passenger rights for open flight disruptions, from the journey's two airports.
-    const disrupted = incidents.filter((row) => row.status === "open" && ["cancelled", "delay", "diverted"].includes(row.kind) && row.subjectKey.startsWith("journey:"));
-    const journeyRows = disrupted.length
-      ? await db.select({ id: tripFlights.id, departureAirport: tripFlights.departureAirport, arrivalAirport: tripFlights.arrivalAirport }).from(tripFlights).where(and(eq(tripFlights.tripId, tripId), inArray(tripFlights.id, disrupted.map((row) => row.subjectKey.slice("journey:".length)))))
-      : [];
-    const rightsOf = new Map(await Promise.all(disrupted.map(async (row) => {
-      const journey = journeyRows.find((candidate) => `journey:${candidate.id}` === row.subjectKey);
-      const delayMinutes = typeof (row.impact as { delayMinutes?: unknown })?.delayMinutes === "number" ? (row.impact as { delayMinutes: number }).delayMinutes : null;
-      return [row.id, journey ? await rightsForJourney({ kind: row.kind, delayMinutes, departureAirport: journey.departureAirport, arrivalAirport: journey.arrivalAirport }) : []] as const;
-    })));
     return {
       enabled,
-      incidents: incidents.map((row) => ({ id: row.id, kind: row.kind, severity: row.severity, title: row.title, detail: row.detail, subjectKey: row.subjectKey, status: row.status, detectedAt: row.detectedAt.toISOString(), recovery: planOf.get(row.id) ?? null, rights: rightsOf.get(row.id) ?? [] })),
-      checks: monitors.map((row) => ({
+      incidents: incidents.map((row) => ({ id: row.id, kind: row.kind, severity: row.severity, title: row.title, detail: row.detail, subjectKey: row.subjectKey, status: row.status, detectedAt: row.detectedAt.toISOString() })),
+      checks: monitors.flatMap((row) => row.kind === "flight" ? [] : [{
         subjectKey: row.subjectKey,
         kind: row.kind,
         lastCheckedAt: row.lastCheckedAt?.toISOString() ?? null,
         nextCheckAt: row.activeUntil.getTime() > Date.now() ? row.nextCheckAt.toISOString() : null,
         lastError: row.lastError,
-        ...(row.kind === "flight" ? { summary: describeFlightState(row.lastState) } : describeConditionState(row.lastState)),
-      })),
+        ...describeConditionState(row.lastState),
+      }]),
     };
   } catch (error) {
     if (/relation .* does not exist/i.test(error instanceof Error ? `${error.message} ${error.cause ?? ""}` : String(error))) return { enabled, incidents: [], checks: [] };

@@ -1,4 +1,4 @@
-import type { Detected, Severity } from "@/lib/tripguard/detect";
+import type { Detected, Severity } from "@/lib/tripguard/incidents";
 
 /** What any channel sends: a short title, a plain-text body and where tapping it should go. */
 export type OutgoingMessage = { title: string; body: string; url: string; severity: Severity; tag: string };

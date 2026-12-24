@@ -2,7 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import type { getDatabase } from "@/lib/db";
 import { authUsers } from "@/lib/db/auth-schema";
 import { notificationDeliveries, notificationSettings, tripMembers, trips } from "@/lib/db/schema";
-import type { NewIncident } from "@/lib/tripguard/check";
+import type { NewIncident } from "@/lib/tripguard/incidents";
 import { DEFAULT_NOTIFICATION_SETTINGS, type NotificationSettings } from "./settings";
 import { incidentMessage, meetsSeverity, type MessagingChannel, type Recipient } from "./message";
 

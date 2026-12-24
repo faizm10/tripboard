@@ -90,7 +90,6 @@ import { InviteDialog } from "@/components/trip/invite-dialog";
 import { GroupDialog } from "@/components/trip/group-dialog";
 import { TripGuardDialog } from "@/components/trip/tripguard-dialog";
 import { openIncidents } from "@/lib/tripguard/view";
-import { withOps } from "@/lib/recovery/options";
 import { ChoiceVoteButton, ChoiceVotesProvider } from "@/components/trip/choice-votes";
 import { saveBookingDetails as persistBookingDetails, toggleChoiceVote as persistToggleChoiceVote } from "@/app/trips/group-actions";
 import { bookingKey, type BookingDetailsMap, type BookingExtras } from "@/lib/booking-details";
@@ -1317,12 +1316,8 @@ export function TripWorkspace({
       ) : null}
       {guardOpen ? (
         <TripGuardDialog
-          bookingDetails={bookingDetails}
           demo={!persistable}
-          flights={flights}
           onClose={() => setGuardOpen(false)}
-          onDetailsSaved={(details) => setBookingDetails((current) => ({ ...current, [bookingKey(details.kind, details.refId)]: details }))}
-          onPlanApplied={(ops) => setFlights((current) => withOps(current, ops))}
           tripId={trip.id}
           view={trip.tripguard ?? { enabled: false, incidents: [], checks: [] }}
         />

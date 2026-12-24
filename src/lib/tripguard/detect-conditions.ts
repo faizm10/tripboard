@@ -1,4 +1,4 @@
-import type { Detected, Severity } from "./detect";
+import type { Detected, Severity } from "./incidents";
 import type { Advisory } from "./providers/advisories";
 import type { ForecastDay, OfficialAlert } from "./providers/weather";
 

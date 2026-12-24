@@ -6,7 +6,7 @@ import { inboundMessages, tripInboxes, trips } from "@/lib/db/schema";
 import { envValue } from "@/lib/env";
 import { inboundAuthorized, inboxTokenFrom, parseInbound } from "@/lib/inbound/email";
 import { inboundDomain, memberEmails } from "@/lib/inbound/store";
-import { announce } from "@/lib/tripguard/check";
+import { announce } from "@/lib/tripguard/incidents";
 import { featureEnabled } from "@/lib/flags";
 
 export const maxDuration = 120;

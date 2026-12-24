@@ -3,7 +3,7 @@ import { countryFromDestination } from "@/lib/dates";
 import type { getDatabase } from "@/lib/db";
 import { tripCities, tripguardMonitors, tripHotels, tripPlaces, trips } from "@/lib/db/schema";
 import { nextSlowCheck, retryAfterFailure } from "./cadence";
-import { announce, claim, recordIncidents, type NewIncident } from "./check";
+import { announce, claim, recordIncidents, type NewIncident } from "./incidents";
 import { detectAdvisory, detectWeather } from "./detect-conditions";
 import { advisoriesFor, fetchAdvisoryFeeds, normalizeCountry, type AdvisoryFeeds } from "./providers/advisories";
 import { forecastDays, inUnitedStates, nwsAlerts } from "./providers/weather";

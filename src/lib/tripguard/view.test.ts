@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { describeFlightState, openIncidents, relativeTime, sortIncidents, type TripGuardIncident } from "./view";
+import { describeConditionState, openIncidents, relativeTime, sortIncidents, type TripGuardIncident } from "./view";
 
-const incident = (id: string, severity: TripGuardIncident["severity"], status: TripGuardIncident["status"], detectedAt: string): TripGuardIncident => ({ id, kind: "delay", severity, status, detectedAt, title: id, detail: "", subjectKey: "journey:a" });
+const incident = (id: string, severity: TripGuardIncident["severity"], status: TripGuardIncident["status"], detectedAt: string): TripGuardIncident => ({ id, kind: "weather", severity, status, detectedAt, title: id, detail: "", subjectKey: "city:a" });
 
 describe("TripGuard view helpers", () => {
   it("puts open, severe, recent problems first", () => {
@@ -15,9 +15,9 @@ describe("TripGuard view helpers", () => {
     expect(openIncidents({ enabled: true, checks: [], incidents: sorted }).map((item) => item.id)).not.toContain("resolved");
   });
 
-  it("describes the last status seen", () => {
-    expect(describeFlightState({ status: { status: "delayed", departureGate: "D41", source: "FlightAware" } })).toBe("Delayed · gate D41 · via FlightAware");
-    expect(describeFlightState(null)).toBeNull();
+  it("reads a condition check's saved label and summary", () => {
+    expect(describeConditionState({ label: "Lisbon", summary: "Forecast looks fine" })).toEqual({ label: "Lisbon", summary: "Forecast looks fine" });
+    expect(describeConditionState(null)).toEqual({ label: undefined, summary: null });
   });
 
   it("writes compact relative times", () => {
