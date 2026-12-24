@@ -5,6 +5,7 @@ import { emailChannel } from "@/lib/notify/email";
 import { pushChannel } from "@/lib/notify/push";
 import { runTripGuardTick } from "@/lib/tripguard/check";
 import { runConditionChecks } from "@/lib/tripguard/conditions";
+import { draftRecoveryPlan } from "@/lib/recovery/draft";
 import { flightStatusProvider } from "@/lib/tripguard/providers/flight-status";
 import { scheduleAuthorized } from "@/lib/tripguard/schedule-auth";
 
@@ -21,8 +22,16 @@ async function tick(request: Request) {
     console.error("TripGuard condition checks failed", error);
     return { watched: 0, checked: 0, failed: 1, created: [], resolved: 0 };
   });
+  let plans = 0;
+  for (const incident of result.created) {
+    const plan = await draftRecoveryPlan(db, provider, incident).catch((error: unknown) => {
+      console.error("Couldn't draft a recovery plan", error);
+      return null;
+    });
+    if (plan) plans += 1;
+  }
   const delivered = await notifyIncidents(db, [...result.created, ...conditions.created], [pushChannel(db), emailChannel()], authBaseUrl() ?? new URL(request.url).origin);
-  const summary = { provider: provider?.name ?? null, watched: result.watched, checked: result.checked, failed: result.failed, created: result.created.length, resolved: result.resolved, conditions: { watched: conditions.watched, checked: conditions.checked, failed: conditions.failed, created: conditions.created.length, resolved: conditions.resolved }, notified: delivered, ms: Date.now() - started };
+  const summary = { provider: provider?.name ?? null, watched: result.watched, checked: result.checked, failed: result.failed, created: result.created.length, resolved: result.resolved, conditions: { watched: conditions.watched, checked: conditions.checked, failed: conditions.failed, created: conditions.created.length, resolved: conditions.resolved }, plans, notified: delivered, ms: Date.now() - started };
   console.info("TripGuard tick", summary);
   return Response.json(summary);
 }
