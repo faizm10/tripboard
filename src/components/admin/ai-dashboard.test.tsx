@@ -4,7 +4,7 @@ import { AiDashboard, formatCost } from "./ai-dashboard";
 
 vi.mock("next/link", () => ({ default: ({ children, href, ...rest }: { children: React.ReactNode; href: string }) => <a href={href} {...rest}>{children}</a> }));
 
-const features = [{ feature: "tripguard_flights", label: "Flight checks", enabled: true }, { feature: "tripguard_briefs", label: "Morning briefs", enabled: false }];
+const features = [{ feature: "tripguard_conditions", label: "Weather and travel advice checks", enabled: true }, { feature: "tripguard_briefs", label: "Morning briefs", enabled: false }];
 
 describe("AiDashboard", () => {
   it("shows runs by task and model with totals and switches", () => {
