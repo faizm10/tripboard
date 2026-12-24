@@ -17,8 +17,8 @@ describe("disabledFeatures", () => {
 
 describe("featureEnabled", () => {
   it("keeps features on unless TRIPBOARD_DISABLE names them", () => {
-    vi.stubEnv("TRIPBOARD_DISABLE", "tripguard_flights");
-    expect(featureEnabled("tripguard_flights")).toBe(false);
+    vi.stubEnv("TRIPBOARD_DISABLE", "tripguard_briefs");
+    expect(featureEnabled("tripguard_briefs")).toBe(false);
     expect(featureEnabled("tripguard_conditions")).toBe(true);
   });
 });
