@@ -39,6 +39,7 @@ import {
   ClipboardPaste,
   Wallet,
   Utensils,
+  ShieldCheck,
   Users,
   X,
 } from "lucide-react";
@@ -87,6 +88,8 @@ import { ImportBookingDialog } from "@/components/trip/import-booking-dialog";
 import { ActivityBanner, ActivityMenu, useTripActivity } from "@/components/trip/trip-activity";
 import { InviteDialog } from "@/components/trip/invite-dialog";
 import { GroupDialog } from "@/components/trip/group-dialog";
+import { TripGuardDialog } from "@/components/trip/tripguard-dialog";
+import { openIncidents } from "@/lib/tripguard/view";
 import { ChoiceVoteButton, ChoiceVotesProvider } from "@/components/trip/choice-votes";
 import { saveBookingDetails as persistBookingDetails, toggleChoiceVote as persistToggleChoiceVote } from "@/app/trips/group-actions";
 import { bookingKey, type BookingDetailsMap, type BookingExtras } from "@/lib/booking-details";
@@ -207,6 +210,8 @@ export function TripWorkspace({
   const splitHandleRef = useRef<HTMLDivElement>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [groupOpen, setGroupOpen] = useState(openGroup);
+  const [guardOpen, setGuardOpen] = useState(false);
+  const guardAlerts = openIncidents(trip.tripguard);
   const [choiceVotes, setChoiceVotes] = useState<ChoiceVotes>(trip.choiceVotes ?? {});
   const [bookingDetails, setBookingDetails] = useState<BookingDetailsMap>(trip.bookingDetails ?? {});
 
@@ -966,6 +971,7 @@ export function TripWorkspace({
               <DropdownMenuItem asChild><a href={`/trips/${trip.id}/planning`}><GitBranch size={16} /> Planning</a></DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setLogisticsOpen(true)}><Pencil size={16} /> Trip details</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setGroupOpen(true)}><Users size={16} /> Group</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setGuardOpen(true)}><ShieldCheck size={16} /> TripGuard{guardAlerts.length ? ` (${guardAlerts.length})` : ""}</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setInviteOpen(true)}><Share2 size={16} /> Invite people</DropdownMenuItem>
               <DropdownMenuItem asChild><a href={`/trips/${trip.id}/calendar`}><CalendarPlus size={16} /> Export calendar</a></DropdownMenuItem>
               <DropdownMenuItem asChild><a href={`/trips/${trip.id}/print`}><Printer size={16} /> Printable itinerary</a></DropdownMenuItem>
@@ -986,12 +992,19 @@ export function TripWorkspace({
           <a className="trip-bar-link" href={`/trips/${trip.id}/print`}><Printer size={14} /> Print</a>
           {persistable ? <ActivityMenu items={activity.items} now={activity.dataUpdatedAt} /> : null}
           <button onClick={() => setGroupOpen(true)} type="button"><Users size={14} /> Group</button>
+          <button className={guardAlerts.length ? "tripguard-trigger alert" : "tripguard-trigger"} onClick={() => setGuardOpen(true)} type="button"><ShieldCheck size={14} /> TripGuard{guardAlerts.length ? <span className="tripguard-count">{guardAlerts.length}</span> : null}</button>
           <button onClick={() => setInviteOpen(true)} type="button"><Share2 size={14} /> Invite</button>
         </div>
       </div>
 
       <aside className="places-panel">
         <ActivityBanner unseen={activity.unseen} />
+        {guardAlerts[0] && guardAlerts[0].severity !== "info" ? (
+          <button className={`tripguard-banner ${guardAlerts[0].severity}`} onClick={() => setGuardOpen(true)} type="button">
+            <ShieldCheck aria-hidden="true" size={15} />
+            <span><strong>{guardAlerts[0].title}</strong>{guardAlerts.length > 1 ? ` and ${guardAlerts.length - 1} more` : ""}</span>
+          </button>
+        ) : null}
         <div className="places-panel-header">
           <h1 className="sr-only">{details.title}</h1>
           <div className="places-panel-toolbar">
@@ -1296,6 +1309,17 @@ export function TripWorkspace({
           tripCurrency={finances?.currency ?? trip.hotelBudgetCurrency ?? "USD"}
           tripId={trip.id}
           viewerId={viewer?.id}
+        />
+      ) : null}
+      {guardOpen ? (
+        <TripGuardDialog
+          bookingDetails={bookingDetails}
+          demo={!persistable}
+          flights={flights}
+          onClose={() => setGuardOpen(false)}
+          onDetailsSaved={(details) => setBookingDetails((current) => ({ ...current, [bookingKey(details.kind, details.refId)]: details }))}
+          tripId={trip.id}
+          view={trip.tripguard ?? { enabled: false, incidents: [], checks: [] }}
         />
       ) : null}
       {logisticsOpen ? (
