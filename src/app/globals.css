@@ -3586,3 +3586,8 @@ ul.itinerary-places { list-style: disc; }
 .tripguard-recovery em.warning { color: var(--muted); }
 .tripguard-recovery li > button { justify-self: start; }
 .tripguard-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--ink) !important; }
+.tripguard-rights { margin-top: 8px; font-size: 13px; }
+.tripguard-rights summary { font-weight: 600; cursor: pointer; }
+.tripguard-rights section { display: grid; gap: 4px; margin: 8px 0; }
+.tripguard-rights ul { margin: 0; padding-left: 18px; line-height: 1.45; color: var(--muted); }
+.tripguard-rights small { color: var(--muted); }

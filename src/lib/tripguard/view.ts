@@ -1,4 +1,5 @@
 import type { RecoveryOption } from "@/lib/recovery/options";
+import type { RightsNote } from "@/lib/recovery/rights";
 import type { FlightMonitorState } from "./check";
 
 export type TripGuardIncident = {
@@ -12,6 +13,8 @@ export type TripGuardIncident = {
   detectedAt: string;
   /** Options TripGuard drafted for this disruption, if any. */
   recovery?: RecoveryPlanView | null;
+  /** What the passenger is owed under the rules that cover the flight. */
+  rights?: RightsNote[];
 };
 
 export type RecoveryPlanView = { id: string; status: "ready" | "applied" | "dismissed"; summary: string; options: RecoveryOption[]; appliedOptionId: string | null };

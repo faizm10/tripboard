@@ -74,12 +74,15 @@ describe("TripGuardDialog recovery", () => {
         recovery: { id: "p1", status: "ready", summary: "AC 856 is cancelled. TripGuard found 1 later flight on the same route.", appliedOptionId: null, options: [
           { id: "rebook-1", kind: "rebook", title: "AC858 at 21:00", detail: "Lands 09:10.", ops: [op], issues: [] },
           { id: "contact", kind: "contact", title: "Contact the airline", detail: "", ops: [], issues: [] },
-        ] } }],
+        ] },
+        rights: [{ regime: "EU261", applies: "yes", headline: "EU rules cover this flight.", points: ["Compensation of €600 per person."], url: "https://europa.eu" }] }],
     };
     applyRecoveryOption.mockResolvedValue({ ok: true, data: { applied: "rebook-1" } });
     const onPlanApplied = vi.fn();
     render(<TripGuardDialog bookingDetails={{}} demo={false} flights={[flight]} onClose={vi.fn()} onDetailsSaved={vi.fn()} onPlanApplied={onPlanApplied} tripId="trip" view={cancelled} />);
     expect(screen.getByText(/TripGuard found 1 later flight/)).toBeTruthy();
+    expect(screen.getByText("What you may be owed")).toBeTruthy();
+    expect(screen.getByText("EU rules cover this flight.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "I’ve switched to this flight" }));
     fireEvent.click(screen.getByRole("button", { name: "Update trip" }));
     await waitFor(() => expect(applyRecoveryOption).toHaveBeenCalledWith("trip", "p1", "rebook-1"));
