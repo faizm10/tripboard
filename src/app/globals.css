@@ -1597,11 +1597,14 @@ input[type="date"]:invalid::-webkit-datetime-edit, input[type="time"]:invalid::-
 .mapboxgl-map { font-family: var(--font-sans), sans-serif; }
 .mapboxgl-ctrl-logo { opacity: .7; }
 .map-controls { position: absolute; right: 14px; bottom: 28px; z-index: 12; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--paper-raised); }
-.map-legend { position: absolute; bottom: 28px; left: 14px; z-index: 12; display: grid; padding: 9px 10px; grid-template-columns: 20px auto; align-items: center; gap: 5px 8px; border: 1px solid var(--line); background: color-mix(in srgb, var(--paper) 92%, transparent); color: var(--muted); font-size: 9px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; }
-.map-legend-key { display: grid; width: 18px; height: 18px; place-items: center; border-radius: 50%; font-size: 7px; font-weight: 750; }
-.map-legend-key.planned { width: 16px; height: 16px; border: 1.5px solid var(--paper); background: var(--ink); box-shadow: 0 0 0 1px var(--line); color: var(--paper); font-size: 8px; letter-spacing: 0; }
-.map-legend-key.transit { width: 16px; height: 16px; background: var(--cat-transit-ink); color: var(--paper); }
-.map-legend-key.unplanned { width: 16px; height: 16px; border: 1.5px dashed var(--muted); }
+.map-legend { position: absolute; bottom: 28px; left: 14px; z-index: 12; display: grid; padding: 8px 10px; grid-template-columns: auto; gap: 5px 14px; border: 1px solid var(--line); background: color-mix(in srgb, var(--paper) 94%, transparent); color: var(--ink); font-size: 10px; font-weight: 650; letter-spacing: .03em; text-transform: uppercase; }
+.map-legend.two-column { grid-template-columns: auto auto; }
+.map-legend-row { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.map-legend-row small { color: var(--muted); font-size: 9px; font-weight: 600; }
+.map-legend-key { box-sizing: border-box; display: grid; flex: none; width: 16px; height: 16px; place-items: center; border-radius: 50%; font-size: 8px; font-weight: 750; }
+.map-legend-key.category { background: var(--pin-fill); color: var(--paper); }
+.map-legend-key.planned { border: 1.5px solid var(--paper); background: var(--ink); box-shadow: 0 0 0 1px var(--line); color: var(--paper); letter-spacing: 0; }
+.map-legend-key.unplanned { border: 1.5px dashed var(--muted); }
 .map-controls button { display: grid; width: 36px; height: 36px; padding: 0; place-items: center; border: 0; border-bottom: 1px solid var(--line); background: var(--paper); cursor: pointer; }
 .map-controls button:last-child { border-bottom: 0; }
 .map-controls button.map-transit-toggle { color: var(--muted); }
@@ -1622,13 +1625,13 @@ input[type="date"]:invalid::-webkit-datetime-edit, input[type="time"]:invalid::-
 .place-pin { --pin-fill: var(--ink); position: relative; display: grid; width: 30px; height: 37px; padding: 0; justify-items: center; align-content: start; border: 0; background: none; cursor: pointer; transform-origin: 50% 100%; transition: transform 160ms ease; }
 .place-pin::after { content: ""; position: absolute; bottom: 0; left: 50%; width: 2px; height: 9px; border-radius: 1px; background: var(--pin-fill); transform: translateX(-50%); }
 .place-pin-face { position: relative; z-index: 1; display: grid; width: 30px; height: 30px; place-items: center; border: 2px solid var(--paper); border-radius: 50%; background: var(--pin-fill); box-shadow: 0 1px 2px rgb(26 24 20 / .2), 0 4px 10px -4px rgb(26 24 20 / .35); color: var(--paper); font-size: 12px; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1; }
-.place-pin.pin-eat { --pin-fill: var(--cat-eat-ink); }
-.place-pin.pin-drink { --pin-fill: var(--cat-drink-ink); }
-.place-pin.pin-see { --pin-fill: var(--cat-see-ink); }
-.place-pin.pin-shop { --pin-fill: var(--cat-shop-ink); }
-.place-pin.pin-stay { --pin-fill: var(--cat-stay-ink); }
-.place-pin.pin-transit { --pin-fill: var(--cat-transit-ink); }
-.place-pin.pin-other { --pin-fill: var(--cat-other-ink); }
+.pin-eat { --pin-fill: var(--cat-eat-ink); }
+.pin-drink { --pin-fill: var(--cat-drink-ink); }
+.pin-see { --pin-fill: var(--cat-see-ink); }
+.pin-shop { --pin-fill: var(--cat-shop-ink); }
+.pin-stay { --pin-fill: var(--cat-stay-ink); }
+.pin-transit { --pin-fill: var(--cat-transit-ink); }
+.pin-other { --pin-fill: var(--cat-other-ink); }
 .place-pin:hover, .place-pin:focus-visible { outline: none; transform: translateY(-2px); }
 .place-pin:focus-visible .place-pin-face { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--accent); }
 .place-pin.unplanned .place-pin-face { border: 1.5px dashed var(--muted); background: var(--paper); box-shadow: none; color: var(--muted); }
