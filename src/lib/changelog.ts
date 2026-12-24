@@ -19,6 +19,15 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.75.0",
+    date: "2026-12-23",
+    title: "Know what you're owed when a flight goes wrong",
+    pr: 80,
+    changes: [
+      "Cancelled, delayed and diverted flight alerts now explain your rights under the rules that cover the flight (EU and UK rules, Canada's Air Passenger Protection Regulations, and US refund rules), with amounts for the flight's distance and a link to the official page.",
+    ],
+  },
+  {
     version: "0.74.0",
     date: "2026-12-23",
     title: "TripGuard drafts a plan B",
