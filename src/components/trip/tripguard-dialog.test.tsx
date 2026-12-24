@@ -19,7 +19,7 @@ const view: TripGuardView = {
     { id: "i1", kind: "delay", severity: "warning", title: "AC 856 is delayed 45 minutes", detail: "Now leaving around 19:15.", subjectKey: `journey:${flight.id}`, status: "open", detectedAt: new Date().toISOString() },
     { id: "i2", kind: "gate_change", severity: "info", title: "Gate changed", detail: "", subjectKey: `journey:${flight.id}`, status: "resolved", detectedAt: new Date().toISOString() },
   ],
-  checks: [{ subjectKey: `journey:${flight.id}`, kind: "flight", lastCheckedAt: new Date().toISOString(), nextCheckAt: null, lastError: null, summary: "Delayed · via FlightAware" }],
+  checks: [{ subjectKey: `journey:${flight.id}`, kind: "flight", lastCheckedAt: new Date().toISOString(), nextCheckAt: null, lastError: null, summary: "Delayed · via FlightAware" }, { subjectKey: "city:c1", kind: "weather", label: "Lisbon", lastCheckedAt: new Date().toISOString(), nextCheckAt: null, lastError: null, summary: "Forecast looks fine through 2026-05-03" }],
 };
 
 function renderDialog(onDetailsSaved = vi.fn()) {
@@ -39,6 +39,8 @@ describe("TripGuardDialog", () => {
     expect(screen.getByText("AC 856 is delayed 45 minutes")).toBeTruthy();
     expect(screen.getByText(/Delayed · via FlightAware · checked/)).toBeTruthy();
     expect(screen.getByText("Gate changed")).toBeTruthy();
+    expect(screen.getByText("Weather in Lisbon")).toBeTruthy();
+    expect(screen.getByText(/Forecast looks fine through 2026-05-03 · checked/)).toBeTruthy();
   });
 
   it("dismisses an alert", async () => {

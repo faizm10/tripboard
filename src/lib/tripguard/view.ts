@@ -19,6 +19,8 @@ export type TripGuardCheck = {
   nextCheckAt: string | null;
   lastError: string | null;
   summary: string | null;
+  /** City or country name for weather and advisory checks. */
+  label?: string;
 };
 
 export type TripGuardView = { enabled: boolean; incidents: TripGuardIncident[]; checks: TripGuardCheck[] };
@@ -43,6 +45,12 @@ export function describeFlightState(state: unknown): string | null {
   if (!status) return null;
   const label = { scheduled: "On schedule", delayed: "Delayed", departed: "Departed", landed: "Landed", cancelled: "Cancelled", diverted: "Diverted", unknown: "Status unknown" }[status.status];
   return [label, status.departureGate ? `gate ${status.departureGate}` : "", `via ${status.source}`].filter(Boolean).join(" · ");
+}
+
+/** Label and summary for a weather or advisory monitor's saved state. */
+export function describeConditionState(state: unknown) {
+  const value = (state ?? {}) as { label?: string; summary?: string };
+  return { label: value.label, summary: value.summary ?? null };
 }
 
 /** "in 12 min", "3 h ago": compact relative times for the checks list. */

@@ -19,6 +19,17 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.71.0",
+    date: "2026-12-23",
+    title: "TripGuard watches the weather and travel advice",
+    pr: 76,
+    changes: [
+      "TripGuard checks the forecast for each city in the week before you arrive and warns about storms, strong winds, heavy rain or snow, and extreme heat or cold. In the US it also passes on official National Weather Service warnings.",
+      "TripGuard checks Canadian and US government travel advice for each country on the trip and tells the group when either says to avoid non-essential travel or worse.",
+      "The TripGuard panel lists the weather and travel advice it checks, next to your flights.",
+    ],
+  },
+  {
     version: "0.70.0",
     date: "2026-12-23",
     title: "TripGuard alerts by email and notification",

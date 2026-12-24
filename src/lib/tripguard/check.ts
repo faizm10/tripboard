@@ -80,7 +80,7 @@ export async function recordIncidents(db: Database, tripId: string, monitorId: s
 }
 
 /** Posts a line to the trip's activity and moves its revision so open workspaces refresh. */
-async function announce(db: Database, tripId: string, summary: string) {
+export async function announce(db: Database, tripId: string, summary: string) {
   await bumpTripRevision(db, tripId);
   try {
     await db.insert(tripActivity).values({ tripId, actorId: "tripguard", actorName: "TripGuard", summary: summary.slice(0, 200) });
@@ -90,7 +90,7 @@ async function announce(db: Database, tripId: string, summary: string) {
 }
 
 /** Claims a due monitor so overlapping runs don't check it twice. */
-async function claim(db: Database, id: string, now: Date) {
+export async function claim(db: Database, id: string, now: Date) {
   const [row] = await db
     .update(tripguardMonitors)
     .set({ nextCheckAt: new Date(now.getTime() + 10 * 60_000) })

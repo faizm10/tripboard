@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, Info, ShieldCheck, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CloudSun, Info, ShieldCheck, X } from "lucide-react";
 import { dismissIncident, saveBookingDetails } from "@/app/trips/group-actions";
 import { unwrap } from "@/lib/action-result";
 import { bookingKey, detailsFor, type BookingDetails, type BookingDetailsMap } from "@/lib/booking-details";
@@ -47,6 +47,7 @@ export function TripGuardDialog({
   const closed = incidents.filter((incident) => incident.status !== "open");
   const air = flights.filter((flight) => (flight.mode ?? "flight") === "flight").sort((left, right) => `${left.plannedDate} ${left.departureTime}`.localeCompare(`${right.plannedDate} ${right.departureTime}`));
   const checks = new Map(view.checks.map((check) => [check.subjectKey, check]));
+  const conditions = view.checks.filter((check) => check.kind !== "flight").sort((left, right) => left.kind.localeCompare(right.kind) || (left.label ?? "").localeCompare(right.label ?? ""));
 
   async function dismiss(incident: TripGuardIncident) {
     setError("");
@@ -133,6 +134,22 @@ export function TripGuardDialog({
               })}
             </ul>
           ) : <p className="tripguard-note">Add a flight, or paste a booking email, and TripGuard will watch it for delays, cancellations, gate changes and tight connections.</p>}
+        </section>
+
+        <section className="tripguard-section">
+          <h3><CloudSun aria-hidden="true" size={15} /> Weather and travel advice</h3>
+          {conditions.length ? (
+            <ul className="tripguard-checks">
+              {conditions.map((check) => (
+                <li key={check.subjectKey}>
+                  <div>
+                    <strong>{check.kind === "weather" ? `Weather in ${check.label ?? "a city"}` : `Travel advice for ${check.label ?? "a country"}`}</strong>
+                    <small>{check.lastError ?? (check.lastCheckedAt ? `${check.summary ?? "Checked"} · checked ${relativeTime(check.lastCheckedAt, now)}` : "First check is on its way")}</small>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="tripguard-note">TripGuard checks the forecast for each city in the week before you arrive, and government travel advice for each country in the two months before you go.</p>}
         </section>
 
         {closed.length ? (
