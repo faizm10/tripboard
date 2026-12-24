@@ -3557,3 +3557,9 @@ ul.itinerary-places { list-style: disc; }
 .tripguard-checks li > div { display: grid; gap: 3px; min-width: 0; font-size: 13.5px; }
 .tripguard-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
 .tripguard-history li { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.account-notifications h2 { display: flex; align-items: center; gap: 8px; }
+.account-notifications fieldset { display: grid; gap: 10px; margin: 12px 0; padding: 0; border: 0; }
+.account-notifications label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.account-notifications-level { flex-wrap: wrap; }
+.account-notifications-level select { padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); font-size: 13.5px; }
+.account-notifications-device { display: flex; flex-wrap: wrap; margin-top: 8px; align-items: center; gap: 10px; color: var(--muted); font-size: 13.5px; }
