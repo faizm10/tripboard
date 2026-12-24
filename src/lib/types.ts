@@ -1,4 +1,5 @@
 import type { TravelerPreferences } from "@/lib/preferences";
+import type { ChoiceVotes } from "@/lib/votes";
 export const PLACE_CATEGORIES = [
   "Eat",
   "Drink",
@@ -198,6 +199,8 @@ export type Trip = {
   revision?: number;
   /** Each member's travel preferences, for the group panel and the assistant. */
   travelers?: TravelerPreferences[];
+  /** Who backs each Pick one option, keyed by place id. */
+  choiceVotes?: ChoiceVotes;
 };
 
 export type TripViewer = {
