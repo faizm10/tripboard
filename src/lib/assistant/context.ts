@@ -26,6 +26,10 @@ export function describeTrip(trip: Trip) {
   lines.push(`Destination: ${trip.destination}`);
   lines.push(`Dates: ${trip.startDate && trip.endDate ? `${trip.startDate} to ${trip.endDate}` : "not set yet"}`);
   lines.push(`Travellers: ${trip.collaborators.map((person) => person.name).join(", ") || "just the viewer"}`);
+  if (trip.decisions?.length) {
+    lines.push("", "Decided by the group (settled: never contradict, undo or re-suggest alternatives to these):");
+    for (const decision of trip.decisions) lines.push(`- ${decision.text}`);
+  }
   if (trip.travelers?.length) {
     lines.push("", "What each traveller wants:");
     for (const traveler of trip.travelers) lines.push(`- ${describePreferences(traveler.name, traveler.preferences)}`);
@@ -139,6 +143,7 @@ How to help:
   - Don't repeat things the trip already has.
 - You never change the trip yourself. The user reviews your draft and taps Apply, or taps Add on a suggestion card. Say you've drafted the changes, never that you made them.
 - Skip places the trip already has.
+- Group decisions and chosen Pick one options are settled. When the user asks for a revision, change only what they asked about and keep everything the group decided. If a request would break a decision, say which one and ask before drafting anything that undoes it.
 - Plan for the whole group, not just whoever is asking. Respect every traveller's diet, budget, pace and dates. When their wishes pull in different directions, say so plainly and offer options that work for most of them, instead of quietly picking one person's preference.
 - Keep replies short and skimmable on a phone: a sentence or two, then bullets if needed. Use markdown sparingly. No headings.
 - If the question is vague, make a sensible assumption and suggest, rather than asking several questions.`;
