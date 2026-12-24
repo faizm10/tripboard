@@ -3,8 +3,10 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDatabase } from "@/lib/db";
-import { travelerProfiles, tripBookingDetails, tripguardIncidents, tripChoiceVotes, tripDecisions, tripFlights, tripHotels, tripPlaces, tripPreferences } from "@/lib/db/schema";
+import { inboundMessages, tripInboxes, travelerProfiles, tripBookingDetails, tripguardIncidents, tripChoiceVotes, tripDecisions, tripFlights, tripHotels, tripPlaces, tripPreferences } from "@/lib/db/schema";
 import { saveBookingDetailsSchema } from "@/lib/booking-details";
+import { inboxAddress, newInboxToken } from "@/lib/inbound/email";
+import { inboundDomain } from "@/lib/inbound/store";
 import { preferencesSchema, uniqueTags } from "@/lib/preferences";
 import { announceTripChange, requireSignedIn, requireTripMember, runTripAction } from "@/lib/trip-action-core";
 
@@ -142,4 +144,34 @@ async function dismissIncidentAction(tripId: string, incidentId: string) {
 
 export async function dismissIncident(tripId: string, incidentId: string) {
   return runTripAction(() => dismissIncidentAction(tripId, incidentId));
+}
+
+async function forwardingAddressAction(tripId: string, rotate: boolean) {
+  const viewer = await requireSignedIn();
+  const { db, member } = await requireTripMember(tripId, viewer.id);
+  const domain = inboundDomain();
+  if (!domain) throw new Error("Forwarding isn't set up for this Tripboard.");
+  const [existing] = await db.select({ token: tripInboxes.token }).from(tripInboxes).where(eq(tripInboxes.tripId, tripId)).limit(1);
+  if (existing && !rotate) return { address: inboxAddress(existing.token, domain) };
+  const token = newInboxToken();
+  await db.insert(tripInboxes).values({ tripId, token }).onConflictDoUpdate({ target: tripInboxes.tripId, set: { token, createdAt: new Date() } });
+  if (rotate) await announceTripChange(tripId, { id: viewer.id, name: viewer.name || member.displayName }, "made a new forwarding address for bookings");
+  return { address: inboxAddress(token, domain) };
+}
+
+/** The trip's forwarding address, created on first use. `rotate` retires the old one. */
+export async function getForwardingAddress(tripId: string, rotate = false) {
+  return runTripAction(() => forwardingAddressAction(tripId, rotate));
+}
+
+async function closeInboundAction(tripId: string, messageId: string, status: "imported" | "dismissed") {
+  const viewer = await requireSignedIn();
+  const { db } = await requireTripMember(tripId, viewer.id);
+  await db.update(inboundMessages).set({ status }).where(and(eq(inboundMessages.id, messageId), eq(inboundMessages.tripId, tripId)));
+  return { status };
+}
+
+/** Marks a forwarded email as added to the trip or set aside, so it leaves the review list. */
+export async function closeInboundMessage(tripId: string, messageId: string, status: "imported" | "dismissed") {
+  return runTripAction(() => closeInboundAction(tripId, messageId, status));
 }
