@@ -19,6 +19,16 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.63.0",
+    date: "2026-12-23",
+    title: "The assistant checks its drafts",
+    pr: 64,
+    changes: [
+      "Before you apply an Ask AI draft, it lists anything worth checking: a place on a day outside the trip, a place already planned for that day, or a cost in another currency.",
+      "The assistant now notices journeys that overlap, tight connections, nights booked at two hotels and nights with no stay, and can point them out when you ask.",
+    ],
+  },
+  {
     version: "0.62.0",
     date: "2026-12-23",
     title: "See your travel partners' changes sooner",

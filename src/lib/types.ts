@@ -193,6 +193,8 @@ export type Trip = {
   transitPlans?: TransitPlan[];
   places: Place[];
   collaborators: Collaborator[];
+  /** The trip's revision when it was read; missing for the demo and before the revision migration. */
+  revision?: number;
 };
 
 export type TripViewer = {

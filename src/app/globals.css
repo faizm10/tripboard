@@ -3206,6 +3206,8 @@ ul.itinerary-places { list-style: disc; }
 .assistant-changes > footer { display: flex; padding-top: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--line); }
 .assistant-changes-status { display: inline-flex; margin: 0 auto 0 0; align-items: center; gap: 5px; color: var(--cat-shop-ink); font-size: 12px; font-weight: 600; }
 .assistant-changes-status.error { color: var(--cat-eat-ink); }
+.assistant-change-issues { display: grid; gap: 4px; margin: 0 0 10px; padding: 0 0 0 18px; color: var(--cat-shop-ink); font-size: 12px; line-height: 1.4; }
+.assistant-change-issues li.error { color: var(--cat-eat-ink); font-weight: 600; }
 .assistant-changes .assistant-add:disabled { cursor: default; opacity: .5; }
 
 /* Day plan stops: number, small photo, name, one line of details */

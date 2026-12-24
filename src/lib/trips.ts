@@ -211,6 +211,7 @@ function toTrip(row: {
   hotelBudgetCurrency?: string | null;
   agenda?: TripAgenda;
   collaborators?: Collaborator[];
+  revision?: number;
 }): Trip {
   const startDate = row.startDate ? asIsoDate(row.startDate) : "";
   const endDate = row.endDate ? asIsoDate(row.endDate) : "";
@@ -230,6 +231,7 @@ function toTrip(row: {
     hotels: row.hotels ?? [],
     hotelBudgetCents: row.hotelBudgetCents ?? null,
     hotelBudgetCurrency: row.hotelBudgetCurrency ?? null,
+    ...(row.revision === undefined ? {} : { revision: row.revision }),
     agenda: row.agenda ?? { brief: "", dayNotes: [], items: [] },
     places: Array.from({ length: placeCount }, (_, index) => ({
       id: `${row.id}-place-${index}`,
@@ -373,6 +375,13 @@ export async function getViewerTrip(tripId: string, viewer: TripViewer): Promise
   } catch (error) {
     if (!isHotelSchemaMissing(error) && !/hotel_budget/i.test(error instanceof Error ? `${error.message} ${error.cause ?? ""}` : String(error))) throw error;
   }
+  let revision: number | undefined;
+  try {
+    const [current] = await db.select({ revision: trips.revision }).from(trips).where(eq(trips.id, tripId)).limit(1);
+    revision = current?.revision;
+  } catch {
+    // Before the revision migration runs the trip simply has no revision yet.
+  }
   await syncMemberProfile(viewer);
   const members = await db
     .select({
@@ -386,6 +395,7 @@ export async function getViewerTrip(tripId: string, viewer: TripViewer): Promise
   const emails = await emailsByMember(db, [tripId], viewer);
   const trip = toTrip({
     ...row,
+    revision,
     hotelBudgetCents,
     hotelBudgetCurrency,
     collaborators: sortPlanners(members).map((member) => toCollaborator(member, viewer, emails.get(`${tripId}:${member.userId}`))),
