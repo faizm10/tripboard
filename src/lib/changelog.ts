@@ -19,6 +19,16 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.67.1",
+    date: "2026-12-23",
+    title: "Faster, steadier Planning research",
+    pr: 70,
+    changes: [
+      "Planning research now uses one AI planner instead of three, so it makes fewer model calls and can follow a coach result with a hotel search in the same pass.",
+      "A timetable or place lookup that fails now tells the planner why, so it can try a different city or date instead of giving up.",
+    ],
+  },
+  {
     version: "0.67.0",
     date: "2026-12-23",
     title: "See each person's budget, and plans that fit the group",
