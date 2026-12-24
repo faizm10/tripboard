@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { countryFromDestination, formatDateLabel } from "@/lib/dates";
 import { getDatabase } from "@/lib/db";
-import { travelerProfiles, tripChoiceVotes, tripPreferences, tripExpenses, tripFinances, tripTransitPlans, tripAgendaDayNotes, tripAgendaItems, tripAgendas, tripCities, tripDayNotes, tripFlights, tripHotels, tripInvitationAcceptances, tripInvitations, tripMembers, tripPlaces, trips } from "@/lib/db/schema";
+import { travelerProfiles, tripChoiceVotes, tripDecisions, tripPreferences, tripExpenses, tripFinances, tripTransitPlans, tripAgendaDayNotes, tripAgendaItems, tripAgendas, tripCities, tripDayNotes, tripFlights, tripHotels, tripInvitationAcceptances, tripInvitations, tripMembers, tripPlaces, trips } from "@/lib/db/schema";
 import { mergeTravelerPreferences } from "@/lib/preferences";
 import { groupVotes } from "@/lib/votes";
 import type { CityStop, Collaborator, DayNote, DayStopType, Flight, HotelStay, PlaceCategory, Trip, TripAgenda, TripViewer } from "@/lib/types";
@@ -423,6 +423,16 @@ export async function getViewerTrip(tripId: string, viewer: TripViewer): Promise
         if (/relation .* does not exist/i.test(error instanceof Error ? `${error.message} ${error.cause ?? ""}` : String(error))) return [];
         throw error;
       });
+    const decisionRows = await db
+      .select({ id: tripDecisions.id, text: tripDecisions.text, createdBy: tripDecisions.createdBy, createdByName: tripDecisions.createdByName, createdAt: tripDecisions.createdAt })
+      .from(tripDecisions)
+      .where(eq(tripDecisions.tripId, tripId))
+      .orderBy(tripDecisions.createdAt)
+      .catch((error: unknown) => {
+        if (/relation .* does not exist/i.test(error instanceof Error ? `${error.message} ${error.cause ?? ""}` : String(error))) return [];
+        throw error;
+      });
+    trip.decisions = decisionRows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));
     const names = new Map((trip.travelers ?? []).map((traveler) => [traveler.userId, traveler.name]));
     trip.choiceVotes = groupVotes(voteRows.map((row) => ({ ...row, name: names.get(row.userId) ?? "Someone" })));
   } catch (error) {
