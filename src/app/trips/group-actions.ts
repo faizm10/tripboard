@@ -3,7 +3,7 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDatabase } from "@/lib/db";
-import { travelerProfiles, tripChoiceVotes, tripPlaces, tripPreferences } from "@/lib/db/schema";
+import { travelerProfiles, tripChoiceVotes, tripDecisions, tripPlaces, tripPreferences } from "@/lib/db/schema";
 import { preferencesSchema, uniqueTags } from "@/lib/preferences";
 import { announceTripChange, requireSignedIn, requireTripMember, runTripAction } from "@/lib/trip-action-core";
 
@@ -63,4 +63,45 @@ async function toggleChoiceVoteAction(input: unknown) {
 
 export async function toggleChoiceVote(input: unknown) {
   return runTripAction(() => toggleChoiceVoteAction(input));
+}
+
+const addDecisionSchema = z.object({ tripId: z.uuid(), text: z.string().trim().min(3).max(240) });
+const removeDecisionSchema = z.object({ tripId: z.uuid(), decisionId: z.uuid() });
+
+async function addDecisionAction(input: unknown) {
+  const viewer = await requireSignedIn();
+  const data = addDecisionSchema.parse(input);
+  const { db, member } = await requireTripMember(data.tripId, viewer.id);
+  const name = viewer.name || member.displayName;
+  const [saved] = await db
+    .insert(tripDecisions)
+    .values({ tripId: data.tripId, text: data.text, createdBy: viewer.id, createdByName: name })
+    .returning({ id: tripDecisions.id, createdAt: tripDecisions.createdAt });
+  await announceTripChange(data.tripId, { id: viewer.id, name }, `noted a group decision: ${data.text}`);
+  return { decision: { id: saved.id, text: data.text, createdBy: viewer.id, createdByName: name, createdAt: saved.createdAt.toISOString() } };
+}
+
+/** Whoever noted a decision, or the trip owner, can take it back. */
+async function removeDecisionAction(input: unknown) {
+  const viewer = await requireSignedIn();
+  const data = removeDecisionSchema.parse(input);
+  const { db, member } = await requireTripMember(data.tripId, viewer.id);
+  const [decision] = await db
+    .select({ text: tripDecisions.text, createdBy: tripDecisions.createdBy })
+    .from(tripDecisions)
+    .where(and(eq(tripDecisions.id, data.decisionId), eq(tripDecisions.tripId, data.tripId)))
+    .limit(1);
+  if (!decision) throw new Error("That decision was already removed.");
+  if (decision.createdBy !== viewer.id && member.role !== "owner") throw new Error("Only the person who noted it or the trip owner can remove it.");
+  await db.delete(tripDecisions).where(eq(tripDecisions.id, data.decisionId));
+  await announceTripChange(data.tripId, { id: viewer.id, name: viewer.name || member.displayName }, `reopened a group decision: ${decision.text}`);
+  return { removed: data.decisionId };
+}
+
+export async function addDecision(input: unknown) {
+  return runTripAction(() => addDecisionAction(input));
+}
+
+export async function removeDecision(input: unknown) {
+  return runTripAction(() => removeDecisionAction(input));
 }
