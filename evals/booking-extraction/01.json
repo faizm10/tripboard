@@ -1,0 +1,32 @@
+{
+  "name": "Round-trip flight with a record locator",
+  "tripStart": "2027-03-10",
+  "email": "Subject: Your booking is confirmed - Booking reference QX7P2L\n\nThank you for booking with Northwind Air.\nBooking reference: QX7P2L\nPassenger: Alex Example\n\nOutbound - Wed 10 Mar 2027\nNW 412  Toronto (YYZ) 19:45  ->  Lisbon (LIS) 08:05 +1\n\nReturn - Sun 21 Mar 2027\nNW 413  Lisbon (LIS) 11:20  ->  Toronto (YYZ) 14:35\n\nFare: CAD 1,042.18 total. Baggage: 1 x 23kg.",
+  "expected": {
+    "journeys": [
+      {
+        "mode": "flight",
+        "departureAirport": "YYZ",
+        "arrivalAirport": "LIS",
+        "plannedDate": "2027-03-10",
+        "arrivalDate": "2027-03-11",
+        "departureTime": "19:45",
+        "arrivalTime": "08:05",
+        "flightNumber": "NW 412",
+        "confirmationCode": "QX7P2L"
+      },
+      {
+        "mode": "flight",
+        "departureAirport": "LIS",
+        "arrivalAirport": "YYZ",
+        "plannedDate": "2027-03-21",
+        "arrivalDate": "2027-03-21",
+        "departureTime": "11:20",
+        "arrivalTime": "14:35",
+        "flightNumber": "NW 413",
+        "confirmationCode": "QX7P2L"
+      }
+    ],
+    "hotels": []
+  }
+}
