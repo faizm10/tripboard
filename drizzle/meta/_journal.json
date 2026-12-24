@@ -169,6 +169,13 @@
       "when": 1798084017334,
       "tag": "0023_trip_revision",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798084788277,
+      "tag": "0024_traveler_preferences",
+      "breakpoints": true
     }
   ]
 }
