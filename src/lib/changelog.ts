@@ -19,6 +19,16 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.67.0",
+    date: "2026-12-23",
+    title: "See each person's budget, and plans that fit the group",
+    pr: 68,
+    changes: [
+      "Group shows each traveller's share of the costs logged in Money, next to the budget they set, with a bar that turns red past it.",
+      "Ask AI now spots when the trip runs past someone's dates, when someone's share passes or nears their budget, and when a day has more stops than the most relaxed traveller wanted.",
+    ],
+  },
+  {
     version: "0.66.0",
     date: "2026-12-23",
     title: "Write down what the group decided",
