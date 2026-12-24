@@ -3537,3 +3537,23 @@ ul.itinerary-places { list-style: disc; }
 @media (prefers-reduced-motion: reduce) {
   .welcome-step, .welcome-preview-map .pin, .trip-spotlight-map .pin { animation: none; }
 }
+
+/* TripGuard */
+.tripguard-trigger { position: relative; }
+.tripguard-trigger.alert { color: var(--cat-eat-ink); font-weight: 650; }
+.tripguard-count { display: inline-grid; min-width: 17px; height: 17px; margin-left: 4px; padding: 0 4px; place-items: center; border-radius: 999px; background: var(--cat-eat-ink); color: var(--paper); font-size: 10.5px; }
+.tripguard-banner { display: flex; width: 100%; margin: 0 0 10px; padding: 10px 12px; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: var(--radius-md, 12px); background: var(--surface); font-size: 13px; text-align: left; cursor: pointer; }
+.tripguard-banner.critical { border-color: var(--cat-eat-ink); color: var(--cat-eat-ink); }
+.tripguard-banner span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tripguard-note { margin: 0 0 16px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.tripguard-incidents, .tripguard-checks, .tripguard-history { display: grid; gap: 8px; margin: 0 0 18px; padding: 0; list-style: none; }
+.tripguard-incident { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; padding: 12px 14px; align-items: start; border: 1px solid var(--line); border-radius: var(--radius-md, 12px); background: var(--surface); }
+.tripguard-incident.critical { border-color: var(--cat-eat-ink); }
+.tripguard-incident.critical > svg, .tripguard-incident.warning > svg { color: var(--cat-eat-ink); }
+.tripguard-incident p { margin: 4px 0; font-size: 13px; line-height: 1.45; }
+.tripguard-incident small, .tripguard-checks small, .tripguard-history small { color: var(--muted); font-size: 12px; }
+.tripguard-section h3 { display: flex; margin: 0 0 10px; align-items: center; gap: 6px; font-size: 14px; }
+.tripguard-checks li { display: flex; padding: 10px 12px; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid var(--line); border-radius: var(--radius-md, 12px); }
+.tripguard-checks li > div { display: grid; gap: 3px; min-width: 0; font-size: 13.5px; }
+.tripguard-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
+.tripguard-history li { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
