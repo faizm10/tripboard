@@ -1,5 +1,6 @@
 import type { TravelerPreferences } from "@/lib/preferences";
 import type { ChoiceVotes } from "@/lib/votes";
+import type { BookingDetailsMap } from "@/lib/booking-details";
 export const PLACE_CATEGORIES = [
   "Eat",
   "Drink",
@@ -203,6 +204,8 @@ export type Trip = {
   choiceVotes?: ChoiceVotes;
   /** Things the group agreed on, oldest first. */
   decisions?: TripDecision[];
+  /** Confirmation codes, travellers and TripGuard settings per journey and hotel. */
+  bookingDetails?: BookingDetailsMap;
 };
 
 export type TripDecision = { id: string; text: string; createdBy: string; createdByName: string; createdAt: string };

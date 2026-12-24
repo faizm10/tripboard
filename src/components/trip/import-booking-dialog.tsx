@@ -1,5 +1,6 @@
 "use client";
 
+import type { BookingExtras } from "@/lib/booking-details";
 import { BedDouble, ClipboardPaste, Loader2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { JourneyIcon, type FlightDraft } from "@/components/trip/flight-plan-dialog";
@@ -15,8 +16,8 @@ const hasTimes = (journey: ImportedJourney) => Boolean(journey.departureTime && 
 
 export function ImportBookingDialog({ cities, onAddHotel, onAddJourney, onClose, tripStart }: {
   cities: CityStop[];
-  onAddHotel: (stay: HotelStayDraft) => void;
-  onAddJourney: (journey: FlightDraft) => void;
+  onAddHotel: (stay: HotelStayDraft, extras?: BookingExtras) => void;
+  onAddJourney: (journey: FlightDraft, extras?: BookingExtras) => void;
   onClose: () => void;
   tripStart?: string;
 }) {
@@ -73,7 +74,7 @@ export function ImportBookingDialog({ cities, onAddHotel, onAddJourney, onClose,
     if (missingTimes.length) { setError("Add departure and arrival times for the highlighted trips, or untick them."); return; }
     setAdding(true);
     setError("");
-    journeys.forEach((journey) => onAddJourney(journey));
+    journeys.forEach(({ confirmationCode, ...journey }) => onAddJourney(journey, { confirmationCode, source: "paste" }));
     const unplaced: string[] = [];
     for (const [index, stay] of found.hotels.entries()) {
       if (!picked.has(`h${index}`)) continue;
@@ -81,7 +82,7 @@ export function ImportBookingDialog({ cities, onAddHotel, onAddJourney, onClose,
       const response = await fetch(`/api/cities/geocode?q=${encodeURIComponent(query)}`).catch(() => null);
       const body = response?.ok ? await response.json() as { coordinates?: [number, number] | null } : null;
       if (!body?.coordinates) { unplaced.push(stay.name); continue; }
-      onAddHotel({ cityId: cityFor(stay)?.id ?? null, name: stay.name, address: stay.address, coordinates: body.coordinates, startDate: stay.startDate, endDate: stay.endDate });
+      onAddHotel({ cityId: cityFor(stay)?.id ?? null, name: stay.name, address: stay.address, coordinates: body.coordinates, startDate: stay.startDate, endDate: stay.endDate }, { confirmationCode: stay.confirmationCode, source: "paste" });
     }
     setAdding(false);
     if (unplaced.length) {

@@ -3,7 +3,8 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDatabase } from "@/lib/db";
-import { travelerProfiles, tripChoiceVotes, tripDecisions, tripPlaces, tripPreferences } from "@/lib/db/schema";
+import { travelerProfiles, tripBookingDetails, tripChoiceVotes, tripDecisions, tripFlights, tripHotels, tripPlaces, tripPreferences } from "@/lib/db/schema";
+import { saveBookingDetailsSchema } from "@/lib/booking-details";
 import { preferencesSchema, uniqueTags } from "@/lib/preferences";
 import { announceTripChange, requireSignedIn, requireTripMember, runTripAction } from "@/lib/trip-action-core";
 
@@ -104,4 +105,24 @@ export async function addDecision(input: unknown) {
 
 export async function removeDecision(input: unknown) {
   return runTripAction(() => removeDecisionAction(input));
+}
+
+async function saveBookingDetailsAction(input: unknown) {
+  const viewer = await requireSignedIn();
+  const data = saveBookingDetailsSchema.parse(input);
+  const { db, member } = await requireTripMember(data.tripId, viewer.id);
+  const table = data.kind === "journey" ? tripFlights : tripHotels;
+  const [booking] = await db.select({ id: table.id }).from(table).where(and(eq(table.id, data.refId), eq(table.tripId, data.tripId))).limit(1);
+  if (!booking) throw new Error("That booking isn't on this trip any more.");
+  const values = { confirmationCode: data.confirmationCode, travelerIds: data.travelerIds, monitored: data.monitored, updatedAt: new Date() };
+  await db
+    .insert(tripBookingDetails)
+    .values({ tripId: data.tripId, kind: data.kind, refId: data.refId, source: data.source, ...values })
+    .onConflictDoUpdate({ target: [tripBookingDetails.kind, tripBookingDetails.refId], set: values });
+  await announceTripChange(data.tripId, { id: viewer.id, name: viewer.name || member.displayName }, `updated booking details${data.monitored ? "" : " and paused TripGuard for it"}`);
+  return { details: { kind: data.kind, refId: data.refId, source: data.source, confirmationCode: data.confirmationCode, travelerIds: data.travelerIds, monitored: data.monitored } };
+}
+
+export async function saveBookingDetails(input: unknown) {
+  return runTripAction(() => saveBookingDetailsAction(input));
 }
