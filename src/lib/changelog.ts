@@ -19,6 +19,18 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.64.0",
+    date: "2026-12-23",
+    title: "Share what you want from the trip",
+    pr: 65,
+    changes: [
+      "Open Group on a trip to see who's coming and what each person wants: diet, interests, pace, budget, the dates they can travel, and any access needs.",
+      "Fill in your own in under a minute. Tick the box to reuse them on your future trips.",
+      "When you accept an invite, the trip opens on Group so you can add yours straight away.",
+      "Ask AI now plans for the whole group and says when people's wishes pull in different directions.",
+    ],
+  },
+  {
     version: "0.63.0",
     date: "2026-12-23",
     title: "The assistant checks its drafts",
