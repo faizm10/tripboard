@@ -55,7 +55,7 @@ export async function syncConditionMonitors(db: Database, now: Date) {
 }
 
 /** Where to check a city's weather: its first hotel, else the middle of its saved places. */
-async function cityPoint(db: Database, cityId: string) {
+export async function cityPoint(db: Database, cityId: string) {
   const [hotel] = await db.select({ latitude: tripHotels.latitude, longitude: tripHotels.longitude }).from(tripHotels).where(eq(tripHotels.cityId, cityId)).limit(1);
   if (hotel) return hotel;
   const places = await db.select({ latitude: tripPlaces.latitude, longitude: tripPlaces.longitude }).from(tripPlaces).where(and(eq(tripPlaces.cityId, cityId), ne(tripPlaces.latitude, 0))).limit(50);
