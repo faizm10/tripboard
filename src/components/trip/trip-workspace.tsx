@@ -74,6 +74,8 @@ import { AgendaPanel } from "@/components/trip/agenda-panel";
 import { TripAssistant, type ApplyResult } from "@/components/trip/trip-assistant";
 import { AGENDA_MAX_LENGTH } from "@/lib/agenda";
 import { TransitEditor, TransitRideCard, transitLegs, type TransitDraft } from "@/components/trip/day-transit-planner";
+import { buildMapLegs, pickRideOption, type StreetRoute } from "@/lib/map-legs";
+import type { TransitOptionsResult, TransitPathSegment } from "@/lib/transit-routes";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { EditPlaceDialog, type PlaceEditDraft } from "@/components/trip/edit-place-dialog";
 import { DayWeather, PlaceHours } from "@/components/trip/day-context";
@@ -106,7 +108,7 @@ import { resolvePersistedPlaceIds } from "@/lib/place-persistence";
 import { hotelOnDay, isSelectedStay, selectStay, shortlistStay } from "@/lib/hotels";
 import { PLACE_CATEGORIES, categoryClass, isPersistedTripId, type CityStop, type DayNote, type Flight, type HotelStay, type JourneyMode, type Place, type PlaceCategory, type RouteStop, type TravelMode, type TransitPlan, type Trip, type TripExpense, type TripFinances, type TripViewer } from "@/lib/types";
 
-type RouteStats = { durationSeconds: number; distanceMeters: number };
+type RouteStats = { durationSeconds: number; distanceMeters: number; geometry?: { coordinates?: [number, number][] }; waypoints?: [number, number][]; legSeconds?: number[] };
 type MobileView = "list" | "map";
 type SaveState = "idle" | "saving" | "saved" | "error";
 type WorkspaceMode = "saved" | "day" | "hotels" | "agenda" | "money";
@@ -341,6 +343,36 @@ export function TripWorkspace({
       });
     return () => controller.abort();
   }, [routeMode, routeStops]);
+
+  // Saved rides on the shown day, and the path each one takes (fetched live, kept only in memory).
+  const dayRides = useMemo(() => workspaceMode === "day" && currentPlanDate ? transitPlans.filter((plan) => plan.plannedDate === currentPlanDate) : [], [currentPlanDate, transitPlans, workspaceMode]);
+  const [ridePaths, setRidePaths] = useState<ReadonlyMap<string, TransitPathSegment[]>>(() => new Map());
+  const ridePathRequests = useRef(new Map<string, Promise<TransitPathSegment[] | null>>());
+  useEffect(() => {
+    // Bounded: only the shown day's rides that sit between two consecutive stops, at most eight.
+    const rides = transitLegs(routeStops, dayRides).flatMap((gap) => gap.direct && !gap.direct.note.includes("Fernbus timetable") ? [gap.direct] : []).slice(0, 8);
+    if (!rides.length) return;
+    let active = true;
+    for (const plan of rides) {
+      const key = [plan.id, plan.from.coordinates.join(","), plan.to.coordinates.join(","), plan.plannedDate, plan.departureTime, plan.note].join("|");
+      let request = ridePathRequests.current.get(key);
+      if (!request) {
+        request = fetch("/api/routes/transit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ from: plan.from.coordinates, to: plan.to.coordinates, date: plan.plannedDate, departureTime: plan.departureTime }),
+        })
+          .then((response) => response.ok ? response.json() as Promise<TransitOptionsResult> : null)
+          .then((result) => (result ? pickRideOption(result.options, plan)?.path : null) ?? null)
+          .catch(() => null);
+        ridePathRequests.current.set(key, request);
+      }
+      request.then((path) => {
+        if (active && path?.length) setRidePaths((current) => current.get(plan.id) === path ? current : new Map(current).set(plan.id, path));
+      });
+    }
+    return () => { active = false; };
+  }, [dayRides, routeStops]);
 
   useEffect(() => {
     if (saveState !== "saving") return;
@@ -950,6 +982,16 @@ export function TripWorkspace({
   const activeRouteStats = routeStats?.mode === routeMode && routeStats.stops === routeStops ? routeStats.stats : null;
   const minutes = activeRouteStats ? Math.max(1, Math.round(activeRouteStats.durationSeconds / 60)) : null;
   const kilometers = activeRouteStats ? (activeRouteStats.distanceMeters / 1000).toFixed(1) : null;
+  const mapLegs = useMemo(() => {
+    const dayView = workspaceMode === "day" && Boolean(currentPlanDate);
+    if (routeStops.length < 2 || (!dayView && !routeMode)) return null;
+    const rides = dayView ? dayRides : [];
+    const coordinates = activeRouteStats?.geometry?.coordinates;
+    const street: StreetRoute | null = coordinates?.length && activeRouteStats?.waypoints
+      ? { coordinates, waypoints: activeRouteStats.waypoints, legSeconds: activeRouteStats.legSeconds ?? [] }
+      : null;
+    return buildMapLegs({ stops: routeStops, rides, ridePaths, mode: routeMode, street });
+  }, [activeRouteStats, currentPlanDate, dayRides, ridePaths, routeMode, routeStops, workspaceMode]);
   const selectedRouteNumber = selected && routeNumbers.get(selected.id);
   const selectedMapLabel = selected?.category === "Transit" && selectedRouteNumber
     ? "TR"
@@ -1233,6 +1275,7 @@ export function TripWorkspace({
           onFocusSuggestion={setFocusedSuggestionId}
           onSelect={selectPlace}
           places={mapPlaces}
+          legs={mapLegs}
           routeActive={Boolean(routeMode) && routeStops.length >= 2}
           routeCoordinates={routeCoordinates}
           routeNumbers={routeNumbers}
