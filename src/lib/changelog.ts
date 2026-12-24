@@ -19,6 +19,17 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.65.0",
+    date: "2026-12-23",
+    title: "Vote on Pick one stops",
+    pr: 66,
+    changes: [
+      "Give a thumbs-up to the options you like in a Pick one group. Hover to see who voted.",
+      "The option with the most votes is marked Group favourite. Choosing is still one deliberate tap by anyone on the trip.",
+      "Ask AI sees the votes and which option was chosen, so its suggestions follow the group's lean.",
+    ],
+  },
+  {
     version: "0.64.0",
     date: "2026-12-23",
     title: "Share what you want from the trip",
