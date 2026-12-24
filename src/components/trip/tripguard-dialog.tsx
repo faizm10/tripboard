@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, CloudSun, Info, ShieldCheck, X } from "luc
 import { applyRecoveryOption, dismissIncident, dismissRecoveryPlan, saveBookingDetails } from "@/app/trips/group-actions";
 import { unwrap } from "@/lib/action-result";
 import type { ChangeOp } from "@/lib/agent/change-set";
+import type { RightsNote } from "@/lib/recovery/rights";
 import { bookingKey, detailsFor, type BookingDetails, type BookingDetailsMap } from "@/lib/booking-details";
 import type { Flight } from "@/lib/types";
 import { relativeTime, sortIncidents, type RecoveryPlanView, type TripGuardIncident, type TripGuardView } from "@/lib/tripguard/view";
@@ -127,6 +128,7 @@ export function TripGuardDialog({
                     <strong>{incident.title}</strong>
                     {incident.detail ? <p>{incident.detail}</p> : null}
                     <small>Found {relativeTime(incident.detectedAt, now)}</small>
+                    {incident.rights?.length ? <PassengerRights notes={incident.rights} /> : null}
                     {incident.recovery?.status === "ready" ? <RecoveryOptions demo={demo} onApply={(optionId) => applyOption(incident, optionId)} onDismiss={() => dismissPlan(incident)} plan={incident.recovery} /> : null}
                   </div>
                   {demo ? null : <button className="secondary-button" onClick={() => dismiss(incident)} type="button">Dismiss</button>}
@@ -215,5 +217,21 @@ function RecoveryOptions({ demo, onApply, onDismiss, plan }: { demo: boolean; on
       </ol>
       {demo ? null : <button className="link-button" onClick={onDismiss} type="button">Hide these options</button>}
     </div>
+  );
+}
+
+function PassengerRights({ notes }: { notes: RightsNote[] }) {
+  return (
+    <details className="tripguard-rights">
+      <summary>What you may be owed</summary>
+      {notes.map((note) => (
+        <section key={note.regime}>
+          <strong>{note.headline}</strong>
+          <ul>{note.points.map((point) => <li key={point}>{point}</li>)}</ul>
+          <a href={note.url} rel="noreferrer" target="_blank">Official rules</a>
+        </section>
+      ))}
+      <small>A guide, not legal advice. Airlines can refuse compensation for causes outside their control.</small>
+    </details>
   );
 }
