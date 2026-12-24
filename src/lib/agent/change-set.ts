@@ -16,6 +16,16 @@ export const changeOpSchema = z.discriminatedUnion("op", [
     note: z.string().max(300).default(""),
   }),
   z.object({ op: z.literal("add_day_note"), plannedDate: isoDate, note: z.string().min(1).max(500) }),
+  z.object({
+    op: z.literal("update_journey"),
+    journeyId: z.uuid(),
+    airline: z.string().max(80),
+    flightNumber: z.string().max(20),
+    plannedDate: isoDate,
+    arrivalDate: isoDate,
+    departureTime: z.string().regex(/^\d{2}:\d{2}$/),
+    arrivalTime: z.string().regex(/^\d{2}:\d{2}$/),
+  }),
   z.object({ op: z.literal("append_agenda"), markdown: z.string().min(1).max(6000) }),
   z.object({
     op: z.literal("add_expense"),
