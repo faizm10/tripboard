@@ -7,6 +7,7 @@ import { sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDatabase } from "@/lib/db";
 import { AGENDA_MAX_LENGTH } from "@/lib/agenda";
+import { bumpTripRevision } from "@/lib/trip-revision";
 
 export async function savePlan(id: string, revision: number, input: unknown) {
   const viewer = await getViewer();
@@ -66,6 +67,8 @@ export async function promote(id: string, revision: number, leaf: string) {
  update trip_plans set revision=revision+1, applied=${JSON.stringify(applied)}::jsonb from agenda
  where trip_plans.trip_id=agenda.trip_id returning revision`);
   if (!result.length) return (await readBoard(id)).revision === revision ? "full" : null;
+  // The agenda and day notes changed, so open boards should see a new trip revision.
+  await bumpTripRevision(getDatabase()!, id);
   revalidatePath("/trips/" + id);
   return { ...board, revision: revision + 1, applied };
 }
