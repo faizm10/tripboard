@@ -19,6 +19,17 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.69.0",
+    date: "2026-12-23",
+    title: "TripGuard watches your flights",
+    pr: 74,
+    changes: [
+      "TripGuard checks your flights from two weeks before departure, more often as the day gets closer, for delays, cancellations, diversions, gate changes and connections that get too tight.",
+      "New problems show at the top of the trip, in the activity feed and under TripGuard, where you can dismiss them once they're handled.",
+      "TripGuard shows what it watches and when it last checked each flight, and you can pause it for any flight.",
+    ],
+  },
+  {
     version: "0.68.0",
     date: "2026-12-23",
     title: "Imports keep your booking reference",
