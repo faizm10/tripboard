@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, CloudSun, Info, ShieldCheck, X } from "lucide-react";
-import { dismissIncident, saveBookingDetails } from "@/app/trips/group-actions";
+import { applyRecoveryOption, dismissIncident, dismissRecoveryPlan, saveBookingDetails } from "@/app/trips/group-actions";
 import { unwrap } from "@/lib/action-result";
+import type { ChangeOp } from "@/lib/agent/change-set";
 import { bookingKey, detailsFor, type BookingDetails, type BookingDetailsMap } from "@/lib/booking-details";
 import type { Flight } from "@/lib/types";
-import { relativeTime, sortIncidents, type TripGuardIncident, type TripGuardView } from "@/lib/tripguard/view";
+import { relativeTime, sortIncidents, type RecoveryPlanView, type TripGuardIncident, type TripGuardView } from "@/lib/tripguard/view";
 
 const SEVERITY_ICON = { critical: AlertTriangle, warning: AlertTriangle, info: Info } as const;
 
@@ -20,6 +21,7 @@ export function TripGuardDialog({
   flights,
   onClose,
   onDetailsSaved,
+  onPlanApplied,
   tripId,
   view,
 }: {
@@ -28,6 +30,8 @@ export function TripGuardDialog({
   flights: Flight[];
   onClose: () => void;
   onDetailsSaved: (details: BookingDetails) => void;
+  /** Called after a rebooking is applied with its edits, so the workspace can update the itinerary. */
+  onPlanApplied?: (ops: ChangeOp[]) => void;
   tripId: string;
   view: TripGuardView;
 }) {
@@ -59,6 +63,30 @@ export function TripGuardDialog({
       setIncidents(previous);
       setError(caught instanceof Error ? caught.message : "Couldn’t dismiss that alert.");
     }
+  }
+
+  function setPlan(incidentId: string, recovery: RecoveryPlanView | null, status?: TripGuardIncident["status"]) {
+    setIncidents((current) => current.map((item) => item.id === incidentId ? { ...item, recovery, status: status ?? item.status } : item));
+  }
+
+  async function applyOption(incident: TripGuardIncident, optionId: string) {
+    if (!incident.recovery) return;
+    setError("");
+    const previous = incident;
+    setPlan(incident.id, { ...incident.recovery, status: "applied", appliedOptionId: optionId }, "resolved");
+    try {
+      await unwrap(applyRecoveryOption(tripId, incident.recovery.id, optionId));
+      onPlanApplied?.(incident.recovery.options.find((option) => option.id === optionId)?.ops ?? []);
+    } catch (caught) {
+      setPlan(previous.id, previous.recovery ?? null, previous.status);
+      setError(caught instanceof Error ? caught.message : "Couldn’t apply that option.");
+    }
+  }
+
+  async function dismissPlan(incident: TripGuardIncident) {
+    if (!incident.recovery) return;
+    setPlan(incident.id, { ...incident.recovery, status: "dismissed" });
+    await dismissRecoveryPlan(tripId, incident.recovery.id).catch(() => undefined);
   }
 
   async function setWatched(flight: Flight, monitored: boolean) {
@@ -99,6 +127,7 @@ export function TripGuardDialog({
                     <strong>{incident.title}</strong>
                     {incident.detail ? <p>{incident.detail}</p> : null}
                     <small>Found {relativeTime(incident.detectedAt, now)}</small>
+                    {incident.recovery?.status === "ready" ? <RecoveryOptions demo={demo} onApply={(optionId) => applyOption(incident, optionId)} onDismiss={() => dismissPlan(incident)} plan={incident.recovery} /> : null}
                   </div>
                   {demo ? null : <button className="secondary-button" onClick={() => dismiss(incident)} type="button">Dismiss</button>}
                 </li>
@@ -161,6 +190,30 @@ export function TripGuardDialog({
           </section>
         ) : null}
       </section>
+    </div>
+  );
+}
+
+function RecoveryOptions({ demo, onApply, onDismiss, plan }: { demo: boolean; onApply: (optionId: string) => void; onDismiss: () => void; plan: RecoveryPlanView }) {
+  const [confirming, setConfirming] = useState<string | null>(null);
+  return (
+    <div className="tripguard-recovery">
+      <p>{plan.summary}</p>
+      <ol>
+        {plan.options.map((option) => (
+          <li key={option.id}>
+            <strong>{option.title}</strong>
+            <span>{option.detail}</span>
+            {option.issues.map((issue) => <em className={issue.severity} key={issue.code}>{issue.message}</em>)}
+            {option.kind === "rebook" && !demo ? (
+              confirming === option.id
+                ? <span className="tripguard-confirm">Update the trip to {option.title}? Do this once the airline has moved you. <button className="primary-button" onClick={() => onApply(option.id)} type="button">Update trip</button> <button className="link-button" onClick={() => setConfirming(null)} type="button">Cancel</button></span>
+                : <button className="secondary-button" onClick={() => setConfirming(option.id)} type="button">I’ve switched to this flight</button>
+            ) : null}
+          </li>
+        ))}
+      </ol>
+      {demo ? null : <button className="link-button" onClick={onDismiss} type="button">Hide these options</button>}
     </div>
   );
 }

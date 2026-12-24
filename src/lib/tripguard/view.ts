@@ -1,3 +1,4 @@
+import type { RecoveryOption } from "@/lib/recovery/options";
 import type { FlightMonitorState } from "./check";
 
 export type TripGuardIncident = {
@@ -9,7 +10,11 @@ export type TripGuardIncident = {
   subjectKey: string;
   status: "open" | "resolved" | "dismissed";
   detectedAt: string;
+  /** Options TripGuard drafted for this disruption, if any. */
+  recovery?: RecoveryPlanView | null;
 };
+
+export type RecoveryPlanView = { id: string; status: "ready" | "applied" | "dismissed"; summary: string; options: RecoveryOption[]; appliedOptionId: string | null };
 
 /** One line of "what TripGuard checked": the last look at a subject and when the next one is due. */
 export type TripGuardCheck = {

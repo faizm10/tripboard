@@ -3,9 +3,10 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDatabase } from "@/lib/db";
-import { inboundMessages, tripInboxes, travelerProfiles, tripBookingDetails, tripguardIncidents, tripChoiceVotes, tripDecisions, tripFlights, tripHotels, tripPlaces, tripPreferences } from "@/lib/db/schema";
+import { inboundMessages, recoveryPlans, tripDayNotes, tripguardMonitors, tripInboxes, travelerProfiles, tripBookingDetails, tripguardIncidents, tripChoiceVotes, tripDecisions, tripFlights, tripHotels, tripPlaces, tripPreferences } from "@/lib/db/schema";
 import { saveBookingDetailsSchema } from "@/lib/booking-details";
 import { inboxAddress, newInboxToken } from "@/lib/inbound/email";
+import type { RecoveryOption } from "@/lib/recovery/options";
 import { inboundDomain } from "@/lib/inbound/store";
 import { preferencesSchema, uniqueTags } from "@/lib/preferences";
 import { announceTripChange, requireSignedIn, requireTripMember, runTripAction } from "@/lib/trip-action-core";
@@ -174,4 +175,59 @@ async function closeInboundAction(tripId: string, messageId: string, status: "im
 /** Marks a forwarded email as added to the trip or set aside, so it leaves the review list. */
 export async function closeInboundMessage(tripId: string, messageId: string, status: "imported" | "dismissed") {
   return runTripAction(() => closeInboundAction(tripId, messageId, status));
+}
+
+async function applyRecoveryAction(tripId: string, planId: string, optionId: string) {
+  const viewer = await requireSignedIn();
+  const { db, member } = await requireTripMember(tripId, viewer.id);
+  const [plan] = await db.select().from(recoveryPlans).where(and(eq(recoveryPlans.id, planId), eq(recoveryPlans.tripId, tripId))).limit(1);
+  if (!plan) throw new Error("That plan isn't on this trip.");
+  if (plan.status !== "ready") throw new Error("Someone already decided on this plan.");
+  const option = (plan.options as RecoveryOption[]).find((candidate) => candidate.id === optionId);
+  if (!option || option.kind !== "rebook") throw new Error("That option can't be applied.");
+
+  // Claim the decision first so two people can't apply different options at once.
+  const [claimed] = await db
+    .update(recoveryPlans)
+    .set({ status: "applied", appliedOptionId: option.id, decidedBy: viewer.id, decidedAt: new Date() })
+    .where(and(eq(recoveryPlans.id, planId), eq(recoveryPlans.status, "ready")))
+    .returning({ id: recoveryPlans.id });
+  if (!claimed) throw new Error("Someone already decided on this plan.");
+
+  for (const op of option.ops) {
+    if (op.op === "update_journey") {
+      const [journey] = await db
+        .update(tripFlights)
+        .set({ airline: op.airline, flightNumber: op.flightNumber, plannedDate: op.plannedDate, arrivalDate: op.arrivalDate, departureTime: op.departureTime, arrivalTime: op.arrivalTime, updatedAt: new Date() })
+        .where(and(eq(tripFlights.id, op.journeyId), eq(tripFlights.tripId, tripId)))
+        .returning({ id: tripFlights.id });
+      if (!journey) {
+        await db.update(recoveryPlans).set({ status: "ready", appliedOptionId: null, decidedBy: null, decidedAt: null }).where(eq(recoveryPlans.id, planId));
+        throw new Error("That journey was removed from the trip, so the plan no longer fits.");
+      }
+      // Watch the new flight from scratch on the next pass.
+      await db.update(tripguardMonitors).set({ lastState: null, lastError: null, nextCheckAt: new Date() }).where(and(eq(tripguardMonitors.tripId, tripId), eq(tripguardMonitors.subjectKey, `journey:${op.journeyId}`)));
+    } else if (op.op === "add_day_note") {
+      await db.insert(tripDayNotes).values({ tripId, plannedDate: op.plannedDate, note: op.note, addedBy: viewer.id });
+    }
+  }
+  await db.update(tripguardIncidents).set({ status: "resolved", resolvedAt: new Date() }).where(and(eq(tripguardIncidents.id, plan.incidentId), eq(tripguardIncidents.status, "open")));
+  await announceTripChange(tripId, { id: viewer.id, name: viewer.name || member.displayName }, `switched to ${option.title} after a TripGuard alert`);
+  return { applied: option.id };
+}
+
+/** Applies a rebooking option a person chose: updates the journey, closes the alert and tells the group. */
+export async function applyRecoveryOption(tripId: string, planId: string, optionId: string) {
+  return runTripAction(() => applyRecoveryAction(tripId, planId, optionId));
+}
+
+async function dismissRecoveryAction(tripId: string, planId: string) {
+  const viewer = await requireSignedIn();
+  const { db } = await requireTripMember(tripId, viewer.id);
+  await db.update(recoveryPlans).set({ status: "dismissed", decidedBy: viewer.id, decidedAt: new Date() }).where(and(eq(recoveryPlans.id, planId), eq(recoveryPlans.tripId, tripId), eq(recoveryPlans.status, "ready")));
+  return { dismissed: true };
+}
+
+export async function dismissRecoveryPlan(tripId: string, planId: string) {
+  return runTripAction(() => dismissRecoveryAction(tripId, planId));
 }
