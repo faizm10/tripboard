@@ -3563,3 +3563,15 @@ ul.itinerary-places { list-style: disc; }
 .account-notifications-level { flex-wrap: wrap; }
 .account-notifications-level select { padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); font-size: 13.5px; }
 .account-notifications-device { display: flex; flex-wrap: wrap; margin-top: 8px; align-items: center; gap: 10px; color: var(--muted); font-size: 13.5px; }
+.import-forward { display: grid; gap: 10px; margin: 16px 0 4px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-md, 12px); background: var(--surface); font-size: 13px; }
+.import-forward > p { margin: 0; line-height: 1.5; }
+.import-forward > p svg { vertical-align: -2px; }
+.import-forward-address { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.import-forward-address code { padding: 6px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); font-size: 12.5px; word-break: break-all; }
+.import-inbox { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.import-inbox li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
+.import-inbox li > div { display: grid; gap: 2px; min-width: 0; }
+.import-inbox li strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.import-inbox small { color: var(--muted); }
+.import-inbox li > span { display: flex; gap: 6px; }
+.link-button { padding: 0; border: 0; background: none; color: var(--muted); font-size: 12.5px; text-decoration: underline; cursor: pointer; }
