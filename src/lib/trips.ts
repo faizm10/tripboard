@@ -1,10 +1,12 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { countryFromDestination, formatDateLabel } from "@/lib/dates";
 import { getDatabase } from "@/lib/db";
-import { travelerProfiles, tripBookingDetails, tripChoiceVotes, tripDecisions, tripPreferences, tripExpenses, tripFinances, tripTransitPlans, tripAgendaDayNotes, tripAgendaItems, tripAgendas, tripCities, tripDayNotes, tripFlights, tripHotels, tripInvitationAcceptances, tripInvitations, tripMembers, tripPlaces, trips } from "@/lib/db/schema";
+import { travelerProfiles, tripBookingDetails, tripguardIncidents, tripguardMonitors, tripChoiceVotes, tripDecisions, tripPreferences, tripExpenses, tripFinances, tripTransitPlans, tripAgendaDayNotes, tripAgendaItems, tripAgendas, tripCities, tripDayNotes, tripFlights, tripHotels, tripInvitationAcceptances, tripInvitations, tripMembers, tripPlaces, trips } from "@/lib/db/schema";
 import { mergeTravelerPreferences } from "@/lib/preferences";
 import { groupVotes } from "@/lib/votes";
 import { toDetailsMap } from "@/lib/booking-details";
+import { envValue } from "@/lib/env";
+import { describeFlightState, type TripGuardView } from "@/lib/tripguard/view";
 import type { CityStop, Collaborator, DayNote, DayStopType, Flight, HotelStay, PlaceCategory, Trip, TripAgenda, TripViewer } from "@/lib/types";
 
 function asIsoDate(value: string | Date) {
@@ -443,6 +445,7 @@ export async function getViewerTrip(tripId: string, viewer: TripViewer): Promise
         throw error;
       });
     trip.bookingDetails = toDetailsMap(detailRows);
+    trip.tripguard = await loadTripGuard(db, tripId);
     const names = new Map((trip.travelers ?? []).map((traveler) => [traveler.userId, traveler.name]));
     trip.choiceVotes = groupVotes(voteRows.map((row) => ({ ...row, name: names.get(row.userId) ?? "Someone" })));
   } catch (error) {
@@ -738,4 +741,39 @@ export async function getViewerTrip(tripId: string, viewer: TripViewer): Promise
     addedBy: namesByUser.get(place.addedBy) || place.addedBy,
   }));
   return trip;
+}
+
+/** Open incidents, the last two weeks of closed ones, and every monitor's latest check. Missing tables mean none yet. */
+async function loadTripGuard(db: NonNullable<ReturnType<typeof getDatabase>>, tripId: string): Promise<TripGuardView> {
+  const enabled = Boolean(envValue("FLIGHTAWARE_API_KEY") || envValue("AERODATABOX_API_KEY"));
+  try {
+    const since = new Date(Date.now() - 14 * 86_400_000);
+    const [incidents, monitors] = await Promise.all([
+      db
+        .select({ id: tripguardIncidents.id, kind: tripguardIncidents.kind, severity: tripguardIncidents.severity, title: tripguardIncidents.title, detail: tripguardIncidents.detail, subjectKey: tripguardIncidents.subjectKey, status: tripguardIncidents.status, detectedAt: tripguardIncidents.detectedAt })
+        .from(tripguardIncidents)
+        .where(and(eq(tripguardIncidents.tripId, tripId), sql`(${tripguardIncidents.status} = 'open' or ${tripguardIncidents.detectedAt} > ${since})`))
+        .orderBy(desc(tripguardIncidents.detectedAt))
+        .limit(30),
+      db
+        .select({ subjectKey: tripguardMonitors.subjectKey, kind: tripguardMonitors.kind, lastCheckedAt: tripguardMonitors.lastCheckedAt, nextCheckAt: tripguardMonitors.nextCheckAt, activeUntil: tripguardMonitors.activeUntil, lastError: tripguardMonitors.lastError, lastState: tripguardMonitors.lastState })
+        .from(tripguardMonitors)
+        .where(eq(tripguardMonitors.tripId, tripId)),
+    ]);
+    return {
+      enabled,
+      incidents: incidents.map((row) => ({ ...row, detectedAt: row.detectedAt.toISOString() })),
+      checks: monitors.map((row) => ({
+        subjectKey: row.subjectKey,
+        kind: row.kind,
+        lastCheckedAt: row.lastCheckedAt?.toISOString() ?? null,
+        nextCheckAt: row.activeUntil.getTime() > Date.now() ? row.nextCheckAt.toISOString() : null,
+        lastError: row.lastError,
+        summary: row.kind === "flight" ? describeFlightState(row.lastState) : null,
+      })),
+    };
+  } catch (error) {
+    if (/relation .* does not exist/i.test(error instanceof Error ? `${error.message} ${error.cause ?? ""}` : String(error))) return { enabled, incidents: [], checks: [] };
+    throw error;
+  }
 }
