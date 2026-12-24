@@ -1202,7 +1202,8 @@ export async function acceptInvitation(rawToken: string) {
   }
   revalidatePath("/trips");
   revalidatePath(`/trips/${tripId}`);
-  redirect(`/trips/${tripId}`);
+  // New members land on the group panel so they can share their preferences straight away.
+  redirect(`/trips/${tripId}?joined=1`);
 }
 
 export async function acceptInvitationForm(formData: FormData) {
