@@ -3,6 +3,7 @@ import { authBaseUrl } from "@/lib/env";
 import { notifyIncidents } from "@/lib/notify/dispatch";
 import { emailChannel } from "@/lib/notify/email";
 import { pushChannel } from "@/lib/notify/push";
+import { photonChannel } from "@/lib/notify/photon";
 import { runTripGuardTick } from "@/lib/tripguard/check";
 import { runConditionChecks } from "@/lib/tripguard/conditions";
 import { draftRecoveryPlan } from "@/lib/recovery/draft";
@@ -32,7 +33,7 @@ async function tick(request: Request) {
     if (plan) plans += 1;
   }
   const origin = authBaseUrl() ?? new URL(request.url).origin;
-  const channels = [pushChannel(db), emailChannel()];
+  const channels = [pushChannel(db), photonChannel(db), emailChannel()];
   const delivered = await notifyIncidents(db, [...result.created, ...conditions.created], channels, origin);
   const briefs = await runDailyBriefs({ db, channels, origin }).catch((error: unknown) => {
     console.error("Daily briefs failed", error);
