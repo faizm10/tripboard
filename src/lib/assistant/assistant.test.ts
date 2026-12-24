@@ -183,3 +183,11 @@ describe("assistantInstructions itinerary checks", () => {
     expect(assistantInstructions({ ...demoTrips[0], flights: [], hotels: [] }, "2026-04-01")).not.toContain("<itinerary_checks>");
   });
 });
+
+describe("describeTrip group decisions", () => {
+  it("lists settled decisions so revisions keep them", () => {
+    const text = describeTrip({ ...getTrip("nyc-weekender"), decisions: [{ id: "d1", text: "No flights before 8am", createdBy: "a", createdByName: "Ana", createdAt: "2026-12-23T00:00:00Z" }] });
+    expect(text).toContain("Decided by the group");
+    expect(text).toContain("- No flights before 8am");
+  });
+});
