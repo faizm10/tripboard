@@ -19,6 +19,17 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.72.0",
+    date: "2026-12-23",
+    title: "Forward booking emails to your trip",
+    pr: 77,
+    changes: [
+      "Each trip can have its own forwarding address. Forward airline, rail, bus and hotel confirmations to it from the address you sign in with, and Tripboard reads them for you.",
+      "Forwarded bookings wait under Import until someone on the trip reviews them, so nothing is added without a check. Calendar invites attached to the email are read too.",
+      "Emails from people who aren't on the trip are ignored, and you can make a new address at any time to retire the old one.",
+    ],
+  },
+  {
     version: "0.71.0",
     date: "2026-12-23",
     title: "TripGuard watches the weather and travel advice",
