@@ -7,6 +7,7 @@ import { envValue } from "@/lib/env";
 import { inboundAuthorized, inboxTokenFrom, parseInbound } from "@/lib/inbound/email";
 import { inboundDomain, memberEmails } from "@/lib/inbound/store";
 import { announce } from "@/lib/tripguard/check";
+import { featureEnabled } from "@/lib/flags";
 
 export const maxDuration = 120;
 
@@ -18,6 +19,7 @@ export async function POST(request: Request) {
   if (!inboundAuthorized(request, envValue("INBOUND_EMAIL_SECRET"))) return new Response("Unauthorized", { status: 401 });
   const db = getDatabase();
   const domain = inboundDomain();
+  if (!featureEnabled("inbound_email")) return Response.json({ error: "Forwarding is switched off." }, { status: 503 });
   if (!db || !domain) return Response.json({ error: "Inbound email isn't set up." }, { status: 503 });
 
   let email;
