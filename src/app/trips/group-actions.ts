@@ -1,8 +1,9 @@
 "use server";
 
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDatabase } from "@/lib/db";
-import { travelerProfiles, tripPreferences } from "@/lib/db/schema";
+import { travelerProfiles, tripChoiceVotes, tripPlaces, tripPreferences } from "@/lib/db/schema";
 import { preferencesSchema, uniqueTags } from "@/lib/preferences";
 import { announceTripChange, requireSignedIn, requireTripMember, runTripAction } from "@/lib/trip-action-core";
 
@@ -35,4 +36,31 @@ async function saveMyPreferencesAction(input: unknown) {
 
 export async function saveMyPreferences(input: unknown) {
   return runTripAction(() => saveMyPreferencesAction(input));
+}
+
+const toggleVoteSchema = z.object({ tripId: z.uuid(), placeId: z.uuid() });
+
+async function toggleChoiceVoteAction(input: unknown) {
+  const viewer = await requireSignedIn();
+  const data = toggleVoteSchema.parse(input);
+  const { db, member } = await requireTripMember(data.tripId, viewer.id);
+  const [place] = await db
+    .select({ name: tripPlaces.name, dayStopType: tripPlaces.dayStopType })
+    .from(tripPlaces)
+    .where(and(eq(tripPlaces.id, data.placeId), eq(tripPlaces.tripId, data.tripId)))
+    .limit(1);
+  if (!place) throw new Error("That place isn't on this trip any more.");
+  if (place.dayStopType !== "pick-one") throw new Error("You can only vote on Pick one options.");
+  const removed = await db
+    .delete(tripChoiceVotes)
+    .where(and(eq(tripChoiceVotes.placeId, data.placeId), eq(tripChoiceVotes.userId, viewer.id)))
+    .returning({ placeId: tripChoiceVotes.placeId });
+  const voted = !removed.length;
+  if (voted) await db.insert(tripChoiceVotes).values({ tripId: data.tripId, placeId: data.placeId, userId: viewer.id }).onConflictDoNothing();
+  await announceTripChange(data.tripId, { id: viewer.id, name: viewer.name || member.displayName }, voted ? `voted for ${place.name}` : `took back their vote for ${place.name}`);
+  return { voted };
+}
+
+export async function toggleChoiceVote(input: unknown) {
+  return runTripAction(() => toggleChoiceVoteAction(input));
 }
