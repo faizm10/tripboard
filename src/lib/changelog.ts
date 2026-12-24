@@ -19,6 +19,19 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.81.0",
+    date: "2026-12-24",
+    title: "Lines between stops and a transit map",
+    pr: 62,
+    changes: [
+      "When you open a day, the map draws a line between each pair of stops, showing how you get there: a saved ride in its line's colour, or a faint dashed line where nothing is planned yet.",
+      "Saved subway and train rides follow their real route on the map, including the walks to and from stations.",
+      "With Plan a route on, each leg follows the streets and shows its own walking, cycling or driving time.",
+      "Hover or tap a line to see where it goes and how long it takes. A legend in the corner explains each line style.",
+      "A new Transit button on the map shows subway, tram and rail lines with their stations. Your choice is remembered in this browser.",
+    ],
+  },
+  {
     version: "0.80.0",
     date: "2026-12-24",
     title: "Planning page retired",
