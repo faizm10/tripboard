@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, lte } from "drizzle-orm";
 import type { getDatabase } from "@/lib/db";
 import { tripActivity, tripBookingDetails, tripFlights, tripguardIncidents, tripguardMonitors } from "@/lib/db/schema";
 import { journeyInstants } from "@/lib/journey-time";
@@ -149,7 +149,7 @@ export async function runTripGuardTick({ db, provider, now = new Date(), limit =
   const due = await db
     .select()
     .from(tripguardMonitors)
-    .where(and(eq(tripguardMonitors.kind, "flight"), lte(tripguardMonitors.nextCheckAt, now), sql`${tripguardMonitors.activeUntil} > ${now}`))
+    .where(and(eq(tripguardMonitors.kind, "flight"), lte(tripguardMonitors.nextCheckAt, now), gt(tripguardMonitors.activeUntil, now)))
     .orderBy(asc(tripguardMonitors.nextCheckAt))
     .limit(limit);
   for (const monitor of due) {
