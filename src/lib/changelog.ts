@@ -22,7 +22,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "0.78.0",
     date: "2026-12-23",
     title: "AI runs, cost and kill switches in admin",
-    pr: 84,
+    pr: 62,
     changes: [
       "Admins get an AI page showing every agent run by task and model, with tokens, failures, speed and cost.",
       "Each TripGuard part (flight checks, weather and advice, recovery plans, alerts, morning briefs, forwarded emails) can be switched off on its own if something goes wrong.",
@@ -32,7 +32,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "0.77.0",
     date: "2026-12-23",
     title: "TripGuard alerts by iMessage",
-    pr: 82,
+    pr: 62,
     changes: [
       "Get TripGuard alerts and the morning brief as iMessages: add your mobile number in your account, then send one message to the number Tripboard shows you to finish.",
       "Reply STOP at any time to turn iMessage alerts off.",
@@ -42,7 +42,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "0.76.0",
     date: "2026-12-23",
     title: "A morning brief on every travel day",
-    pr: 81,
+    pr: 62,
     changes: [
       "At 7am where you wake up, everyone on the trip gets a short brief: today's journeys, the weather at your hotel, what's planned, notes for the day, where you sleep tonight, and anything TripGuard is worried about.",
       "Turn the morning brief off in your account under TripGuard alerts.",
@@ -52,7 +52,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "0.75.0",
     date: "2026-12-23",
     title: "Know what you're owed when a flight goes wrong",
-    pr: 80,
+    pr: 62,
     changes: [
       "Cancelled, delayed and diverted flight alerts now explain your rights under the rules that cover the flight (EU and UK rules, Canada's Air Passenger Protection Regulations, and US refund rules), with amounts for the flight's distance and a link to the official page.",
     ],
@@ -61,7 +61,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "0.74.0",
     date: "2026-12-23",
     title: "TripGuard drafts a plan B",
-    pr: 79,
+    pr: 62,
     changes: [
       "When a flight is cancelled, diverted, badly delayed or about to break a connection, TripGuard lists up to three later flights on the same route, and says which would clash with the rest of the trip or make you late for your hotel.",
       "Once the airline has moved you, tap “I’ve switched to this flight” and Tripboard updates the journey, closes the alert, tells the group and starts watching the new flight. Tripboard never books or changes tickets for you.",
@@ -71,7 +71,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "0.73.0",
     date: "2026-12-23",
     title: "Import bookings from PDFs and calendar files",
-    pr: 78,
+    pr: 62,
     changes: [
       "Import now takes the PDF or calendar (.ics) file your airline, rail company or hotel sent, as well as pasted emails. You still check everything before it's added.",
     ],
@@ -80,7 +80,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "0.72.0",
     date: "2026-12-23",
     title: "Forward booking emails to your trip",
-    pr: 77,
+    pr: 62,
     changes: [
       "Each trip can have its own forwarding address. Forward airline, rail, bus and hotel confirmations to it from the address you sign in with, and Tripboard reads them for you.",
       "Forwarded bookings wait under Import until someone on the trip reviews them, so nothing is added without a check. Calendar invites attached to the email are read too.",
@@ -91,7 +91,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "0.71.0",
     date: "2026-12-23",
     title: "TripGuard watches the weather and travel advice",
-    pr: 76,
+    pr: 62,
     changes: [
       "TripGuard checks the forecast for each city in the week before you arrive and warns about storms, strong winds, heavy rain or snow, and extreme heat or cold. In the US it also passes on official National Weather Service warnings.",
       "TripGuard checks Canadian and US government travel advice for each country on the trip and tells the group when either says to avoid non-essential travel or worse.",
@@ -102,7 +102,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "0.70.0",
     date: "2026-12-23",
     title: "TripGuard alerts by email and notification",
-    pr: 75,
+    pr: 62,
     changes: [
       "When TripGuard spots a problem with a flight, everyone on the trip gets an email and a notification on the devices they turned on, once per problem.",
       "Choose in your account whether you get email, device notifications or both, and whether to hear about everything or only the serious problems.",
@@ -113,7 +113,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "0.69.0",
     date: "2026-12-23",
     title: "TripGuard watches your flights",
-    pr: 74,
+    pr: 62,
     changes: [
       "TripGuard checks your flights from two weeks before departure, more often as the day gets closer, for delays, cancellations, diversions, gate changes and connections that get too tight.",
       "New problems show at the top of the trip, in the activity feed and under TripGuard, where you can dismiss them once they're handled.",
@@ -124,7 +124,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "0.68.0",
     date: "2026-12-23",
     title: "Imports keep your booking reference",
-    pr: 71,
+    pr: 62,
     changes: [
       "Import from email now picks up the booking reference for each flight, train, bus and hotel, and shows it next to the journey as Ref.",
       "Each booking can now record who's travelling on it and whether TripGuard should watch it, ready for trip monitoring.",
@@ -134,7 +134,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "0.67.1",
     date: "2026-12-23",
     title: "Faster, steadier Planning research",
-    pr: 70,
+    pr: 62,
     changes: [
       "Planning research now uses one AI planner instead of three, so it makes fewer model calls and can follow a coach result with a hotel search in the same pass.",
       "A timetable or place lookup that fails now tells the planner why, so it can try a different city or date instead of giving up.",
@@ -144,7 +144,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "0.67.0",
     date: "2026-12-23",
     title: "See each person's budget, and plans that fit the group",
-    pr: 68,
+    pr: 62,
     changes: [
       "Group shows each traveller's share of the costs logged in Money, next to the budget they set, with a bar that turns red past it.",
       "Ask AI now spots when the trip runs past someone's dates, when someone's share passes or nears their budget, and when a day has more stops than the most relaxed traveller wanted.",
@@ -154,7 +154,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "0.66.0",
     date: "2026-12-23",
     title: "Write down what the group decided",
-    pr: 67,
+    pr: 62,
     changes: [
       "Group now has a Decided together list. Add anything the group agreed, like \"No flights before 8am\" or \"Kyoto gets 3 nights\".",
       "When you ask Ask AI to revise the plan, it changes only what you asked about and keeps every decision and every chosen Pick one stop. If a request would break one, it asks first.",
@@ -165,7 +165,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "0.65.0",
     date: "2026-12-23",
     title: "Vote on Pick one stops",
-    pr: 66,
+    pr: 62,
     changes: [
       "Give a thumbs-up to the options you like in a Pick one group. Hover to see who voted.",
       "The option with the most votes is marked Group favourite. Choosing is still one deliberate tap by anyone on the trip.",
@@ -176,7 +176,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "0.64.0",
     date: "2026-12-23",
     title: "Share what you want from the trip",
-    pr: 65,
+    pr: 62,
     changes: [
       "Open Group on a trip to see who's coming and what each person wants: diet, interests, pace, budget, the dates they can travel, and any access needs.",
       "Fill in your own in under a minute. Tick the box to reuse them on your future trips.",
@@ -188,7 +188,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "0.63.0",
     date: "2026-12-23",
     title: "The assistant checks its drafts",
-    pr: 64,
+    pr: 62,
     changes: [
       "Before you apply an Ask AI draft, it lists anything worth checking: a place on a day outside the trip, a place already planned for that day, or a cost in another currency.",
       "The assistant now notices journeys that overlap, tight connections, nights booked at two hotels and nights with no stay, and can point them out when you ask.",
@@ -198,7 +198,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "0.62.0",
     date: "2026-12-23",
     title: "See your travel partners' changes sooner",
-    pr: 63,
+    pr: 62,
     changes: [
       "When someone else changes the trip, the refresh banner appears within a few seconds instead of up to 20.",
       "Adding a Planning path to the itinerary now counts as a change, so everyone on the trip sees it.",
