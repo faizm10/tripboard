@@ -232,6 +232,13 @@
       "when": 1798087167636,
       "tag": "0032_recovery_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798087593697,
+      "tag": "0033_daily_brief",
+      "breakpoints": true
     }
   ]
 }

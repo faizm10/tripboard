@@ -19,6 +19,16 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.76.0",
+    date: "2026-12-23",
+    title: "A morning brief on every travel day",
+    pr: 81,
+    changes: [
+      "At 7am where you wake up, everyone on the trip gets a short brief: today's journeys, the weather at your hotel, what's planned, notes for the day, where you sleep tonight, and anything TripGuard is worried about.",
+      "Turn the morning brief off in your account under TripGuard alerts.",
+    ],
+  },
+  {
     version: "0.75.0",
     date: "2026-12-23",
     title: "Know what you're owed when a flight goes wrong",

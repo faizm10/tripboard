@@ -92,6 +92,7 @@ export function AccountNotifications({ demo, initial, publicKey }: { demo: boole
       <fieldset disabled={demo}>
         <label><input checked={settings.email} onChange={(event) => save({ ...settings, email: event.target.checked })} type="checkbox" /> Email me</label>
         <label><input checked={settings.push} onChange={(event) => save({ ...settings, push: event.target.checked })} type="checkbox" /> Send notifications to my devices</label>
+        <label><input checked={settings.dailyBrief} onChange={(event) => save({ ...settings, dailyBrief: event.target.checked })} type="checkbox" /> Send me a morning brief on travel days</label>
         <label className="account-notifications-level">
           Tell me about
           <select onChange={(event) => save({ ...settings, minSeverity: event.target.value as NotificationSettings["minSeverity"] })} value={settings.minSeverity}>

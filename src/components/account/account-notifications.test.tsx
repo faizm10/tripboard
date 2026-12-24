@@ -12,10 +12,10 @@ describe("AccountNotifications", () => {
   });
 
   it("saves channel and level changes", async () => {
-    render(<AccountNotifications demo={false} initial={{ email: true, push: true, minSeverity: "warning" }} publicKey={null} />);
+    render(<AccountNotifications demo={false} initial={{ email: true, push: true, minSeverity: "warning", dailyBrief: true }} publicKey={null} />);
     fireEvent.click(screen.getByRole("checkbox", { name: "Email me" }));
-    await waitFor(() => expect(saveNotificationSettings).toHaveBeenLastCalledWith({ email: false, push: true, minSeverity: "warning" }));
+    await waitFor(() => expect(saveNotificationSettings).toHaveBeenLastCalledWith({ email: false, push: true, minSeverity: "warning", dailyBrief: true }));
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "critical" } });
-    await waitFor(() => expect(saveNotificationSettings).toHaveBeenLastCalledWith({ email: false, push: true, minSeverity: "critical" }));
+    await waitFor(() => expect(saveNotificationSettings).toHaveBeenLastCalledWith({ email: false, push: true, minSeverity: "critical", dailyBrief: true }));
   });
 });
