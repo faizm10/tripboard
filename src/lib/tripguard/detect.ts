@@ -93,4 +93,4 @@ export function detectFlightIssues({
 }
 
 /** Kinds that go away on their own when a later check comes back clean. */
-export const SELF_RESOLVING: Detected["kind"][] = ["delay", "connection_risk", "gate_change"];
+export const SELF_RESOLVING: Detected["kind"][] = ["delay", "connection_risk", "gate_change", "weather", "advisory"];
