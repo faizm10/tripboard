@@ -9,6 +9,7 @@ import { envValue } from "@/lib/env";
 import { loadTripInbox } from "@/lib/inbound/store";
 import { describeConditionState, describeFlightState, type RecoveryPlanView, type TripGuardView } from "@/lib/tripguard/view";
 import type { RecoveryOption } from "@/lib/recovery/options";
+import { rightsForJourney } from "@/lib/recovery/rights";
 import type { CityStop, Collaborator, DayNote, DayStopType, Flight, HotelStay, PlaceCategory, Trip, TripAgenda, TripViewer } from "@/lib/types";
 
 function asIsoDate(value: string | Date) {
@@ -756,7 +757,7 @@ async function loadTripGuard(db: NonNullable<ReturnType<typeof getDatabase>>, tr
     const since = new Date(Date.now() - 14 * 86_400_000);
     const [incidents, monitors] = await Promise.all([
       db
-        .select({ id: tripguardIncidents.id, kind: tripguardIncidents.kind, severity: tripguardIncidents.severity, title: tripguardIncidents.title, detail: tripguardIncidents.detail, subjectKey: tripguardIncidents.subjectKey, status: tripguardIncidents.status, detectedAt: tripguardIncidents.detectedAt })
+        .select({ id: tripguardIncidents.id, kind: tripguardIncidents.kind, severity: tripguardIncidents.severity, title: tripguardIncidents.title, detail: tripguardIncidents.detail, subjectKey: tripguardIncidents.subjectKey, status: tripguardIncidents.status, detectedAt: tripguardIncidents.detectedAt, impact: tripguardIncidents.impact })
         .from(tripguardIncidents)
         .where(and(eq(tripguardIncidents.tripId, tripId), sql`(${tripguardIncidents.status} = 'open' or ${tripguardIncidents.detectedAt} > ${since})`))
         .orderBy(desc(tripguardIncidents.detectedAt))
@@ -773,9 +774,19 @@ async function loadTripGuard(db: NonNullable<ReturnType<typeof getDatabase>>, tr
       })
       : [];
     const planOf = new Map(plans.map((plan): [string, RecoveryPlanView] => [plan.incidentId, { id: plan.id, status: plan.status, summary: plan.summary, options: plan.options as RecoveryOption[], appliedOptionId: plan.appliedOptionId }]));
+    // Passenger rights for open flight disruptions, from the journey's two airports.
+    const disrupted = incidents.filter((row) => row.status === "open" && ["cancelled", "delay", "diverted"].includes(row.kind) && row.subjectKey.startsWith("journey:"));
+    const journeyRows = disrupted.length
+      ? await db.select({ id: tripFlights.id, departureAirport: tripFlights.departureAirport, arrivalAirport: tripFlights.arrivalAirport }).from(tripFlights).where(and(eq(tripFlights.tripId, tripId), inArray(tripFlights.id, disrupted.map((row) => row.subjectKey.slice("journey:".length)))))
+      : [];
+    const rightsOf = new Map(await Promise.all(disrupted.map(async (row) => {
+      const journey = journeyRows.find((candidate) => `journey:${candidate.id}` === row.subjectKey);
+      const delayMinutes = typeof (row.impact as { delayMinutes?: unknown })?.delayMinutes === "number" ? (row.impact as { delayMinutes: number }).delayMinutes : null;
+      return [row.id, journey ? await rightsForJourney({ kind: row.kind, delayMinutes, departureAirport: journey.departureAirport, arrivalAirport: journey.arrivalAirport }) : []] as const;
+    })));
     return {
       enabled,
-      incidents: incidents.map((row) => ({ ...row, detectedAt: row.detectedAt.toISOString(), recovery: planOf.get(row.id) ?? null })),
+      incidents: incidents.map((row) => ({ id: row.id, kind: row.kind, severity: row.severity, title: row.title, detail: row.detail, subjectKey: row.subjectKey, status: row.status, detectedAt: row.detectedAt.toISOString(), recovery: planOf.get(row.id) ?? null, rights: rightsOf.get(row.id) ?? [] })),
       checks: monitors.map((row) => ({
         subjectKey: row.subjectKey,
         kind: row.kind,
