@@ -435,3 +435,24 @@ export const tripDecisions = pgTable("trip_decisions", {
   createdByName: text("created_by_name").notNull().default("Someone"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [index("trip_decisions_trip_idx").on(table.tripId, table.createdAt)]);
+
+/** One agent run: what started it, which model answered, what each tool step did, and how it ended. No message content. */
+export const agentRuns = pgTable("agent_runs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tripId: uuid("trip_id").references(() => trips.id, { onDelete: "cascade" }),
+  userId: text("user_id"),
+  task: text("task").notNull(),
+  trigger: text("trigger").notNull(),
+  status: text("status", { enum: ["running", "succeeded", "failed"] }).notNull().default("running"),
+  model: text("model").notNull().default(""),
+  inputTokens: integer("input_tokens").notNull().default(0),
+  outputTokens: integer("output_tokens").notNull().default(0),
+  steps: jsonb("steps").$type<unknown[]>().notNull().default([]),
+  error: text("error"),
+  workflowRunId: text("workflow_run_id"),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+}, (table) => [
+  index("agent_runs_trip_started_idx").on(table.tripId, table.startedAt),
+  index("agent_runs_task_started_idx").on(table.task, table.startedAt),
+]);
