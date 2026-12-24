@@ -33,7 +33,7 @@ describe("who gets what", () => {
   });
 
   it("respects each person's channel and level", () => {
-    const settings = { email: false, push: true, minSeverity: "warning" as const };
+    const settings = { email: false, push: true, minSeverity: "warning" as const, dailyBrief: true };
     expect(wants(settings, "email", "critical")).toBe(false);
     expect(wants(settings, "push", "warning")).toBe(true);
     expect(wants(settings, "message", "info")).toBe(false);
