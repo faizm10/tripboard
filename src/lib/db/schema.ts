@@ -474,3 +474,38 @@ export const tripBookingDetails = pgTable("trip_booking_details", {
   primaryKey({ columns: [table.kind, table.refId] }),
   index("trip_booking_details_trip_idx").on(table.tripId),
 ]);
+
+/** Something TripGuard watches for a trip: a journey's status, the weather where the group will be, or a country's advisory. */
+export const tripguardMonitors = pgTable("tripguard_monitors", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tripId: uuid("trip_id").notNull().references(() => trips.id, { onDelete: "cascade" }),
+  kind: text("kind", { enum: ["flight", "weather", "advisory"] }).notNull(),
+  /** "journey:<id>", "city:<id>" or "country:<ISO>". */
+  subjectKey: text("subject_key").notNull(),
+  nextCheckAt: timestamp("next_check_at", { withTimezone: true }).notNull().defaultNow(),
+  lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+  lastState: jsonb("last_state"),
+  lastError: text("last_error"),
+  activeUntil: timestamp("active_until", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("tripguard_monitors_subject_unique").on(table.tripId, table.kind, table.subjectKey),
+  index("tripguard_monitors_due_idx").on(table.nextCheckAt),
+]);
+
+/** A problem TripGuard found. The fingerprint makes detection idempotent: the same problem is recorded and announced once. */
+export const tripguardIncidents = pgTable("tripguard_incidents", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tripId: uuid("trip_id").notNull().references(() => trips.id, { onDelete: "cascade" }),
+  monitorId: uuid("monitor_id").references(() => tripguardMonitors.id, { onDelete: "set null" }),
+  kind: text("kind").notNull(),
+  severity: text("severity", { enum: ["info", "warning", "critical"] }).notNull(),
+  fingerprint: text("fingerprint").notNull().unique(),
+  title: text("title").notNull(),
+  detail: text("detail").notNull().default(""),
+  subjectKey: text("subject_key").notNull(),
+  impact: jsonb("impact").notNull().default({}),
+  status: text("status", { enum: ["open", "resolved", "dismissed"] }).notNull().default("open"),
+  detectedAt: timestamp("detected_at", { withTimezone: true }).notNull().defaultNow(),
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+}, (table) => [index("tripguard_incidents_trip_idx").on(table.tripId, table.status, table.detectedAt)]);
