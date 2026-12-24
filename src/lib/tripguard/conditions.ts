@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, lte, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lte, ne, sql } from "drizzle-orm";
 import { countryFromDestination } from "@/lib/dates";
 import type { getDatabase } from "@/lib/db";
 import { tripCities, tripguardMonitors, tripHotels, tripPlaces, trips } from "@/lib/db/schema";
@@ -122,7 +122,7 @@ export async function runConditionChecks({ db, now = new Date(), limit = 40 }: {
   const due = await db
     .select()
     .from(tripguardMonitors)
-    .where(and(inArray(tripguardMonitors.kind, ["weather", "advisory"]), lte(tripguardMonitors.nextCheckAt, now), sql`${tripguardMonitors.activeUntil} > ${now}`))
+    .where(and(inArray(tripguardMonitors.kind, ["weather", "advisory"]), lte(tripguardMonitors.nextCheckAt, now), gt(tripguardMonitors.activeUntil, now)))
     .orderBy(asc(tripguardMonitors.nextCheckAt))
     .limit(limit);
   for (const monitor of due) {
