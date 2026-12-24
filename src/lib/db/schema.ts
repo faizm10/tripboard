@@ -561,3 +561,18 @@ export const inboundMessages = pgTable("inbound_messages", {
   error: text("error"),
   receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [index("inbound_messages_trip_idx").on(table.tripId, table.receivedAt)]);
+
+/** Options TripGuard drafted for a disruption, and which one the group chose. Nothing changes until someone applies one. */
+export const recoveryPlans = pgTable("recovery_plans", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  incidentId: uuid("incident_id").notNull().unique().references(() => tripguardIncidents.id, { onDelete: "cascade" }),
+  tripId: uuid("trip_id").notNull().references(() => trips.id, { onDelete: "cascade" }),
+  status: text("status", { enum: ["ready", "applied", "dismissed"] }).notNull().default("ready"),
+  summary: text("summary").notNull().default(""),
+  options: jsonb("options").notNull().default([]),
+  baseRevision: integer("base_revision").notNull().default(0),
+  appliedOptionId: text("applied_option_id"),
+  decidedBy: text("decided_by"),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("recovery_plans_trip_idx").on(table.tripId)]);
