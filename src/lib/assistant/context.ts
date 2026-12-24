@@ -8,6 +8,14 @@ function dayLabel(iso: string) {
   return new Date(`${iso}T00:00:00.000Z`).toLocaleDateString("en", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 }
 
+/** "Pick one" status for a day stop, with who voted for it, so the assistant can respect the group's lean. */
+function choiceLabel(place: Trip["places"][number], trip: Trip) {
+  if (place.dayStopType !== "pick-one" || !place.dayChoiceGroup) return place.dayStopType === "optional" ? " (optional)" : "";
+  const voters = trip.choiceVotes?.[place.id] ?? [];
+  const votes = voters.length ? `; votes: ${voters.map((voter) => voter.name).join(", ")}` : "";
+  return ` (pick one of "${place.dayChoiceGroup}"${place.dayChoiceSelected ? ", chosen" : ""}${votes})`;
+}
+
 /**
  * A compact plain-text picture of the trip for the model. Plain lines read
  * better than JSON for small free models and cost far fewer tokens.
@@ -61,7 +69,7 @@ export function describeTrip(trip: Trip) {
     for (const [date, dayPlaces] of [...byDay].sort(([a], [b]) => a.localeCompare(b))) {
       const ordered = dayPlaces.sort((a, b) => (a.daySortOrder ?? 0) - (b.daySortOrder ?? 0));
       lines.push(`${dayLabel(date)} (${date}):`);
-      for (const place of ordered) lines.push(`  - ${describe(place)}`);
+      for (const place of ordered) lines.push(`  - ${describe(place)}${choiceLabel(place, trip)}`);
     }
   }
 

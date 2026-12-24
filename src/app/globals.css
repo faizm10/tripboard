@@ -3253,6 +3253,10 @@ ul.itinerary-places { list-style: disc; }
 .day-stop-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 5px; color: var(--muted); font-size: 12px; }
 .day-stop-choice button { min-height: 28px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper-raised); color: var(--ink); cursor: pointer; }
 .day-stop-choice button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.day-stop-choice .choice-vote { display: inline-flex; align-items: center; gap: 4px; }
+.day-stop-choice .choice-vote:disabled { cursor: default; opacity: 0.75; }
+.day-stop-choice .choice-vote.leading { border-color: var(--cat-shop-ink); }
+.choice-vote-lead { color: var(--cat-shop-ink); font-weight: 650; }
 .day-stop-choice button:disabled { cursor: wait; opacity: .65; }
 .day-other-rides { margin: 14px 0 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .day-stop-note { margin: 3px 0 0; padding: 6px 10px; border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 12.5px; line-height: 1.45; }

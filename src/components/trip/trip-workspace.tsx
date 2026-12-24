@@ -87,6 +87,9 @@ import { ImportBookingDialog } from "@/components/trip/import-booking-dialog";
 import { ActivityBanner, ActivityMenu, useTripActivity } from "@/components/trip/trip-activity";
 import { InviteDialog } from "@/components/trip/invite-dialog";
 import { GroupDialog } from "@/components/trip/group-dialog";
+import { ChoiceVoteButton, ChoiceVotesProvider } from "@/components/trip/choice-votes";
+import { toggleChoiceVote as persistToggleChoiceVote } from "@/app/trips/group-actions";
+import { leadingOption, toggleVoteIn, type ChoiceVotes } from "@/lib/votes";
 import { EMPTY_PREFERENCES } from "@/lib/preferences";
 import { PlacePhoto } from "@/components/trip/place-photo";
 import { TripLogisticsDialog, type TripDetails } from "@/components/trip/trip-logistics-dialog";
@@ -202,6 +205,7 @@ export function TripWorkspace({
   const splitHandleRef = useRef<HTMLDivElement>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [groupOpen, setGroupOpen] = useState(openGroup);
+  const [choiceVotes, setChoiceVotes] = useState<ChoiceVotes>(trip.choiceVotes ?? {});
   const [logisticsOpen, setLogisticsOpen] = useState(false);
   const [placeEditor, setPlaceEditor] = useState<Place | null>(null);
   const [flightEditor, setFlightEditor] = useState<{ mode: JourneyMode; flight: Flight | null } | null>(null);
@@ -610,6 +614,34 @@ export function TripWorkspace({
     });
   }
 
+  function toggleVote(placeId: string) {
+    if (!viewer) return;
+    const serverId = persistedIds.current.get(placeId) ?? placeId;
+    const voter = { userId: viewer.id, name: viewer.name || "You" };
+    setChoiceVotes((current) => toggleVoteIn(current, placeId, voter));
+    void unwrap(persistToggleChoiceVote({ tripId: trip.id, placeId: serverId })).catch((reason: unknown) => {
+      // Put the vote back the way it was and say why.
+      setChoiceVotes((current) => toggleVoteIn(current, placeId, voter));
+      setSaveState("error");
+      setSaveNotice(reason instanceof Error ? reason.message : "Couldn’t save your vote.");
+    });
+  }
+
+  const choiceLeaders = useMemo(() => {
+    const groups = new Map<string, string[]>();
+    for (const place of places) {
+      if (place.dayStopType !== "pick-one" || !place.plannedDate || !place.dayChoiceGroup) continue;
+      const key = `${place.plannedDate}:${place.dayChoiceGroup}`;
+      groups.set(key, [...(groups.get(key) ?? []), place.id]);
+    }
+    const leaders = new Set<string>();
+    for (const ids of groups.values()) {
+      const leader = leadingOption(choiceVotes, ids);
+      if (leader) leaders.add(leader);
+    }
+    return leaders;
+  }, [places, choiceVotes]);
+
   function reorderDay(plannedDate: string, placeIds: string[]) {
     const previous = places;
     const order = new Map(placeIds.map((id, index) => [id, index]));
@@ -901,6 +933,7 @@ export function TripWorkspace({
     : selectedRouteNumber ? String(selectedRouteNumber).padStart(2, "0") : "·";
 
   return (
+    <ChoiceVotesProvider value={{ votes: choiceVotes, viewerId: viewer?.id, onToggle: persistable && viewer ? toggleVote : undefined, leaders: choiceLeaders }}>
     <div className={`trip-workspace mobile-${mobileView}${assistantOpen ? " assistant-open" : ""}`} ref={workspaceRef}>
       <div className="mobile-view-switch" role="tablist" aria-label="Trip view">
         <button role="tab" aria-selected={mobileView === "list"} className={mobileView === "list" ? "active" : ""} onClick={() => setMobileView("list")} type="button"><List size={15} /> List</button>
@@ -1268,6 +1301,7 @@ export function TripWorkspace({
         </div>
       ) : null}
     </div>
+    </ChoiceVotesProvider>
   );
 }
 
@@ -1938,6 +1972,7 @@ function DayPlaceRow({
         {choiceGroup ? (
           <div className="day-stop-choice">
             <span>Pick one · {choiceGroup}</span>
+            <ChoiceVoteButton placeId={place.id} placeName={place.name} />
             <button aria-pressed={Boolean(place.dayChoiceSelected)} aria-label={`Choose ${place.name} for ${choiceGroup}`} disabled={choicePending} onClick={(event) => { event.stopPropagation(); onChooseStop(); }} type="button">
               {place.dayChoiceSelected ? "Chosen" : "Choose"}
             </button>
