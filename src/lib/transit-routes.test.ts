@@ -25,6 +25,19 @@ describe("summarizeTransitRoute", () => {
     expect(option?.steps.map((step) => step.kind === "walk" ? `walk ${step.minutes}` : step.line)).toEqual(["walk 3", "2", "walk 3", "4"]);
   });
 
+  it("draws each step's path, coloured by its line, and skips steps without one", () => {
+    const encoded = "_p~iF~ps|U_ulLnnqC";
+    const option = summarizeTransitRoute({
+      duration: "1200s",
+      legs: [{ steps: [{ ...walk("120s"), polyline: { encodedPolyline: encoded } }, { ...ride("2", "9:05 AM", "9:15 AM"), polyline: { encodedPolyline: encoded } }, walk("60s")] }],
+    });
+    expect(option?.path).toEqual([
+      { kind: "walk", coordinates: [[-120.2, 38.5], [-120.95, 40.7]] },
+      { kind: "ride", color: "#f23061", coordinates: [[-120.2, 38.5], [-120.95, 40.7]] },
+    ]);
+    expect(summarizeTransitRoute({ duration: "600s", legs: [{ steps: [ride("2", "9:05 AM", "9:15 AM")] }] })?.path).toBeUndefined();
+  });
+
   it("drops walking-only routes", () => {
     expect(summarizeTransitRoute({ duration: "600s", legs: [{ steps: [walk("600s")] }] })).toBeNull();
   });
