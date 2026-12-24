@@ -1,3 +1,4 @@
+import { verifyItinerary } from "@/lib/agent/verify";
 import type { Trip } from "@/lib/types";
 
 const MAX_PLACES = 120;
@@ -92,6 +93,13 @@ export function describeTrip(trip: Trip) {
   return lines.join("\n");
 }
 
+/** Conflicts Tripboard's own checks found, so the assistant can raise them instead of guessing. */
+function itineraryChecks(trip: Trip) {
+  const issues = verifyItinerary(trip);
+  if (!issues.length) return "";
+  return `\n<itinerary_checks>\n${issues.map((issue) => `- ${issue.message}`).join("\n")}\n</itinerary_checks>\nMention these when the user asks what to fix or check, or when they bear on the question.\n`;
+}
+
 export function assistantInstructions(trip: Trip, today: string) {
   return `You are Tripboard's trip assistant: a warm, sharp local-expert travel planner who lives in a sidebar next to the user's trip board.
 
@@ -100,7 +108,7 @@ Today is ${today}. Everything you know about this trip is below and is current.
 <trip>
 ${describeTrip(trip)}
 </trip>
-
+${itineraryChecks(trip)}
 How to help:
 - Answer questions about the trip directly from the trip details above (what's planned, gaps, timing, who's coming).
 - For any specific venue (restaurant, bar, sight, shop, hotel), call search_places first. Never invent a place or an address.
