@@ -9,6 +9,8 @@ export const LEG_SOURCE = "trip-legs";
 export const LEG_LAYERS = { casing: "trip-legs-casing", solid: "trip-legs-solid", dashed: "trip-legs-dashed", dotted: "trip-legs-dotted", label: "trip-legs-label", hit: "trip-legs-hit" } as const;
 
 const width: ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 10, 2.5, 15, 5];
+// Zoom expressions can't be nested inside arithmetic, so the white casing gets its own ramp (3px wider).
+const casingWidth: ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 10, 5.5, 15, 8];
 
 export function legLayers(): LayerSpecification[] {
   const line = (id: string, style: "solid" | "dashed" | "dotted", dasharray?: number[]): LayerSpecification => ({
@@ -20,7 +22,7 @@ export function legLayers(): LayerSpecification[] {
     paint: { "line-color": ["get", "color"], "line-width": width, ...(dasharray ? { "line-dasharray": dasharray } : {}) },
   });
   return [
-    { id: LEG_LAYERS.casing, type: "line", source: LEG_SOURCE, filter: ["!=", ["get", "kind"], "unplanned"], layout: { "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": ["+", width, 3], "line-opacity": 0.9 } },
+    { id: LEG_LAYERS.casing, type: "line", source: LEG_SOURCE, filter: ["!=", ["get", "kind"], "unplanned"], layout: { "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": casingWidth, "line-opacity": 0.9 } },
     line(LEG_LAYERS.solid, "solid"),
     line(LEG_LAYERS.dashed, "dashed", [2, 1.6]),
     line(LEG_LAYERS.dotted, "dotted", [0.1, 1.8]),
