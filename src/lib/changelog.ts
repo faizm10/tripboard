@@ -19,6 +19,16 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.62.0",
+    date: "2026-12-23",
+    title: "See your travel partners' changes sooner",
+    pr: 63,
+    changes: [
+      "When someone else changes the trip, the refresh banner appears within a few seconds instead of up to 20.",
+      "Adding a Planning path to the itinerary now counts as a change, so everyone on the trip sees it.",
+    ],
+  },
+  {
     version: "0.61.0",
     date: "2026-12-22",
     title: "Choose which stops are on the route",

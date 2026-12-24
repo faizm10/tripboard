@@ -48,6 +48,8 @@ export const trips = pgTable(
     endDate: date("end_date"),
     hotelBudgetCents: integer("hotel_budget_cents"),
     hotelBudgetCurrency: text("hotel_budget_currency"),
+    /** Goes up by one on every saved change, so open boards can tell cheaply that something moved. */
+    revision: integer("revision").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

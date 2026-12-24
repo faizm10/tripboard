@@ -162,6 +162,13 @@
       "when": 1797983462120,
       "tag": "0022_day_plan_choices",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798084017334,
+      "tag": "0023_trip_revision",
+      "breakpoints": true
     }
   ]
 }
