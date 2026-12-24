@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+// @ts-expect-error The style-spec bundle ships without types for this entry point.
+import { validate } from "../../node_modules/mapbox-gl/dist/style-spec/index.es.js";
 import { LEG_LAYERS, LEG_SOURCE, TRANSIT_LAYERS, legLayers, transitLayers } from "./map-layers";
 
 describe("leg layers", () => {
@@ -17,5 +19,20 @@ describe("transit layers", () => {
     expect(layers.map((layer) => "source-layer" in layer ? layer["source-layer"] : null)).toEqual(["road", "transit_stop_label", "transit_stop_label"]);
     expect(JSON.stringify(layers[0])).toContain("subway");
     expect(layers.every((layer) => "source" in layer && layer.source === "composite")).toBe(true);
+  });
+});
+
+describe("style validation", () => {
+  it("passes Mapbox's own style validator", () => {
+    const style = {
+      version: 8,
+      glyphs: "mapbox://fonts/mapbox/{fontstack}/{range}.pbf",
+      sources: {
+        composite: { type: "vector", url: "mapbox://mapbox.mapbox-streets-v8" },
+        [LEG_SOURCE]: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      },
+      layers: [...transitLayers("composite"), ...legLayers()],
+    };
+    expect((validate(style) as { message: string }[]).map((error) => error.message)).toEqual([]);
   });
 });
