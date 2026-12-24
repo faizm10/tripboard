@@ -19,6 +19,16 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.68.0",
+    date: "2026-12-23",
+    title: "Imports keep your booking reference",
+    pr: 71,
+    changes: [
+      "Import from email now picks up the booking reference for each flight, train, bus and hotel, and shows it next to the journey as Ref.",
+      "Each booking can now record who's travelling on it and whether TripGuard should watch it, ready for trip monitoring.",
+    ],
+  },
+  {
     version: "0.67.1",
     date: "2026-12-23",
     title: "Faster, steadier Planning research",
