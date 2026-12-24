@@ -396,3 +396,21 @@ export const planningConnections = pgTable("planning_connections", {
   primaryKey({columns: [table.tripId, table.userId]}),
   foreignKey({columns:[table.tripId, table.userId], foreignColumns:[tripMembers.tripId, tripMembers.userId]}).onDelete("cascade"),
 ]);
+
+/** Each person's default travel preferences, used on a trip until they set trip-specific ones. */
+export const travelerProfiles = pgTable("traveler_profiles", {
+  userId: text("user_id").primaryKey(),
+  preferences: jsonb("preferences").notNull().default({}),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** One member's preferences for one trip: diet, interests, pace, budget and when they can travel. */
+export const tripPreferences = pgTable("trip_preferences", {
+  tripId: uuid("trip_id").notNull(),
+  userId: text("user_id").notNull(),
+  preferences: jsonb("preferences").notNull().default({}),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  primaryKey({ columns: [table.tripId, table.userId] }),
+  foreignKey({ columns: [table.tripId, table.userId], foreignColumns: [tripMembers.tripId, tripMembers.userId] }).onDelete("cascade"),
+]);

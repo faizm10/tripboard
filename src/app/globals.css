@@ -1839,6 +1839,24 @@ input[type="date"]:invalid::-webkit-datetime-edit, input[type="time"]:invalid::-
 .dialog-step { color: var(--muted); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
 .place-dialog h2, .nav-dialog h2, .invite-dialog h2 { margin: 10px 0 25px; font-size: 38px; font-weight: 580; line-height: 1.05; }
 .invite-dialog h2 { margin-bottom: 0; }
+.group-progress { display: flex; margin: 0 0 14px; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.group-list { display: grid; gap: 8px; margin: 0 0 18px; padding: 0; list-style: none; }
+.group-list li { display: flex; padding: 12px 14px; align-items: flex-start; justify-content: space-between; gap: 12px; border: 1px solid var(--line); border-radius: var(--radius-md, 12px); background: var(--surface); }
+.group-list li > div { display: grid; gap: 6px; min-width: 0; }
+.group-list em { color: var(--muted); font-size: 13px; }
+.group-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.group-chips small { padding: 3px 8px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); font-size: 12px; }
+.group-note { color: var(--muted); font-size: 12.5px; }
+.group-form { display: grid; gap: 14px; }
+.group-tags, .group-pace { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
+.group-tags legend, .group-pace legend { margin-bottom: 6px; font-size: 13px; font-weight: 650; }
+.group-tags > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.group-tags button { padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); font-size: 13px; cursor: pointer; }
+.group-tags button.active { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.group-tags input { padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
+.group-pace label, .group-default { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.group-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.group-form footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .invite-mode { display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); }
 .invite-mode button { display: inline-flex; min-height: 38px; align-items: center; justify-content: center; gap: 7px; border: 0; border-right: 1px solid var(--line); background: var(--paper); color: var(--muted); font-size: 11px; font-weight: 650; cursor: pointer; }
 .invite-mode button:last-child { border-right: 0; }

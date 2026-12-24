@@ -39,6 +39,7 @@ import {
   ClipboardPaste,
   Wallet,
   Utensils,
+  Users,
   X,
 } from "lucide-react";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -85,6 +86,8 @@ import { HotelsPanel } from "@/components/trip/hotels-panel";
 import { ImportBookingDialog } from "@/components/trip/import-booking-dialog";
 import { ActivityBanner, ActivityMenu, useTripActivity } from "@/components/trip/trip-activity";
 import { InviteDialog } from "@/components/trip/invite-dialog";
+import { GroupDialog } from "@/components/trip/group-dialog";
+import { EMPTY_PREFERENCES } from "@/lib/preferences";
 import { PlacePhoto } from "@/components/trip/place-photo";
 import { TripLogisticsDialog, type TripDetails } from "@/components/trip/trip-logistics-dialog";
 import { TripMap } from "@/components/trip/trip-map";
@@ -151,10 +154,13 @@ export function TripWorkspace({
   trip,
   mapToken,
   viewer,
+  openGroup = false,
 }: {
   trip: Trip;
   mapToken?: string;
   viewer?: TripViewer;
+  /** Opens the group panel on arrival, e.g. right after someone accepts an invite. */
+  openGroup?: boolean;
 }) {
   const router = useRouter();
   const [places, setPlaces] = useState(trip.places);
@@ -195,6 +201,7 @@ export function TripWorkspace({
   const workspaceRef = useRef<HTMLDivElement>(null);
   const splitHandleRef = useRef<HTMLDivElement>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [groupOpen, setGroupOpen] = useState(openGroup);
   const [logisticsOpen, setLogisticsOpen] = useState(false);
   const [placeEditor, setPlaceEditor] = useState<Place | null>(null);
   const [flightEditor, setFlightEditor] = useState<{ mode: JourneyMode; flight: Flight | null } | null>(null);
@@ -909,6 +916,7 @@ export function TripWorkspace({
             <DropdownMenuContent className="planner-menu" align="end">
               <DropdownMenuItem asChild><a href={`/trips/${trip.id}/planning`}><GitBranch size={16} /> Planning</a></DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setLogisticsOpen(true)}><Pencil size={16} /> Trip details</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setGroupOpen(true)}><Users size={16} /> Group</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setInviteOpen(true)}><Share2 size={16} /> Invite people</DropdownMenuItem>
               <DropdownMenuItem asChild><a href={`/trips/${trip.id}/calendar`}><CalendarPlus size={16} /> Export calendar</a></DropdownMenuItem>
               <DropdownMenuItem asChild><a href={`/trips/${trip.id}/print`}><Printer size={16} /> Printable itinerary</a></DropdownMenuItem>
@@ -928,6 +936,7 @@ export function TripWorkspace({
           <a className="trip-bar-link" href={`/trips/${trip.id}/calendar`}><CalendarPlus size={14} /> Export calendar</a>
           <a className="trip-bar-link" href={`/trips/${trip.id}/print`}><Printer size={14} /> Print</a>
           {persistable ? <ActivityMenu items={activity.items} now={activity.dataUpdatedAt} /> : null}
+          <button onClick={() => setGroupOpen(true)} type="button"><Users size={14} /> Group</button>
           <button onClick={() => setInviteOpen(true)} type="button"><Share2 size={14} /> Invite</button>
         </div>
       </div>
@@ -1226,6 +1235,16 @@ export function TripWorkspace({
       {hotelEditor ? <HotelStayDialog cities={cities} dates={planDates} destination={details.destination} flights={flights} hotel={hotelEditor === "new" ? null : hotelEditor} hotels={plannedHotels} initialDate={activeDate ?? planDates[0] ?? ""} onClose={() => setHotelEditor(null)} onDelete={removeHotel} onSave={saveHotel} /> : null}
       {hotelQuoteEditor ? <HotelQuoteDialog cities={cities} currency={finances?.currency || trip.hotelBudgetCurrency || "USD"} dates={planDates.length ? planDates : itineraryDates} destination={details.destination} hotel={hotelQuoteEditor === "new" ? null : hotelQuoteEditor} onClose={() => setHotelQuoteEditor(null)} onDelete={removeHotel} onSave={(draft) => saveHotel(draft, hotelQuoteEditor)} /> : null}
       {inviteOpen ? <InviteDialog demo={!persistable} onClose={() => setInviteOpen(false)} tripId={trip.id} /> : null}
+      {groupOpen ? (
+        <GroupDialog
+          demo={!persistable}
+          onClose={() => setGroupOpen(false)}
+          travelers={trip.travelers ?? trip.collaborators.map((person, index) => ({ userId: person.id ?? `guest-${index}`, name: person.name, preferences: EMPTY_PREFERENCES, source: "none" as const }))}
+          tripCurrency={finances?.currency ?? trip.hotelBudgetCurrency ?? "USD"}
+          tripId={trip.id}
+          viewerId={viewer?.id}
+        />
+      ) : null}
       {logisticsOpen ? (
         <TripLogisticsDialog
           canDelete={viewerIsOwner}

@@ -1,7 +1,8 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { countryFromDestination, formatDateLabel } from "@/lib/dates";
 import { getDatabase } from "@/lib/db";
-import { tripExpenses, tripFinances, tripTransitPlans, tripAgendaDayNotes, tripAgendaItems, tripAgendas, tripCities, tripDayNotes, tripFlights, tripHotels, tripInvitationAcceptances, tripInvitations, tripMembers, tripPlaces, trips } from "@/lib/db/schema";
+import { travelerProfiles, tripPreferences, tripExpenses, tripFinances, tripTransitPlans, tripAgendaDayNotes, tripAgendaItems, tripAgendas, tripCities, tripDayNotes, tripFlights, tripHotels, tripInvitationAcceptances, tripInvitations, tripMembers, tripPlaces, trips } from "@/lib/db/schema";
+import { mergeTravelerPreferences } from "@/lib/preferences";
 import type { CityStop, Collaborator, DayNote, DayStopType, Flight, HotelStay, PlaceCategory, Trip, TripAgenda, TripViewer } from "@/lib/types";
 
 function asIsoDate(value: string | Date) {
@@ -400,6 +401,23 @@ export async function getViewerTrip(tripId: string, viewer: TripViewer): Promise
     hotelBudgetCurrency,
     collaborators: sortPlanners(members).map((member) => toCollaborator(member, viewer, emails.get(`${tripId}:${member.userId}`))),
   });
+  try {
+    const memberIds = members.map((member) => member.userId);
+    const [tripRows, profileRows] = await Promise.all([
+      db.select({ userId: tripPreferences.userId, preferences: tripPreferences.preferences }).from(tripPreferences).where(eq(tripPreferences.tripId, tripId)),
+      memberIds.length
+        ? db.select({ userId: travelerProfiles.userId, preferences: travelerProfiles.preferences }).from(travelerProfiles).where(inArray(travelerProfiles.userId, memberIds))
+        : Promise.resolve([]),
+    ]);
+    trip.travelers = mergeTravelerPreferences(
+      sortPlanners(members).map((member) => ({ userId: member.userId, name: member.userId === viewer.id ? viewer.name || member.displayName : member.displayName })),
+      tripRows,
+      profileRows,
+    );
+  } catch (error) {
+    // Before the preferences migration runs the group simply has none to show.
+    if (!/relation .* does not exist/i.test(error instanceof Error ? `${error.message} ${error.cause ?? ""}` : String(error))) throw error;
+  }
   let planningSchemaAvailable = true;
   let cityRows: {
     id: string;
