@@ -19,6 +19,17 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.66.0",
+    date: "2026-12-23",
+    title: "Write down what the group decided",
+    pr: 67,
+    changes: [
+      "Group now has a Decided together list. Add anything the group agreed, like \"No flights before 8am\" or \"Kyoto gets 3 nights\".",
+      "When you ask Ask AI to revise the plan, it changes only what you asked about and keeps every decision and every chosen Pick one stop. If a request would break one, it asks first.",
+      "Whoever added a decision, or the trip owner, can reopen it.",
+    ],
+  },
+  {
     version: "0.65.0",
     date: "2026-12-23",
     title: "Vote on Pick one stops",
