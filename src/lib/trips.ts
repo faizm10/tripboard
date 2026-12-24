@@ -1,13 +1,14 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { countryFromDestination, formatDateLabel } from "@/lib/dates";
 import { getDatabase } from "@/lib/db";
-import { travelerProfiles, tripBookingDetails, tripguardIncidents, tripguardMonitors, tripChoiceVotes, tripDecisions, tripPreferences, tripExpenses, tripFinances, tripTransitPlans, tripAgendaDayNotes, tripAgendaItems, tripAgendas, tripCities, tripDayNotes, tripFlights, tripHotels, tripInvitationAcceptances, tripInvitations, tripMembers, tripPlaces, trips } from "@/lib/db/schema";
+import { recoveryPlans, travelerProfiles, tripBookingDetails, tripguardIncidents, tripguardMonitors, tripChoiceVotes, tripDecisions, tripPreferences, tripExpenses, tripFinances, tripTransitPlans, tripAgendaDayNotes, tripAgendaItems, tripAgendas, tripCities, tripDayNotes, tripFlights, tripHotels, tripInvitationAcceptances, tripInvitations, tripMembers, tripPlaces, trips } from "@/lib/db/schema";
 import { mergeTravelerPreferences } from "@/lib/preferences";
 import { groupVotes } from "@/lib/votes";
 import { toDetailsMap } from "@/lib/booking-details";
 import { envValue } from "@/lib/env";
 import { loadTripInbox } from "@/lib/inbound/store";
-import { describeConditionState, describeFlightState, type TripGuardView } from "@/lib/tripguard/view";
+import { describeConditionState, describeFlightState, type RecoveryPlanView, type TripGuardView } from "@/lib/tripguard/view";
+import type { RecoveryOption } from "@/lib/recovery/options";
 import type { CityStop, Collaborator, DayNote, DayStopType, Flight, HotelStay, PlaceCategory, Trip, TripAgenda, TripViewer } from "@/lib/types";
 
 function asIsoDate(value: string | Date) {
@@ -765,9 +766,16 @@ async function loadTripGuard(db: NonNullable<ReturnType<typeof getDatabase>>, tr
         .from(tripguardMonitors)
         .where(eq(tripguardMonitors.tripId, tripId)),
     ]);
+    const plans = incidents.length
+      ? await db.select().from(recoveryPlans).where(inArray(recoveryPlans.incidentId, incidents.map((row) => row.id))).catch((error: unknown) => {
+        if (/relation .* does not exist/i.test(error instanceof Error ? `${error.message} ${error.cause ?? ""}` : String(error))) return [];
+        throw error;
+      })
+      : [];
+    const planOf = new Map(plans.map((plan): [string, RecoveryPlanView] => [plan.incidentId, { id: plan.id, status: plan.status, summary: plan.summary, options: plan.options as RecoveryOption[], appliedOptionId: plan.appliedOptionId }]));
     return {
       enabled,
-      incidents: incidents.map((row) => ({ ...row, detectedAt: row.detectedAt.toISOString() })),
+      incidents: incidents.map((row) => ({ ...row, detectedAt: row.detectedAt.toISOString(), recovery: planOf.get(row.id) ?? null })),
       checks: monitors.map((row) => ({
         subjectKey: row.subjectKey,
         kind: row.kind,
