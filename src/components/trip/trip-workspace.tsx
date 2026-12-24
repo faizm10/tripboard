@@ -35,7 +35,6 @@ import {
   TramFront,
   CalendarPlus,
   Printer,
-  GitBranch,
   ClipboardPaste,
   Wallet,
   Utensils,
@@ -971,7 +970,6 @@ export function TripWorkspace({
           <span className={`save-status${saveState === "error" ? " error" : ""}`} role="status">{saveState === "saving" ? "Saving…" : saveState === "saved" ? "Saved" : saveState === "error" ? (saveNotice || "Couldn’t save") : details.dateLabel}</span>
           <DropdownMenu><DropdownMenuTrigger asChild><button className="place-menu-trigger" aria-label="Trip options" type="button"><MoreHorizontal size={20} /></button></DropdownMenuTrigger>
             <DropdownMenuContent className="planner-menu" align="end">
-              <DropdownMenuItem asChild><a href={`/trips/${trip.id}/planning`}><GitBranch size={16} /> Planning</a></DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setLogisticsOpen(true)}><Pencil size={16} /> Trip details</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setGroupOpen(true)}><Users size={16} /> Group</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setGuardOpen(true)}><ShieldCheck size={16} /> TripGuard{guardAlerts.length ? ` (${guardAlerts.length})` : ""}</DropdownMenuItem>
@@ -990,7 +988,6 @@ export function TripWorkspace({
               {saveState === "saving" ? "Saving" : saveState === "saved" ? "Saved" : (saveNotice || "Couldn’t save")}
             </span>
           ) : null}
-          <a className="trip-bar-link" href={`/trips/${trip.id}/planning`}><GitBranch size={14} /> Planning</a>
           <a className="trip-bar-link" href={`/trips/${trip.id}/calendar`}><CalendarPlus size={14} /> Export calendar</a>
           <a className="trip-bar-link" href={`/trips/${trip.id}/print`}><Printer size={14} /> Print</a>
           {persistable ? <ActivityMenu items={activity.items} now={activity.dataUpdatedAt} /> : null}
