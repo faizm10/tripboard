@@ -1,6 +1,7 @@
 import type { TravelerPreferences } from "@/lib/preferences";
 import type { ChoiceVotes } from "@/lib/votes";
 import type { BookingDetailsMap } from "@/lib/booking-details";
+import type { TripGuardView } from "@/lib/tripguard/view";
 export const PLACE_CATEGORIES = [
   "Eat",
   "Drink",
@@ -206,6 +207,8 @@ export type Trip = {
   decisions?: TripDecision[];
   /** Confirmation codes, travellers and TripGuard settings per journey and hotel. */
   bookingDetails?: BookingDetailsMap;
+  /** What TripGuard found and checked for this trip. */
+  tripguard?: TripGuardView;
 };
 
 export type TripDecision = { id: string; text: string; createdBy: string; createdByName: string; createdAt: string };

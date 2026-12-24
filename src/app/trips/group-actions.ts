@@ -3,7 +3,7 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDatabase } from "@/lib/db";
-import { travelerProfiles, tripBookingDetails, tripChoiceVotes, tripDecisions, tripFlights, tripHotels, tripPlaces, tripPreferences } from "@/lib/db/schema";
+import { travelerProfiles, tripBookingDetails, tripguardIncidents, tripChoiceVotes, tripDecisions, tripFlights, tripHotels, tripPlaces, tripPreferences } from "@/lib/db/schema";
 import { saveBookingDetailsSchema } from "@/lib/booking-details";
 import { preferencesSchema, uniqueTags } from "@/lib/preferences";
 import { announceTripChange, requireSignedIn, requireTripMember, runTripAction } from "@/lib/trip-action-core";
@@ -125,4 +125,21 @@ async function saveBookingDetailsAction(input: unknown) {
 
 export async function saveBookingDetails(input: unknown) {
   return runTripAction(() => saveBookingDetailsAction(input));
+}
+
+async function dismissIncidentAction(tripId: string, incidentId: string) {
+  const viewer = await requireSignedIn();
+  const { db, member } = await requireTripMember(tripId, viewer.id);
+  const [incident] = await db
+    .update(tripguardIncidents)
+    .set({ status: "dismissed", resolvedAt: new Date() })
+    .where(and(eq(tripguardIncidents.id, incidentId), eq(tripguardIncidents.tripId, tripId), eq(tripguardIncidents.status, "open")))
+    .returning({ title: tripguardIncidents.title });
+  if (!incident) return { dismissed: false };
+  await announceTripChange(tripId, { id: viewer.id, name: viewer.name || member.displayName }, `dismissed the TripGuard alert “${incident.title}”`);
+  return { dismissed: true };
+}
+
+export async function dismissIncident(tripId: string, incidentId: string) {
+  return runTripAction(() => dismissIncidentAction(tripId, incidentId));
 }
