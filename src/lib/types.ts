@@ -201,7 +201,11 @@ export type Trip = {
   travelers?: TravelerPreferences[];
   /** Who backs each Pick one option, keyed by place id. */
   choiceVotes?: ChoiceVotes;
+  /** Things the group agreed on, oldest first. */
+  decisions?: TripDecision[];
 };
+
+export type TripDecision = { id: string; text: string; createdBy: string; createdByName: string; createdAt: string };
 
 export type TripViewer = {
   id: string;

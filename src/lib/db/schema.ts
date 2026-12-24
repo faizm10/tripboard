@@ -425,3 +425,13 @@ export const tripChoiceVotes = pgTable("trip_choice_votes", {
   primaryKey({ columns: [table.placeId, table.userId] }),
   index("trip_choice_votes_trip_idx").on(table.tripId),
 ]);
+
+/** Things the group has agreed on. The assistant treats them as settled and never plans against them. */
+export const tripDecisions = pgTable("trip_decisions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tripId: uuid("trip_id").notNull().references(() => trips.id, { onDelete: "cascade" }),
+  text: text("text").notNull(),
+  createdBy: text("created_by").notNull(),
+  createdByName: text("created_by_name").notNull().default("Someone"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("trip_decisions_trip_idx").on(table.tripId, table.createdAt)]);

@@ -1270,7 +1270,9 @@ export function TripWorkspace({
       {inviteOpen ? <InviteDialog demo={!persistable} onClose={() => setInviteOpen(false)} tripId={trip.id} /> : null}
       {groupOpen ? (
         <GroupDialog
+          decisions={trip.decisions}
           demo={!persistable}
+          isOwner={trip.collaborators.some((person) => person.id === viewer?.id && person.role === "owner")}
           onClose={() => setGroupOpen(false)}
           travelers={trip.travelers ?? trip.collaborators.map((person, index) => ({ userId: person.id ?? `guest-${index}`, name: person.name, preferences: EMPTY_PREFERENCES, source: "none" as const }))}
           tripCurrency={finances?.currency ?? trip.hotelBudgetCurrency ?? "USD"}

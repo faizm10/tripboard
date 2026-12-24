@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Pencil, Users, X } from "lucide-react";
-import { saveMyPreferences } from "@/app/trips/group-actions";
+import { Check, Lock, Pencil, Users, X } from "lucide-react";
+import { addDecision, removeDecision, saveMyPreferences } from "@/app/trips/group-actions";
 import { unwrap } from "@/lib/action-result";
 import {
   DIET_OPTIONS,
@@ -16,6 +16,7 @@ import {
   type Preferences,
   type TravelerPreferences,
 } from "@/lib/preferences";
+import type { TripDecision } from "@/lib/types";
 
 function summaryChips(preferences: Preferences) {
   return [
@@ -58,14 +59,18 @@ function TagPicker({ label, options, value, onChange }: { label: string; options
 }
 
 export function GroupDialog({
+  decisions = [],
   demo,
+  isOwner = false,
   onClose,
   travelers,
   tripId,
   tripCurrency,
   viewerId,
 }: {
+  decisions?: TripDecision[];
   demo: boolean;
+  isOwner?: boolean;
   onClose: () => void;
   travelers: TravelerPreferences[];
   tripId: string;
@@ -80,6 +85,38 @@ export function GroupDialog({
   const [saveAsDefault, setSaveAsDefault] = useState(mine?.source !== "trip");
   const [state, setState] = useState<{ status: "idle" | "saving" | "saved" | "error"; message?: string }>({ status: "idle" });
   const [shown, setShown] = useState(travelers);
+  const [decided, setDecided] = useState(decisions);
+  const [decisionText, setDecisionText] = useState("");
+  const [decisionError, setDecisionError] = useState("");
+  const [decisionBusy, setDecisionBusy] = useState(false);
+
+  async function noteDecision() {
+    if (decisionText.trim().length < 3) return;
+    setDecisionBusy(true);
+    setDecisionError("");
+    try {
+      const { decision } = await unwrap(addDecision({ tripId, text: decisionText }));
+      setDecided((current) => [...current, decision]);
+      setDecisionText("");
+    } catch (reason) {
+      setDecisionError(reason instanceof Error ? reason.message : "Couldn’t save that decision.");
+    } finally {
+      setDecisionBusy(false);
+    }
+  }
+
+  async function reopen(decisionId: string) {
+    setDecisionBusy(true);
+    setDecisionError("");
+    try {
+      await unwrap(removeDecision({ tripId, decisionId }));
+      setDecided((current) => current.filter((decision) => decision.id !== decisionId));
+    } catch (reason) {
+      setDecisionError(reason instanceof Error ? reason.message : "Couldn’t reopen that decision.");
+    } finally {
+      setDecisionBusy(false);
+    }
+  }
 
   useEffect(() => {
     dialogRef.current?.focus();
@@ -138,6 +175,30 @@ export function GroupDialog({
             );
           })}
         </ul>
+
+        <section className="group-decisions" aria-labelledby="group-decisions-title">
+          <h3 id="group-decisions-title"><Lock size={14} /> Decided together</h3>
+          <p className="group-note">Ask AI keeps these when it revises the plan.</p>
+          {decided.length ? (
+            <ul>
+              {decided.map((decision) => (
+                <li key={decision.id}>
+                  <span>{decision.text}<small> · {decision.createdByName}</small></span>
+                  {!demo && (decision.createdBy === viewerId || isOwner) ? (
+                    <button aria-label={`Reopen: ${decision.text}`} className="icon-button" disabled={decisionBusy} onClick={() => void reopen(decision.id)} type="button"><X size={14} /></button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : <p className="group-note">Nothing decided yet.</p>}
+          {!demo ? (
+            <form className="group-decision-form" onSubmit={(event) => { event.preventDefault(); void noteDecision(); }}>
+              <input aria-label="New group decision" maxLength={240} onChange={(event) => setDecisionText(event.target.value)} placeholder="e.g. No flights before 8am · Kyoto gets 3 nights" value={decisionText} />
+              <button className="button button-small button-ink" disabled={decisionBusy || decisionText.trim().length < 3} type="submit">Add</button>
+            </form>
+          ) : null}
+          {decisionError ? <p className="assistant-changes-status error" role="status">{decisionError}</p> : null}
+        </section>
 
         {editing && !demo ? (
           <form className="group-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>

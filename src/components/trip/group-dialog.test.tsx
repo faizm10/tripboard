@@ -2,7 +2,11 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { EMPTY_PREFERENCES } from "@/lib/preferences";
 
-vi.mock("@/app/trips/group-actions", () => ({ saveMyPreferences: vi.fn(async ({ preferences }) => ({ ok: true, data: { preferences } })) }));
+vi.mock("@/app/trips/group-actions", () => ({
+  saveMyPreferences: vi.fn(async ({ preferences }) => ({ ok: true, data: { preferences } })),
+  addDecision: vi.fn(),
+  removeDecision: vi.fn(),
+}));
 
 const { GroupDialog } = await import("./group-dialog");
 
@@ -25,5 +29,24 @@ describe("GroupDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save preferences" }));
     expect(await screen.findByText("Saved for this trip")).toBeTruthy();
     expect(screen.getAllByText("Vegetarian").length).toBeGreaterThan(0);
+  });
+});
+
+describe("GroupDialog decisions", () => {
+  it("lists decisions and lets the person who noted one reopen it", () => {
+    render(
+      <GroupDialog
+        decisions={[{ id: "d1", text: "No flights before 8am", createdBy: "sam", createdByName: "Sam", createdAt: "2026-12-23T00:00:00Z" }, { id: "d2", text: "Kyoto gets 3 nights", createdBy: "me", createdByName: "Faiz", createdAt: "2026-12-23T00:00:00Z" }]}
+        demo={false}
+        onClose={() => {}}
+        travelers={travelers}
+        tripCurrency="CAD"
+        tripId="trip"
+        viewerId="sam"
+      />,
+    );
+    expect(screen.getByText("No flights before 8am")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reopen: No flights before 8am" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Reopen: Kyoto gets 3 nights" })).toBeNull();
   });
 });
