@@ -1,18 +1,8 @@
+/** Coach and train timetables between cities from the Fernbus service, used by the day transit planner. */
 import { z } from "zod";
-import { googleGeocode } from "@/lib/google-maps";
-import { googleTransitOptions, type TransitOptionsResult } from "@/lib/transit-routes";
-import { searchPlaces } from "@/lib/place-search";
-import type { Option } from "./plan";
+import type { TransitOptionsResult } from "@/lib/transit-routes";
 
-const place = z.string().trim().min(1).max(100);
-export const routeInput = z.object({
-  from: place,
-  to: place,
-  date: z.iso.date(),
-  region: z.enum(["eu", "us", "local"]),
-  time: z.union([z.iso.time({ precision: -1 }), z.literal("")]).optional(),
-});
-export const road = "https://fernbus.vercel.app";
+const road = "https://fernbus.vercel.app";
 async function request(path: string, body?: object) {
   const res = await fetch(road + path, {
     cache: "no-store",
@@ -115,78 +105,4 @@ export async function fernbusTransitOptions(input: CoachQuery): Promise<TransitO
       };
     }),
   };
-}
-export async function routes({ from, to, date, region, time }: z.infer<typeof routeInput>): Promise<Option[]> {
-  const title = (from + " → " + to).slice(0, 120),
-    checked = new Date().toISOString().slice(0, 10);
-  if (region === "local") {
-    const [a, b] = await Promise.all([googleGeocode(from), googleGeocode(to)]);
-    if (!a || !b) throw Error("Check the two addresses and Google Maps setup.");
-    const result = await googleTransitOptions({
-      from: a.coordinates,
-      to: b.coordinates,
-      date,
-      departureTime: time || "09:00",
-    });
-    if (!result?.timedForTrip) throw Error("No Google timetable for this date. Try a closer date.");
-    return result.options.map((o) => ({
-      title,
-      kind: "Transit",
-      currency: "CAD",
-      start: date,
-      minutes: o.minutes,
-      checked,
-      source:
-        "https://www.google.com/maps/dir/?" +
-        new URLSearchParams({ api: "1", origin: from, destination: to, travelmode: "transit" }),
-      note: [o.departs, o.arrives, o.steps.map((s) => (s.kind === "ride" ? s.line : "Walk")).join(" → "), o.fare]
-        .filter(Boolean)
-        .join(" · "),
-    }));
-  }
-  const { from: origin, to: destination, trips } = await coachTrips({ from, to, date, region, time });
-  return trips.map((t) => {
-    const [start, departure] = stamp(date, t.depMin),
-      [end, arrival] = stamp(date, t.arrMin);
-    return {
-      title: origin.name + " → " + destination.name,
-      kind: "Transit" as const,
-      currency: "CAD",
-      start,
-      time: departure,
-      end,
-      arrival,
-      checked,
-      source: road + "/",
-      note:
-        t.legs.map((l) => l.mode + " " + l.routeId + " · " + l.from + " → " + l.to).join("\n") +
-        "\nFernbus timetable · verify times with the operator. No fares.",
-    };
-  });
-}
-export const placesInput = z.object({ query: place, near: place });
-export async function venues({ query, near }: z.infer<typeof placesInput>): Promise<Option[]> {
-  const found = await searchPlaces(query, near);
-  if (!found.ok || found.demo) throw Error("Live place search is unavailable.");
-  return found.results.slice(0, 6).map((p) => ({
-    kind: p.category === "Stay" ? "Hotel" : "Place",
-    title: p.name.slice(0, 120),
-    location: p.address.slice(0, 120),
-    currency: "CAD",
-    source: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(p.name + " " + p.address),
-  }));
-}
-export async function webSearch(query: string) {
-  const key = process.env.FIRECRAWL_API_KEY;
-  if (!key) return [];
-  const res = await fetch("https://api.firecrawl.dev/v2/search", {
-    method: "POST",
-    signal: AbortSignal.timeout(12000),
-    headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-    body: JSON.stringify({ query, limit: 4 }),
-  });
-  if (!res.ok) throw Error("Web search unavailable");
-  return z
-    .array(z.object({ url: z.httpUrl(), title: z.string(), description: z.string().optional() }))
-    .parse((await res.json()).data.web);
 }

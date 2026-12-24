@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from "vitest";
-import { fernbusTransitOptions } from "@/lib/planning/research";
+import { fernbusTransitOptions } from "@/lib/coach-transit";
 
 afterEach(() => vi.unstubAllGlobals());
 

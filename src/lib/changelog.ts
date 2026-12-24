@@ -19,6 +19,16 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.80.0",
+    date: "2026-12-24",
+    title: "Planning page retired",
+    pr: 62,
+    changes: [
+      "The Planning page is gone, along with its draft paths, research chat and ChatGPT and MCP connections. Plan with Ask AI on the trip page instead.",
+      "Coach and train times between cities still show in the day plan's transit options.",
+    ],
+  },
+  {
     version: "0.79.0",
     date: "2026-12-24",
     title: "TripGuard focuses on weather and travel advice",
