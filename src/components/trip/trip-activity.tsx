@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { History, RefreshCw, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 export type ActivityItem = { id: string; actorId: string; actorName: string; summary: string; createdAt: string };
@@ -12,6 +12,11 @@ export function unseenSince(items: ActivityItem[], baseline: string | null | und
   if (baseline === undefined) return [];
   const index = baseline ? items.findIndex((item) => item.id === baseline) : items.length;
   return items.slice(0, index === -1 ? items.length : index).filter((item) => item.actorId !== viewerId);
+}
+
+/** True once a revision has been seen and a later poll reports a different one. */
+export function revisionMoved(previous: number | null | undefined, next: number | null | undefined) {
+  return previous != null && next != null && previous !== next;
 }
 
 function timeAgo(iso: string, now: number) {
@@ -24,19 +29,35 @@ function timeAgo(iso: string, now: number) {
 }
 
 /**
- * Checks for changes every 20 seconds while the tab is visible. Changes by other people since the
- * trip was opened come back as `unseen`, so the workspace can offer a refresh instead of letting
- * edits silently overwrite each other.
+ * Asks for the trip's revision number every 5 seconds while the tab is visible, and reloads the
+ * activity list only when that number moves (with a slow 60-second fallback). Changes by other
+ * people since the trip was opened come back as `unseen`, so the workspace can offer a refresh
+ * instead of letting edits silently overwrite each other.
  */
 export function useTripActivity(tripId: string, viewerId: string | undefined, enabled: boolean) {
   const query = useQuery({
     queryKey: ["trip-activity", tripId],
     queryFn: async () => (await fetch(`/api/trips/${tripId}/activity`)).json() as Promise<{ items?: ActivityItem[] }>,
     enabled,
-    refetchInterval: 20_000,
+    refetchInterval: 60_000,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
   });
+  const revision = useQuery({
+    queryKey: ["trip-revision", tripId],
+    queryFn: async () => (await fetch(`/api/trips/${tripId}/revision`)).json() as Promise<{ revision?: number | null }>,
+    enabled,
+    refetchInterval: 5_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+  });
+  const latestRevision = revision.data?.revision ?? null;
+  const seenRevision = useRef<number | null>(null);
+  const { refetch } = query;
+  useEffect(() => {
+    if (revisionMoved(seenRevision.current, latestRevision)) void refetch();
+    if (latestRevision != null) seenRevision.current = latestRevision;
+  }, [latestRevision, refetch]);
   const items = query.data?.items ?? [];
   // The newest entry when the trip was opened; anything after it is new to this viewer.
   const [baseline, setBaseline] = useState<string | null | undefined>(undefined);

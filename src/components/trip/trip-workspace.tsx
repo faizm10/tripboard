@@ -35,10 +35,11 @@ import {
   TramFront,
   CalendarPlus,
   Printer,
-  GitBranch,
   ClipboardPaste,
   Wallet,
   Utensils,
+  ShieldCheck,
+  Users,
   X,
 } from "lucide-react";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -73,6 +74,8 @@ import { AgendaPanel } from "@/components/trip/agenda-panel";
 import { TripAssistant, type ApplyResult } from "@/components/trip/trip-assistant";
 import { AGENDA_MAX_LENGTH } from "@/lib/agenda";
 import { TransitEditor, TransitRideCard, transitLegs, type TransitDraft } from "@/components/trip/day-transit-planner";
+import { buildMapLegs, pickRideOption, type StreetRoute } from "@/lib/map-legs";
+import type { TransitOptionsResult, TransitPathSegment } from "@/lib/transit-routes";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { EditPlaceDialog, type PlaceEditDraft } from "@/components/trip/edit-place-dialog";
 import { DayWeather, PlaceHours } from "@/components/trip/day-context";
@@ -85,6 +88,15 @@ import { HotelsPanel } from "@/components/trip/hotels-panel";
 import { ImportBookingDialog } from "@/components/trip/import-booking-dialog";
 import { ActivityBanner, ActivityMenu, useTripActivity } from "@/components/trip/trip-activity";
 import { InviteDialog } from "@/components/trip/invite-dialog";
+import { GroupDialog } from "@/components/trip/group-dialog";
+import { TripGuardDialog } from "@/components/trip/tripguard-dialog";
+import { openIncidents } from "@/lib/tripguard/view";
+import { ChoiceVoteButton, ChoiceVotesProvider } from "@/components/trip/choice-votes";
+import { saveBookingDetails as persistBookingDetails, toggleChoiceVote as persistToggleChoiceVote } from "@/app/trips/group-actions";
+import { bookingKey, type BookingDetailsMap, type BookingExtras } from "@/lib/booking-details";
+import { leadingOption, toggleVoteIn, type ChoiceVotes } from "@/lib/votes";
+import { budgetBreakdown } from "@/lib/agent/group-checks";
+import { EMPTY_PREFERENCES } from "@/lib/preferences";
 import { PlacePhoto } from "@/components/trip/place-photo";
 import { TripLogisticsDialog, type TripDetails } from "@/components/trip/trip-logistics-dialog";
 import { TripMap } from "@/components/trip/trip-map";
@@ -96,7 +108,7 @@ import { resolvePersistedPlaceIds } from "@/lib/place-persistence";
 import { hotelOnDay, isSelectedStay, selectStay, shortlistStay } from "@/lib/hotels";
 import { PLACE_CATEGORIES, categoryClass, isPersistedTripId, type CityStop, type DayNote, type Flight, type HotelStay, type JourneyMode, type Place, type PlaceCategory, type RouteStop, type TravelMode, type TransitPlan, type Trip, type TripExpense, type TripFinances, type TripViewer } from "@/lib/types";
 
-type RouteStats = { durationSeconds: number; distanceMeters: number };
+type RouteStats = { durationSeconds: number; distanceMeters: number; geometry?: { coordinates?: [number, number][] }; waypoints?: [number, number][]; legSeconds?: number[] };
 type MobileView = "list" | "map";
 type SaveState = "idle" | "saving" | "saved" | "error";
 type WorkspaceMode = "saved" | "day" | "hotels" | "agenda" | "money";
@@ -151,10 +163,16 @@ export function TripWorkspace({
   trip,
   mapToken,
   viewer,
+  openGroup = false,
+  openTripGuard = false,
 }: {
   trip: Trip;
   mapToken?: string;
   viewer?: TripViewer;
+  /** Opens the group panel on arrival, e.g. right after someone accepts an invite. */
+  openGroup?: boolean;
+  /** Opened from a TripGuard email or notification. */
+  openTripGuard?: boolean;
 }) {
   const router = useRouter();
   const [places, setPlaces] = useState(trip.places);
@@ -195,6 +213,22 @@ export function TripWorkspace({
   const workspaceRef = useRef<HTMLDivElement>(null);
   const splitHandleRef = useRef<HTMLDivElement>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [groupOpen, setGroupOpen] = useState(openGroup);
+  const [guardOpen, setGuardOpen] = useState(openTripGuard);
+  const guardAlerts = openIncidents(trip.tripguard);
+  const [choiceVotes, setChoiceVotes] = useState<ChoiceVotes>(trip.choiceVotes ?? {});
+  const [bookingDetails, setBookingDetails] = useState<BookingDetailsMap>(trip.bookingDetails ?? {});
+
+  /** Saves what an import learned about a booking once the booking has its real id. Best effort. */
+  async function saveImportedDetails(kind: "journey" | "hotel", refId: string, extras?: BookingExtras) {
+    if (!extras?.confirmationCode) return;
+    try {
+      const { details } = await unwrap(persistBookingDetails({ tripId: trip.id, kind, refId, confirmationCode: extras.confirmationCode, source: extras.source }));
+      setBookingDetails((current) => ({ ...current, [bookingKey(kind, refId)]: details }));
+    } catch (error) {
+      console.warn("Couldn't save the booking's confirmation code", error);
+    }
+  }
   const [logisticsOpen, setLogisticsOpen] = useState(false);
   const [placeEditor, setPlaceEditor] = useState<Place | null>(null);
   const [flightEditor, setFlightEditor] = useState<{ mode: JourneyMode; flight: Flight | null } | null>(null);
@@ -309,6 +343,36 @@ export function TripWorkspace({
       });
     return () => controller.abort();
   }, [routeMode, routeStops]);
+
+  // Saved rides on the shown day, and the path each one takes (fetched live, kept only in memory).
+  const dayRides = useMemo(() => workspaceMode === "day" && currentPlanDate ? transitPlans.filter((plan) => plan.plannedDate === currentPlanDate) : [], [currentPlanDate, transitPlans, workspaceMode]);
+  const [ridePaths, setRidePaths] = useState<ReadonlyMap<string, TransitPathSegment[]>>(() => new Map());
+  const ridePathRequests = useRef(new Map<string, Promise<TransitPathSegment[] | null>>());
+  useEffect(() => {
+    // Bounded: only the shown day's rides that sit between two consecutive stops, at most eight.
+    const rides = transitLegs(routeStops, dayRides).flatMap((gap) => gap.direct && !gap.direct.note.includes("Fernbus timetable") ? [gap.direct] : []).slice(0, 8);
+    if (!rides.length) return;
+    let active = true;
+    for (const plan of rides) {
+      const key = [plan.id, plan.from.coordinates.join(","), plan.to.coordinates.join(","), plan.plannedDate, plan.departureTime, plan.note].join("|");
+      let request = ridePathRequests.current.get(key);
+      if (!request) {
+        request = fetch("/api/routes/transit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ from: plan.from.coordinates, to: plan.to.coordinates, date: plan.plannedDate, departureTime: plan.departureTime }),
+        })
+          .then((response) => response.ok ? response.json() as Promise<TransitOptionsResult> : null)
+          .then((result) => (result ? pickRideOption(result.options, plan)?.path : null) ?? null)
+          .catch(() => null);
+        ridePathRequests.current.set(key, request);
+      }
+      request.then((path) => {
+        if (active && path?.length) setRidePaths((current) => current.get(plan.id) === path ? current : new Map(current).set(plan.id, path));
+      });
+    }
+    return () => { active = false; };
+  }, [dayRides, routeStops]);
 
   useEffect(() => {
     if (saveState !== "saving") return;
@@ -603,6 +667,34 @@ export function TripWorkspace({
     });
   }
 
+  function toggleVote(placeId: string) {
+    if (!viewer) return;
+    const serverId = persistedIds.current.get(placeId) ?? placeId;
+    const voter = { userId: viewer.id, name: viewer.name || "You" };
+    setChoiceVotes((current) => toggleVoteIn(current, placeId, voter));
+    void unwrap(persistToggleChoiceVote({ tripId: trip.id, placeId: serverId })).catch((reason: unknown) => {
+      // Put the vote back the way it was and say why.
+      setChoiceVotes((current) => toggleVoteIn(current, placeId, voter));
+      setSaveState("error");
+      setSaveNotice(reason instanceof Error ? reason.message : "Couldn’t save your vote.");
+    });
+  }
+
+  const choiceLeaders = useMemo(() => {
+    const groups = new Map<string, string[]>();
+    for (const place of places) {
+      if (place.dayStopType !== "pick-one" || !place.plannedDate || !place.dayChoiceGroup) continue;
+      const key = `${place.plannedDate}:${place.dayChoiceGroup}`;
+      groups.set(key, [...(groups.get(key) ?? []), place.id]);
+    }
+    const leaders = new Set<string>();
+    for (const ids of groups.values()) {
+      const leader = leadingOption(choiceVotes, ids);
+      if (leader) leaders.add(leader);
+    }
+    return leaders;
+  }, [places, choiceVotes]);
+
   function reorderDay(plannedDate: string, placeIds: string[]) {
     const previous = places;
     const order = new Map(placeIds.map((id, index) => [id, index]));
@@ -730,7 +822,7 @@ export function TripWorkspace({
     });
   }
 
-  function saveFlight(draft: FlightDraft) {
+  function saveFlight(draft: FlightDraft, extras?: BookingExtras) {
     const existing = flightEditor?.flight ?? null;
     const previous = flights;
     if (existing) {
@@ -756,6 +848,7 @@ export function TripWorkspace({
         const saved = await unwrap(persistAddFlight({ tripId: trip.id, ...draft }));
         if (!("id" in saved) || !saved.id) return;
         setFlights((current) => current.map((flight) => flight.id === next.id ? { ...flight, id: saved.id } : flight));
+        await saveImportedDetails("journey", saved.id, extras);
       } catch (error) {
         setFlights((current) => current.filter((flight) => flight.id !== next.id));
         throw error;
@@ -803,7 +896,7 @@ export function TripWorkspace({
     };
   }
 
-  function saveHotel(draft: HotelStayDraft | HotelQuoteDraft, editor: HotelStay | "new" | null = hotelEditor) {
+  function saveHotel(draft: HotelStayDraft | HotelQuoteDraft, editor: HotelStay | "new" | null = hotelEditor, extras?: BookingExtras) {
     const existing = editor && editor !== "new" ? editor : null;
     const previous = hotels;
     if (existing) {
@@ -826,6 +919,7 @@ export function TripWorkspace({
         const saved = await unwrap(persistAddHotelStay(hotelPayload(next)));
         if (!("id" in saved) || !saved.id) return;
         setHotels((current) => current.map((hotel) => hotel.id === next.id ? { ...hotel, id: saved.id } : hotel));
+        await saveImportedDetails("hotel", saved.id, extras);
       } catch (error) { setHotels((current) => current.filter((hotel) => hotel.id !== next.id)); throw error; }
     });
   }
@@ -888,12 +982,23 @@ export function TripWorkspace({
   const activeRouteStats = routeStats?.mode === routeMode && routeStats.stops === routeStops ? routeStats.stats : null;
   const minutes = activeRouteStats ? Math.max(1, Math.round(activeRouteStats.durationSeconds / 60)) : null;
   const kilometers = activeRouteStats ? (activeRouteStats.distanceMeters / 1000).toFixed(1) : null;
+  const mapLegs = useMemo(() => {
+    const dayView = workspaceMode === "day" && Boolean(currentPlanDate);
+    if (routeStops.length < 2 || (!dayView && !routeMode)) return null;
+    const rides = dayView ? dayRides : [];
+    const coordinates = activeRouteStats?.geometry?.coordinates;
+    const street: StreetRoute | null = coordinates?.length && activeRouteStats?.waypoints
+      ? { coordinates, waypoints: activeRouteStats.waypoints, legSeconds: activeRouteStats.legSeconds ?? [] }
+      : null;
+    return buildMapLegs({ stops: routeStops, rides, ridePaths, mode: routeMode, street });
+  }, [activeRouteStats, currentPlanDate, dayRides, ridePaths, routeMode, routeStops, workspaceMode]);
   const selectedRouteNumber = selected && routeNumbers.get(selected.id);
   const selectedMapLabel = selected?.category === "Transit" && selectedRouteNumber
     ? "TR"
     : selectedRouteNumber ? String(selectedRouteNumber).padStart(2, "0") : "·";
 
   return (
+    <ChoiceVotesProvider value={{ votes: choiceVotes, viewerId: viewer?.id, onToggle: persistable && viewer ? toggleVote : undefined, leaders: choiceLeaders }}>
     <div className={`trip-workspace mobile-${mobileView}${assistantOpen ? " assistant-open" : ""}`} ref={workspaceRef}>
       <div className="mobile-view-switch" role="tablist" aria-label="Trip view">
         <button role="tab" aria-selected={mobileView === "list"} className={mobileView === "list" ? "active" : ""} onClick={() => setMobileView("list")} type="button"><List size={15} /> List</button>
@@ -907,8 +1012,9 @@ export function TripWorkspace({
           <span className={`save-status${saveState === "error" ? " error" : ""}`} role="status">{saveState === "saving" ? "Saving…" : saveState === "saved" ? "Saved" : saveState === "error" ? (saveNotice || "Couldn’t save") : details.dateLabel}</span>
           <DropdownMenu><DropdownMenuTrigger asChild><button className="place-menu-trigger" aria-label="Trip options" type="button"><MoreHorizontal size={20} /></button></DropdownMenuTrigger>
             <DropdownMenuContent className="planner-menu" align="end">
-              <DropdownMenuItem asChild><a href={`/trips/${trip.id}/planning`}><GitBranch size={16} /> Planning</a></DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setLogisticsOpen(true)}><Pencil size={16} /> Trip details</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setGroupOpen(true)}><Users size={16} /> Group</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setGuardOpen(true)}><ShieldCheck size={16} /> TripGuard{guardAlerts.length ? ` (${guardAlerts.length})` : ""}</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setInviteOpen(true)}><Share2 size={16} /> Invite people</DropdownMenuItem>
               <DropdownMenuItem asChild><a href={`/trips/${trip.id}/calendar`}><CalendarPlus size={16} /> Export calendar</a></DropdownMenuItem>
               <DropdownMenuItem asChild><a href={`/trips/${trip.id}/print`}><Printer size={16} /> Printable itinerary</a></DropdownMenuItem>
@@ -924,16 +1030,23 @@ export function TripWorkspace({
               {saveState === "saving" ? "Saving" : saveState === "saved" ? "Saved" : (saveNotice || "Couldn’t save")}
             </span>
           ) : null}
-          <a className="trip-bar-link" href={`/trips/${trip.id}/planning`}><GitBranch size={14} /> Planning</a>
           <a className="trip-bar-link" href={`/trips/${trip.id}/calendar`}><CalendarPlus size={14} /> Export calendar</a>
           <a className="trip-bar-link" href={`/trips/${trip.id}/print`}><Printer size={14} /> Print</a>
           {persistable ? <ActivityMenu items={activity.items} now={activity.dataUpdatedAt} /> : null}
+          <button onClick={() => setGroupOpen(true)} type="button"><Users size={14} /> Group</button>
+          <button className={guardAlerts.length ? "tripguard-trigger alert" : "tripguard-trigger"} onClick={() => setGuardOpen(true)} type="button"><ShieldCheck size={14} /> TripGuard{guardAlerts.length ? <span className="tripguard-count">{guardAlerts.length}</span> : null}</button>
           <button onClick={() => setInviteOpen(true)} type="button"><Share2 size={14} /> Invite</button>
         </div>
       </div>
 
       <aside className="places-panel">
         <ActivityBanner unseen={activity.unseen} />
+        {guardAlerts[0] && guardAlerts[0].severity !== "info" ? (
+          <button className={`tripguard-banner ${guardAlerts[0].severity}`} onClick={() => setGuardOpen(true)} type="button">
+            <ShieldCheck aria-hidden="true" size={15} />
+            <span><strong>{guardAlerts[0].title}</strong>{guardAlerts.length > 1 ? ` and ${guardAlerts.length - 1} more` : ""}</span>
+          </button>
+        ) : null}
         <div className="places-panel-header">
           <h1 className="sr-only">{details.title}</h1>
           <div className="places-panel-toolbar">
@@ -1015,6 +1128,7 @@ export function TripWorkspace({
             tripId={trip.id}
           />
           {workspaceMode === "money" || workspaceMode === "day" || workspaceMode === "hotels" ? null : <JourneyBoard
+            bookingDetails={bookingDetails}
             flights={flights}
             onAdd={(mode) => setFlightEditor({ mode, flight: null })}
             onEdit={(flight) => setFlightEditor({ mode: journeyModeOf(flight), flight })}
@@ -1161,6 +1275,7 @@ export function TripWorkspace({
           onFocusSuggestion={setFocusedSuggestionId}
           onSelect={selectPlace}
           places={mapPlaces}
+          legs={mapLegs}
           routeActive={Boolean(routeMode) && routeStops.length >= 2}
           routeCoordinates={routeCoordinates}
           routeNumbers={routeNumbers}
@@ -1222,10 +1337,31 @@ export function TripWorkspace({
           onSave={saveFlight}
         />
       ) : null}
-      {importOpen ? <ImportBookingDialog cities={cities} onAddHotel={saveHotel} onAddJourney={saveFlight} onClose={() => setImportOpen(false)} tripStart={planDates[0]} /> : null}
+      {importOpen ? <ImportBookingDialog cities={cities} inbox={persistable ? trip.inbox : undefined} tripId={persistable ? trip.id : undefined} onAddHotel={(stay, extras) => saveHotel(stay, "new", extras)} onAddJourney={(journey, extras) => saveFlight(journey, extras)} onClose={() => setImportOpen(false)} tripStart={planDates[0]} /> : null}
       {hotelEditor ? <HotelStayDialog cities={cities} dates={planDates} destination={details.destination} flights={flights} hotel={hotelEditor === "new" ? null : hotelEditor} hotels={plannedHotels} initialDate={activeDate ?? planDates[0] ?? ""} onClose={() => setHotelEditor(null)} onDelete={removeHotel} onSave={saveHotel} /> : null}
       {hotelQuoteEditor ? <HotelQuoteDialog cities={cities} currency={finances?.currency || trip.hotelBudgetCurrency || "USD"} dates={planDates.length ? planDates : itineraryDates} destination={details.destination} hotel={hotelQuoteEditor === "new" ? null : hotelQuoteEditor} onClose={() => setHotelQuoteEditor(null)} onDelete={removeHotel} onSave={(draft) => saveHotel(draft, hotelQuoteEditor)} /> : null}
       {inviteOpen ? <InviteDialog demo={!persistable} onClose={() => setInviteOpen(false)} tripId={trip.id} /> : null}
+      {groupOpen ? (
+        <GroupDialog
+          budgets={budgetBreakdown({ travelers: trip.travelers, finances })}
+          decisions={trip.decisions}
+          demo={!persistable}
+          isOwner={trip.collaborators.some((person) => person.id === viewer?.id && person.role === "owner")}
+          onClose={() => setGroupOpen(false)}
+          travelers={trip.travelers ?? trip.collaborators.map((person, index) => ({ userId: person.id ?? `guest-${index}`, name: person.name, preferences: EMPTY_PREFERENCES, source: "none" as const }))}
+          tripCurrency={finances?.currency ?? trip.hotelBudgetCurrency ?? "USD"}
+          tripId={trip.id}
+          viewerId={viewer?.id}
+        />
+      ) : null}
+      {guardOpen ? (
+        <TripGuardDialog
+          demo={!persistable}
+          onClose={() => setGuardOpen(false)}
+          tripId={trip.id}
+          view={trip.tripguard ?? { enabled: false, incidents: [], checks: [] }}
+        />
+      ) : null}
       {logisticsOpen ? (
         <TripLogisticsDialog
           canDelete={viewerIsOwner}
@@ -1249,15 +1385,18 @@ export function TripWorkspace({
         </div>
       ) : null}
     </div>
+    </ChoiceVotesProvider>
   );
 }
 
 function JourneyBoard({
+  bookingDetails,
   flights,
   onAdd,
   onEdit,
   onImport,
 }: {
+  bookingDetails: BookingDetailsMap;
   flights: Flight[];
   onAdd: (mode: JourneyMode) => void;
   onEdit: (flight: Flight) => void;
@@ -1309,7 +1448,7 @@ function JourneyBoard({
                 <button className="flight-strip" key={flight.id} onClick={() => onEdit(flight)} type="button">
                   <span className="flight-strip-icon"><JourneyIcon mode={mode} /></span>
                   <span className="flight-strip-route">
-                    <small>{formatDayHeading(flight.plannedDate).date} · {[flight.airline, flight.flightNumber].filter(Boolean).join(" · ") || mode}</small>
+                    <small>{formatDayHeading(flight.plannedDate).date} · {[flight.airline, flight.flightNumber].filter(Boolean).join(" · ") || mode}{bookingDetails[bookingKey("journey", flight.id)]?.confirmationCode ? ` · Ref ${bookingDetails[bookingKey("journey", flight.id)].confirmationCode}` : ""}</small>
                     <strong>{flight.departureAirport}<ArrowRight size={14} />{flight.arrivalAirport}</strong>
                   </span>
                   <span className="flight-strip-times">
@@ -1919,6 +2058,7 @@ function DayPlaceRow({
         {choiceGroup ? (
           <div className="day-stop-choice">
             <span>Pick one · {choiceGroup}</span>
+            <ChoiceVoteButton placeId={place.id} placeName={place.name} />
             <button aria-pressed={Boolean(place.dayChoiceSelected)} aria-label={`Choose ${place.name} for ${choiceGroup}`} disabled={choicePending} onClick={(event) => { event.stopPropagation(); onChooseStop(); }} type="button">
               {place.dayChoiceSelected ? "Chosen" : "Choose"}
             </button>

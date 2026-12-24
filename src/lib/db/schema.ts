@@ -48,6 +48,8 @@ export const trips = pgTable(
     endDate: date("end_date"),
     hotelBudgetCents: integer("hotel_budget_cents"),
     hotelBudgetCurrency: text("hotel_budget_currency"),
+    /** Goes up by one on every saved change, so open boards can tell cheaply that something moved. */
+    revision: integer("revision").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -394,3 +396,210 @@ export const planningConnections = pgTable("planning_connections", {
   primaryKey({columns: [table.tripId, table.userId]}),
   foreignKey({columns:[table.tripId, table.userId], foreignColumns:[tripMembers.tripId, tripMembers.userId]}).onDelete("cascade"),
 ]);
+
+/** Each person's default travel preferences, used on a trip until they set trip-specific ones. */
+export const travelerProfiles = pgTable("traveler_profiles", {
+  userId: text("user_id").primaryKey(),
+  preferences: jsonb("preferences").notNull().default({}),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** One member's preferences for one trip: diet, interests, pace, budget and when they can travel. */
+export const tripPreferences = pgTable("trip_preferences", {
+  tripId: uuid("trip_id").notNull(),
+  userId: text("user_id").notNull(),
+  preferences: jsonb("preferences").notNull().default({}),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  primaryKey({ columns: [table.tripId, table.userId] }),
+  foreignKey({ columns: [table.tripId, table.userId], foreignColumns: [tripMembers.tripId, tripMembers.userId] }).onDelete("cascade"),
+]);
+
+/** One member backing one option in a Pick one group. Votes guide the choice; choosing stays a deliberate tap. */
+export const tripChoiceVotes = pgTable("trip_choice_votes", {
+  tripId: uuid("trip_id").notNull().references(() => trips.id, { onDelete: "cascade" }),
+  placeId: uuid("place_id").notNull().references(() => tripPlaces.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  primaryKey({ columns: [table.placeId, table.userId] }),
+  index("trip_choice_votes_trip_idx").on(table.tripId),
+]);
+
+/** Things the group has agreed on. The assistant treats them as settled and never plans against them. */
+export const tripDecisions = pgTable("trip_decisions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tripId: uuid("trip_id").notNull().references(() => trips.id, { onDelete: "cascade" }),
+  text: text("text").notNull(),
+  createdBy: text("created_by").notNull(),
+  createdByName: text("created_by_name").notNull().default("Someone"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("trip_decisions_trip_idx").on(table.tripId, table.createdAt)]);
+
+/** One agent run: what started it, which model answered, what each tool step did, and how it ended. No message content. */
+export const agentRuns = pgTable("agent_runs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tripId: uuid("trip_id").references(() => trips.id, { onDelete: "cascade" }),
+  userId: text("user_id"),
+  task: text("task").notNull(),
+  trigger: text("trigger").notNull(),
+  status: text("status", { enum: ["running", "succeeded", "failed"] }).notNull().default("running"),
+  model: text("model").notNull().default(""),
+  inputTokens: integer("input_tokens").notNull().default(0),
+  outputTokens: integer("output_tokens").notNull().default(0),
+  steps: jsonb("steps").$type<unknown[]>().notNull().default([]),
+  error: text("error"),
+  workflowRunId: text("workflow_run_id"),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+}, (table) => [
+  index("agent_runs_trip_started_idx").on(table.tripId, table.startedAt),
+  index("agent_runs_task_started_idx").on(table.task, table.startedAt),
+]);
+
+/**
+ * What TripGuard needs to know about a booking beyond the itinerary: the confirmation code, who is
+ * travelling on it, where it came from, and whether to watch it. One row per journey or hotel stay.
+ */
+export const tripBookingDetails = pgTable("trip_booking_details", {
+  tripId: uuid("trip_id").notNull().references(() => trips.id, { onDelete: "cascade" }),
+  kind: text("kind", { enum: ["journey", "hotel"] }).notNull(),
+  refId: uuid("ref_id").notNull(),
+  confirmationCode: text("confirmation_code").notNull().default(""),
+  travelerIds: jsonb("traveler_ids").$type<string[]>().notNull().default([]),
+  source: text("source", { enum: ["manual", "paste", "email"] }).notNull().default("manual"),
+  monitored: boolean("monitored").notNull().default(true),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  primaryKey({ columns: [table.kind, table.refId] }),
+  index("trip_booking_details_trip_idx").on(table.tripId),
+]);
+
+/** Something TripGuard watches for a trip: a journey's status, the weather where the group will be, or a country's advisory. */
+export const tripguardMonitors = pgTable("tripguard_monitors", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tripId: uuid("trip_id").notNull().references(() => trips.id, { onDelete: "cascade" }),
+  kind: text("kind", { enum: ["flight", "weather", "advisory"] }).notNull(),
+  /** "journey:<id>", "city:<id>" or "country:<ISO>". */
+  subjectKey: text("subject_key").notNull(),
+  nextCheckAt: timestamp("next_check_at", { withTimezone: true }).notNull().defaultNow(),
+  lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+  lastState: jsonb("last_state"),
+  lastError: text("last_error"),
+  activeUntil: timestamp("active_until", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("tripguard_monitors_subject_unique").on(table.tripId, table.kind, table.subjectKey),
+  index("tripguard_monitors_due_idx").on(table.nextCheckAt),
+]);
+
+/** A problem TripGuard found. The fingerprint makes detection idempotent: the same problem is recorded and announced once. */
+export const tripguardIncidents = pgTable("tripguard_incidents", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tripId: uuid("trip_id").notNull().references(() => trips.id, { onDelete: "cascade" }),
+  monitorId: uuid("monitor_id").references(() => tripguardMonitors.id, { onDelete: "set null" }),
+  kind: text("kind").notNull(),
+  severity: text("severity", { enum: ["info", "warning", "critical"] }).notNull(),
+  fingerprint: text("fingerprint").notNull().unique(),
+  title: text("title").notNull(),
+  detail: text("detail").notNull().default(""),
+  subjectKey: text("subject_key").notNull(),
+  impact: jsonb("impact").notNull().default({}),
+  status: text("status", { enum: ["open", "resolved", "dismissed"] }).notNull().default("open"),
+  detectedAt: timestamp("detected_at", { withTimezone: true }).notNull().defaultNow(),
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+}, (table) => [index("tripguard_incidents_trip_idx").on(table.tripId, table.status, table.detectedAt)]);
+
+/** How each person wants TripGuard to reach them. A missing row means email and push for warnings and worse. */
+export const notificationSettings = pgTable("notification_settings", {
+  userId: text("user_id").primaryKey(),
+  email: boolean("email").notNull().default(true),
+  push: boolean("push").notNull().default(true),
+  minSeverity: text("min_severity", { enum: ["info", "warning", "critical"] }).notNull().default("warning"),
+  dailyBrief: boolean("daily_brief").notNull().default(true),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** One browser or installed app that accepted Web Push for a person. */
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull(),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  userAgent: text("user_agent").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
+}, (table) => [index("push_subscriptions_user_idx").on(table.userId)]);
+
+/** One alert to one person on one channel. The unique key makes sending idempotent across overlapping runs. */
+export const notificationDeliveries = pgTable("notification_deliveries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  incidentId: uuid("incident_id").notNull().references(() => tripguardIncidents.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
+  channel: text("channel", { enum: ["email", "push", "message"] }).notNull(),
+  status: text("status", { enum: ["pending", "sent", "failed", "skipped"] }).notNull().default("pending"),
+  error: text("error"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [uniqueIndex("notification_deliveries_unique").on(table.incidentId, table.userId, table.channel)]);
+
+/** A trip's private forwarding address: trip-<token>@INBOUND_EMAIL_DOMAIN. Rotating the token retires the old address. */
+export const tripInboxes = pgTable("trip_inboxes", {
+  tripId: uuid("trip_id").primaryKey().references(() => trips.id, { onDelete: "cascade" }),
+  token: text("token").notNull().unique(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** A booking email forwarded to a trip, what was read from it, and whether someone has reviewed it. */
+export const inboundMessages = pgTable("inbound_messages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tripId: uuid("trip_id").notNull().references(() => trips.id, { onDelete: "cascade" }),
+  providerMessageId: text("provider_message_id").notNull().unique(),
+  fromAddress: text("from_address").notNull(),
+  subject: text("subject").notNull().default(""),
+  status: text("status", { enum: ["received", "ready", "empty", "rejected", "failed", "imported", "dismissed"] }).notNull().default("received"),
+  found: jsonb("found"),
+  error: text("error"),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("inbound_messages_trip_idx").on(table.tripId, table.receivedAt)]);
+
+/** Options TripGuard drafted for a disruption, and which one the group chose. Nothing changes until someone applies one. */
+export const recoveryPlans = pgTable("recovery_plans", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  incidentId: uuid("incident_id").notNull().unique().references(() => tripguardIncidents.id, { onDelete: "cascade" }),
+  tripId: uuid("trip_id").notNull().references(() => trips.id, { onDelete: "cascade" }),
+  status: text("status", { enum: ["ready", "applied", "dismissed"] }).notNull().default("ready"),
+  summary: text("summary").notNull().default(""),
+  options: jsonb("options").notNull().default([]),
+  baseRevision: integer("base_revision").notNull().default(0),
+  appliedOptionId: text("applied_option_id"),
+  decidedBy: text("decided_by"),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("recovery_plans_trip_idx").on(table.tripId)]);
+
+/** One morning brief per trip per local day. The primary key makes sending it idempotent. */
+export const tripBriefs = pgTable("trip_briefs", {
+  tripId: uuid("trip_id").notNull().references(() => trips.id, { onDelete: "cascade" }),
+  date: date("date").notNull(),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  recipients: integer("recipients").notNull().default(0),
+}, (table) => [primaryKey({ columns: [table.tripId, table.date] })]);
+
+/**
+ * A person's iMessage link through Photon. It is pending until they text the assigned line (Photon's
+ * shared lines can only message people who wrote first), then active with the space to reply in.
+ */
+export const messagingLinks = pgTable("messaging_links", {
+  userId: text("user_id").primaryKey(),
+  platform: text("platform", { enum: ["imessage"] }).notNull().default("imessage"),
+  handle: text("handle").notNull().unique(),
+  assignmentId: text("assignment_id").notNull(),
+  assignedNumber: text("assigned_number").notNull(),
+  status: text("status", { enum: ["pending", "active"] }).notNull().default("pending"),
+  photonUserId: text("photon_user_id"),
+  agentId: text("agent_id"),
+  spaceId: text("space_id"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  activatedAt: timestamp("activated_at", { withTimezone: true }),
+});

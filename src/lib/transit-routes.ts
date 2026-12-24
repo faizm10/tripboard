@@ -1,4 +1,5 @@
 import { getGoogleMapsKey } from "@/lib/google-maps";
+import { decodePolyline } from "@/lib/polyline";
 
 /**
  * Transit options between two stops from the Google Routes API. Results are
@@ -27,6 +28,9 @@ export type TransitStepSummary =
       stops?: number;
     };
 
+/** One drawn piece of an option: a walk, or a ride in its line's colour. Live only, never stored. */
+export type TransitPathSegment = { kind: "walk" | "ride"; color?: string; coordinates: [number, number][] };
+
 export type TransitOption = {
   minutes: number;
   departs?: string;
@@ -38,6 +42,8 @@ export type TransitOption = {
   fare?: string;
   transfers: number;
   steps: TransitStepSummary[];
+  /** The route as drawn on a map, step by step. */
+  path?: TransitPathSegment[];
 };
 
 export type TransitOptionsResult = {
@@ -51,6 +57,7 @@ type LocalTime = { time?: { text?: string }; timeZone?: string };
 type GoogleStep = {
   travelMode?: string;
   staticDuration?: string;
+  polyline?: { encodedPolyline?: string };
   transitDetails?: {
     stopDetails?: { departureStop?: { name?: string }; arrivalStop?: { name?: string } };
     localizedValues?: { departureTime?: LocalTime; arrivalTime?: LocalTime };
@@ -77,8 +84,17 @@ const latLng = ([longitude, latitude]: [number, number]): { location: { latLng: 
 /** Collapses Google's steps into rides and walks, merging back-to-back walks. */
 export function summarizeTransitRoute(route: GoogleRoute): TransitOption | null {
   const steps: TransitStepSummary[] = [];
+  const path: TransitPathSegment[] = [];
   for (const step of route.legs?.flatMap((leg) => leg.steps ?? []) ?? []) {
     const details = step.transitDetails;
+    const coordinates = step.polyline?.encodedPolyline ? decodePolyline(step.polyline.encodedPolyline) : [];
+    if (coordinates.length >= 2) {
+      const color = details?.transitLine?.color;
+      const previous = path.at(-1);
+      // Google splits walks into many short steps; join them so each walk draws as one line.
+      if (step.travelMode !== "TRANSIT" && previous?.kind === "walk") previous.coordinates.push(...coordinates.slice(1));
+      else path.push(step.travelMode === "TRANSIT" ? { kind: "ride", ...(color ? { color } : {}), coordinates } : { kind: "walk", coordinates });
+    }
     if (step.travelMode === "TRANSIT" && details) {
       const line = details.transitLine;
       steps.push({
@@ -110,6 +126,7 @@ export function summarizeTransitRoute(route: GoogleRoute): TransitOption | null 
     fare: route.localizedValues?.transitFare?.text,
     transfers: rides.length - 1,
     steps,
+    ...(path.length ? { path } : {}),
   };
 }
 
@@ -152,7 +169,7 @@ export async function googleTransitOptions(input: {
     headers: {
       "Content-Type": "application/json",
       "X-Goog-Api-Key": key,
-      "X-Goog-FieldMask": "routes.duration,routes.localizedValues.transitFare,routes.legs.steps.travelMode,routes.legs.steps.staticDuration,routes.legs.steps.transitDetails",
+      "X-Goog-FieldMask": "routes.duration,routes.localizedValues.transitFare,routes.legs.steps.travelMode,routes.legs.steps.staticDuration,routes.legs.steps.transitDetails,routes.legs.steps.polyline",
     },
     body: JSON.stringify({
       origin: latLng(input.from),

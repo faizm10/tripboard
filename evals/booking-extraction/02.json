@@ -1,0 +1,16 @@
+{
+  "name": "Hotel confirmation with check-in and check-out",
+  "tripStart": "2027-03-11",
+  "email": "Reservation confirmed at Casa do Rio Guesthouse\nConfirmation number: 88213409\nRua das Flores 12, 1200-195 Lisboa, Portugal\nCheck-in: Thursday, March 11, 2027 (from 15:00)\nCheck-out: Sunday, March 14, 2027 (until 11:00)\n1 Double Room, 2 adults. Total EUR 384.00, pay at property.",
+  "expected": {
+    "journeys": [],
+    "hotels": [
+      {
+        "name": "Casa do Rio",
+        "startDate": "2027-03-11",
+        "endDate": "2027-03-14",
+        "confirmationCode": "88213409"
+      }
+    ]
+  }
+}

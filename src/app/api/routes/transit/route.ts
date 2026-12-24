@@ -1,4 +1,4 @@
-import { CoachTimetableError, fernbusTransitOptions } from "@/lib/planning/research";
+import { CoachTimetableError, fernbusTransitOptions } from "@/lib/coach-transit";
 import { googleTransitOptions } from "@/lib/transit-routes";
 import { transitOptionsSchema } from "@/lib/validators";
 

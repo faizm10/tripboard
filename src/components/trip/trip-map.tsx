@@ -1,13 +1,17 @@
 "use client";
 
-import { CalendarDays, LocateFixed, MapPin, Minus, Plus, Sparkles, X } from "lucide-react";
-import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from "react";
+import { CalendarDays, LocateFixed, MapPin, Minus, Plus, Sparkles, TramFront, X } from "lucide-react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { hotelDistanceLabel, type MapSuggestion } from "@/lib/assistant/suggestions";
 import type { CityLocation } from "@/lib/cities";
 import { formatWeekdayDate } from "@/lib/dates";
 import { nameNeedsAddressLookup } from "@/lib/google-maps";
+import { LEG_LAYERS, LEG_SOURCE, TRANSIT_KINDS, TRANSIT_LAYERS, legLayers, transitLayers } from "@/lib/map-layers";
+import type { LegCollection, LegProperties } from "@/lib/map-legs";
+import { categoryIconSvg } from "@/lib/category-icons";
 import { buildGoogleMapsPlaceUrl } from "@/lib/navigation";
-import { categoryClass, type HotelStay, type Place, type PlaceCategory } from "@/lib/types";
+import { readTransitLayer, subscribeTransitLayer, writeTransitLayer } from "@/lib/transit-layer-preference";
+import { PLACE_CATEGORIES, type HotelStay, type Place, type PlaceCategory } from "@/lib/types";
 
 const FALLBACK_CENTER: [number, number] = [-9.1393, 38.7139];
 const previewNameLookups = new Map<string, Promise<string | null>>();
@@ -20,6 +24,8 @@ type TripMapProps = {
   routeNumbers: ReadonlyMap<string, number>;
   selectedId: string;
   routeActive: boolean;
+  /** One line per leg between the shown stops, each styled by how you travel it. */
+  legs?: LegCollection | null;
   mapToken?: string;
   onSelect: (id: string) => void;
   /** Places the trip assistant suggested, pinned with letters until they're added or cleared. */
@@ -84,56 +90,30 @@ function lookupPreviewName(place: Place) {
   return request;
 }
 
-function isTransitPlace(place: Place) {
-  return place.category === "Transit";
-}
-
-/** Each pin is a little sticker for its category, so the map reads at a glance. */
-const CATEGORY_STICKERS: Record<PlaceCategory, string> = {
-  Eat: "🍜",
-  Drink: "🧋",
-  See: "📸",
-  Shop: "🛍️",
-  Stay: "🛌",
-  Transit: "🚇",
-  Other: "⭐",
-};
-
-/** A slightly different tilt per pin so they look stuck on by hand. */
-const PIN_TILTS = [-7, 5, -3, 8, -5, 3];
-
-function mapPlaceTag(place: Place, number?: number) {
-  if (!place.plannedDate) return "?";
-  return number === undefined ? "·" : String(number).padStart(2, "0");
-}
-
-function placePinTilt(index: number) {
-  return `${PIN_TILTS[index % PIN_TILTS.length]}deg`;
+/** A pin shows the stop's number on the day route, or its category's line icon. */
+function pinLabel(place: Place, number?: number) {
+  return place.plannedDate && number !== undefined ? String(number) : null;
 }
 
 function placePinClass(place: Place, selectedId: string) {
-  return `place-pin${!place.plannedDate ? " unplanned" : ""}${place.id === selectedId ? " selected" : ""}`;
+  return `place-pin pin-${place.category.toLowerCase()}${!place.plannedDate ? " unplanned" : ""}${place.id === selectedId ? " selected" : ""}`;
 }
 
 function appendPlacePinFace(element: HTMLElement, place: Place, number?: number) {
-  const sticker = document.createElement("span");
-  sticker.className = `place-pin-sticker ${categoryClass(place.category)}`;
-  sticker.ariaHidden = "true";
-  sticker.textContent = CATEGORY_STICKERS[place.category];
-  const tag = document.createElement("span");
-  tag.className = "place-pin-tag";
-  tag.ariaHidden = "true";
-  tag.textContent = mapPlaceTag(place, number);
-  element.append(sticker, tag);
+  const face = document.createElement("span");
+  face.className = "place-pin-face";
+  face.ariaHidden = "true";
+  const label = pinLabel(place, number);
+  if (label) face.textContent = label;
+  else face.innerHTML = categoryIconSvg(place.category);
+  element.append(face);
 }
 
 function PlacePinFace({ place, number }: { place: Place; number?: number }) {
-  return (
-    <>
-      <span className={`place-pin-sticker ${categoryClass(place.category)}`} aria-hidden="true">{CATEGORY_STICKERS[place.category]}</span>
-      <span className="place-pin-tag" aria-hidden="true">{mapPlaceTag(place, number)}</span>
-    </>
-  );
+  const label = pinLabel(place, number);
+  return label
+    ? <span className="place-pin-face" aria-hidden="true">{label}</span>
+    : <span className="place-pin-face" aria-hidden="true" dangerouslySetInnerHTML={{ __html: categoryIconSvg(place.category) }} />;
 }
 
 function createPreviewCard(place: Place) {
@@ -270,6 +250,7 @@ export function TripMap({
   routeNumbers,
   selectedId,
   routeActive,
+  legs = null,
   mapToken,
   onSelect,
   suggestions = NO_SUGGESTIONS,
@@ -291,8 +272,10 @@ export function TripMap({
   const shownDestinationRef = useRef("");
   const initialDestinationRef = useRef(destination);
   const [mapReady, setMapReady] = useState(false);
+  const transitOn = useSyncExternalStore(subscribeTransitLayer, readTransitLayer, () => false);
   const unplannedCount = places.filter((place) => !place.plannedDate).length;
-  const transitCount = places.filter(isTransitPlace).length;
+  const categoryCounts = PLACE_CATEGORIES.map((category) => ({ category, count: places.filter((place) => place.category === category).length })).filter(({ count }) => count > 0);
+  const numbered = places.some((place) => place.plannedDate && routeNumbers.has(place.id));
   const routeSignature = routeCoordinates.map(([lng, lat]) => `${lng},${lat}`).join("|");
   const routeData = useMemo(() => ({
     type: "Feature" as const,
@@ -406,7 +389,7 @@ export function TripMap({
       element.className = "mapbox-hotel-pin";
       element.type = "button";
       element.ariaLabel = `Hotel: ${hotel.name}`;
-      element.textContent = "H";
+      element.innerHTML = categoryIconSvg("Stay", 16);
       wrapper.append(element);
       const previewCard = createHotelPreviewCard(hotel);
       const popup = new mapboxgl.Popup({ className: "place-map-popup", closeButton: false, closeOnClick: false, focusAfterOpen: false, maxWidth: "260px", offset: 18 }).setDOMContent(previewCard);
@@ -417,13 +400,12 @@ export function TripMap({
       const marker = new mapboxgl.Marker({ element: wrapper, anchor: "bottom" }).setLngLat(hotel.coordinates).addTo(map);
       markersRef.current.set(`hotel-${hotel.id}`, marker); popupsRef.current.set(`hotel-${hotel.id}`, popup);
     }
-    for (const [index, place] of places.entries()) {
+    for (const place of places) {
       const wrapper = document.createElement("div");
       wrapper.className = "mapbox-marker-with-preview";
       const element = document.createElement("button");
       const unplanned = !place.plannedDate;
       element.className = placePinClass(place, selectedId);
-      element.style.setProperty("--tilt", placePinTilt(index));
       element.type = "button";
       element.ariaLabel = `Select ${place.name}, ${unplanned ? "needs a day" : `planned for ${place.plannedDate}`}, ${place.category}, ${previewSubtitle(place)}`;
       appendPlacePinFace(element, place, routeNumbers.get(place.id));
@@ -556,18 +538,70 @@ export function TripMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!mapReady || !map) return;
-    const source = map.getSource("trip-route") as import("mapbox-gl").GeoJSONSource | undefined;
-    if (routeActive && routeData.geometry.coordinates.length >= 2) {
-      if (source) source.setData(routeData);
+    const source = map.getSource(LEG_SOURCE) as import("mapbox-gl").GeoJSONSource | undefined;
+    if (legs?.features.length) {
+      if (source) source.setData(legs);
       else {
-        map.addSource("trip-route", { type: "geojson", data: routeData });
-        map.addLayer({ id: "trip-route-line", type: "line", source: "trip-route", paint: { "line-color": "#111111", "line-width": 4, "line-dasharray": [0.8, 1.6] } });
+        map.addSource(LEG_SOURCE, { type: "geojson", data: legs });
+        legLayers().forEach((layer) => map.addLayer(layer));
       }
     } else if (source) {
-      if (map.getLayer("trip-route-line")) map.removeLayer("trip-route-line");
-      map.removeSource("trip-route");
+      Object.values(LEG_LAYERS).forEach((id) => { if (map.getLayer(id)) map.removeLayer(id); });
+      map.removeSource(LEG_SOURCE);
     }
-  }, [mapReady, routeActive, routeData]);
+  }, [legs, mapReady]);
+
+  // Hover or tap a leg to see what it's for: "Louvre → Café de Flore · Walk · 12 min".
+  useEffect(() => {
+    const map = mapRef.current;
+    const mapboxgl = mapboxRef.current;
+    if (!mapReady || !map || !mapboxgl) return;
+    const popup = new mapboxgl.Popup({ closeButton: false, closeOnClick: false, className: "leg-popup", offset: 10 });
+    const show = (event: import("mapbox-gl").MapMouseEvent) => {
+      const properties = event.features?.[0]?.properties as Partial<LegProperties> | undefined;
+      if (!properties?.title) return;
+      const content = document.createElement("span");
+      const title = document.createElement("strong");
+      title.textContent = properties.title;
+      const label = document.createElement("small");
+      label.textContent = properties.label ?? "";
+      content.append(title, label);
+      map.getCanvas().style.cursor = "pointer";
+      popup.setLngLat(event.lngLat).setDOMContent(content).addTo(map);
+    };
+    const hide = () => { map.getCanvas().style.cursor = ""; popup.remove(); };
+    map.on("mousemove", LEG_LAYERS.hit, show);
+    map.on("click", LEG_LAYERS.hit, show);
+    map.on("mouseleave", LEG_LAYERS.hit, hide);
+    return () => {
+      map.off("mousemove", LEG_LAYERS.hit, show);
+      map.off("click", LEG_LAYERS.hit, show);
+      map.off("mouseleave", LEG_LAYERS.hit, hide);
+      popup.remove();
+    };
+  }, [mapReady]);
+
+  // Subway, tram and rail lines from the Streets data the base map already loads.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map) return;
+    const ids = Object.values(TRANSIT_LAYERS);
+    if (!transitOn) {
+      ids.forEach((id) => { if (map.getLayer(id)) map.removeLayer(id); });
+      return;
+    }
+    if (ids.every((id) => map.getLayer(id))) return;
+    let source = "composite";
+    const composite = map.getSource("composite") as { url?: string } | undefined;
+    if (!composite?.url?.includes("mapbox.mapbox-streets-v8")) {
+      source = "transit-streets";
+      if (!map.getSource(source)) map.addSource(source, { type: "vector", url: "mapbox://mapbox.mapbox-streets-v8" });
+    }
+    // Under the base map's labels and the trip's own legs.
+    const firstLabel = map.getStyle()?.layers?.find((layer) => layer.type === "symbol" && !layer.id.startsWith("trip-legs"))?.id;
+    transitLayers(source).forEach((layer) => { if (!map.getLayer(layer.id)) map.addLayer(layer, layer.type === "symbol" ? undefined : firstLabel); });
+    if (map.getLayer(LEG_LAYERS.casing)) map.moveLayer(TRANSIT_LAYERS.stationLabels, LEG_LAYERS.casing);
+  }, [mapReady, transitOn]);
 
   function zoom(delta: number) {
     mapRef.current?.zoomTo(mapRef.current.getZoom() + delta);
@@ -577,9 +611,15 @@ export function TripMap({
     return (
       <div className="real-map-wrap">
         <div className="real-map" ref={containerRef} />
-        {unplannedCount || transitCount ? <MapLegend transitCount={transitCount} unplannedCount={unplannedCount} /> : null}
+        {categoryCounts.length ? <MapLegend categories={categoryCounts} numbered={numbered} unplannedCount={unplannedCount} /> : null}
         <SuggestionChip count={suggestions.length} onClear={onClearSuggestions} />
-        <div className="map-controls"><button type="button" onClick={() => zoom(1)} aria-label="Zoom in"><Plus size={17} /></button><button type="button" onClick={() => zoom(-1)} aria-label="Zoom out"><Minus size={17} /></button></div>
+        {legs?.features.length ? <LegList legs={legs} /> : null}
+        {transitOn || legs?.features.length ? <LineLegend legs={legs} transitOn={transitOn} /> : null}
+        <div className="map-controls">
+          <button type="button" className={`map-transit-toggle${transitOn ? " active" : ""}`} onClick={() => writeTransitLayer(!transitOn)} aria-pressed={transitOn} aria-label="Transit lines" title={transitOn ? "Hide subway and rail lines" : "Show subway and rail lines"}><TramFront size={16} /></button>
+          <button type="button" onClick={() => zoom(1)} aria-label="Zoom in"><Plus size={17} /></button>
+          <button type="button" onClick={() => zoom(-1)} aria-label="Zoom out"><Minus size={17} /></button>
+        </div>
       </div>
     );
   }
@@ -636,7 +676,6 @@ export function TripMap({
             <button
               className={placePinClass(place, selectedId)}
               onClick={() => onSelect(place.id)}
-              style={{ "--tilt": placePinTilt(index) } as CSSProperties}
               aria-label={`Select ${place.name}, ${place.plannedDate ? `planned for ${place.plannedDate}` : "needs a day"}, ${place.category}, ${previewSubtitle(place)}`}
               type="button"
             >
@@ -669,9 +708,9 @@ export function TripMap({
           </span>
         </div>
       ))}
-      {hotels.map((hotel, index) => <div className="workspace-pin workspace-hotel-pin" style={pinPosition(hotel.coordinates, index + places.length + 2)} key={`hotel-${hotel.id}`}><button className="workspace-pin-button" aria-label={`Hotel: ${hotel.name}`} type="button">H</button><MapHotelPreview hotel={hotel} /></div>)}
+      {hotels.map((hotel, index) => <div className="workspace-pin workspace-hotel-pin" style={pinPosition(hotel.coordinates, index + places.length + 2)} key={`hotel-${hotel.id}`}><button className="workspace-pin-button" aria-label={`Hotel: ${hotel.name}`} type="button" dangerouslySetInnerHTML={{ __html: categoryIconSvg("Stay", 15) }} /><MapHotelPreview hotel={hotel} /></div>)}
       <div className="map-demo-label">Map preview · {destination || "Add a Mapbox key for live tiles"}</div>
-      {unplannedCount || transitCount ? <MapLegend transitCount={transitCount} unplannedCount={unplannedCount} /> : null}
+      {categoryCounts.length ? <MapLegend categories={categoryCounts} numbered={numbered} unplannedCount={unplannedCount} /> : null}
       <SuggestionChip count={suggestions.length} onClear={onClearSuggestions} />
       <div className="map-controls"><button type="button" aria-label="Zoom in"><Plus size={17} /></button><button type="button" aria-label="Zoom out"><Minus size={17} /></button><button type="button" aria-label="Find me"><LocateFixed size={17} /></button></div>
     </div>
@@ -698,13 +737,46 @@ function SuggestionChip({ count, onClear }: { count: number; onClear?: () => voi
   );
 }
 
-function MapLegend({ transitCount, unplannedCount }: { transitCount: number; unplannedCount: number }) {
+/** What the pin colours mean: one row per category on the map, plus stop numbers and places without a day. */
+function MapLegend({ categories, numbered, unplannedCount }: { categories: { category: PlaceCategory; count: number }[]; numbered: boolean; unplannedCount: number }) {
+  const rows = categories.length + (numbered ? 1 : 0) + (unplannedCount ? 1 : 0);
   return (
-    <aside className="map-legend" aria-label="Map legend">
-      <span className="map-legend-key planned">01</span>
-      <span>Assigned to a day</span>
-      {transitCount ? <><span className="map-legend-key transit" aria-hidden="true">{CATEGORY_STICKERS.Transit}</span><span>{transitCount} transit {transitCount === 1 ? "stop" : "stops"}</span></> : null}
-      {unplannedCount ? <><span className="map-legend-key unplanned">?</span><span>{unplannedCount} needs a day</span></> : null}
+    <aside className={`map-legend${rows > 4 ? " two-column" : ""}`} aria-label="Map legend">
+      {categories.map(({ category, count }) => (
+        <span className="map-legend-row" key={category}>
+          <span className={`map-legend-key category pin-${category.toLowerCase()}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: categoryIconSvg(category, 10, 2.5) }} />
+          <span>{category} <small>{count}</small></span>
+        </span>
+      ))}
+      {numbered ? <span className="map-legend-row"><span className="map-legend-key planned" aria-hidden="true">1</span><span>Stop order</span></span> : null}
+      {unplannedCount ? <span className="map-legend-row"><span className="map-legend-key unplanned" aria-hidden="true" /><span>Needs a day <small>{unplannedCount}</small></span></span> : null}
+    </aside>
+  );
+}
+
+/** The same legs as a list, for screen readers and keyboard users who can't hover the map. */
+function LegList({ legs }: { legs: LegCollection }) {
+  const rows = legs.features.filter((leg, index, all) => all.findIndex((other) => other.properties.leg === leg.properties.leg) === index);
+  return (
+    <ol className="sr-only" aria-label="Legs between stops">
+      {rows.map((leg) => <li key={leg.properties.leg}>{leg.properties.title}: {leg.properties.label}</li>)}
+    </ol>
+  );
+}
+
+function LineLegend({ legs, transitOn }: { legs: LegCollection | null; transitOn: boolean }) {
+  const kinds = new Set(legs?.features.map((leg) => leg.properties.kind));
+  const rows = [
+    kinds.has("ride") ? { key: "ride", label: "Planned ride", className: "solid" } : null,
+    kinds.has("walking") || kinds.has("walk") ? { key: "walk", label: "Walk", className: "dotted" } : null,
+    kinds.has("cycling") ? { key: "cycle", label: "Cycle", className: "dashed" } : null,
+    kinds.has("driving") ? { key: "drive", label: "Drive", className: "solid" } : null,
+    kinds.has("unplanned") ? { key: "unplanned", label: "No ride planned yet", className: "dashed muted" } : null,
+  ].filter((row) => row !== null);
+  return (
+    <aside className="map-line-legend" aria-label="Line legend">
+      {rows.map((row) => <span key={row.key}><i className={`map-line-key ${row.className}`} aria-hidden="true" />{row.label}</span>)}
+      {transitOn ? TRANSIT_KINDS.map((kind) => <span key={kind.label}><i className="map-line-key solid" style={{ "--line-key": kind.color } as CSSProperties} aria-hidden="true" />{kind.label}</span>) : null}
     </aside>
   );
 }

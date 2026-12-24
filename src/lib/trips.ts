@@ -1,7 +1,13 @@
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { countryFromDestination, formatDateLabel } from "@/lib/dates";
 import { getDatabase } from "@/lib/db";
-import { tripExpenses, tripFinances, tripTransitPlans, tripAgendaDayNotes, tripAgendaItems, tripAgendas, tripCities, tripDayNotes, tripFlights, tripHotels, tripInvitationAcceptances, tripInvitations, tripMembers, tripPlaces, trips } from "@/lib/db/schema";
+import { travelerProfiles, tripBookingDetails, tripguardIncidents, tripguardMonitors, tripChoiceVotes, tripDecisions, tripPreferences, tripExpenses, tripFinances, tripTransitPlans, tripAgendaDayNotes, tripAgendaItems, tripAgendas, tripCities, tripDayNotes, tripFlights, tripHotels, tripInvitationAcceptances, tripInvitations, tripMembers, tripPlaces, trips } from "@/lib/db/schema";
+import { mergeTravelerPreferences } from "@/lib/preferences";
+import { groupVotes } from "@/lib/votes";
+import { toDetailsMap } from "@/lib/booking-details";
+import { featureEnabled } from "@/lib/flags";
+import { loadTripInbox } from "@/lib/inbound/store";
+import { describeConditionState, type TripGuardView } from "@/lib/tripguard/view";
 import type { CityStop, Collaborator, DayNote, DayStopType, Flight, HotelStay, PlaceCategory, Trip, TripAgenda, TripViewer } from "@/lib/types";
 
 function asIsoDate(value: string | Date) {
@@ -211,6 +217,7 @@ function toTrip(row: {
   hotelBudgetCurrency?: string | null;
   agenda?: TripAgenda;
   collaborators?: Collaborator[];
+  revision?: number;
 }): Trip {
   const startDate = row.startDate ? asIsoDate(row.startDate) : "";
   const endDate = row.endDate ? asIsoDate(row.endDate) : "";
@@ -230,6 +237,7 @@ function toTrip(row: {
     hotels: row.hotels ?? [],
     hotelBudgetCents: row.hotelBudgetCents ?? null,
     hotelBudgetCurrency: row.hotelBudgetCurrency ?? null,
+    ...(row.revision === undefined ? {} : { revision: row.revision }),
     agenda: row.agenda ?? { brief: "", dayNotes: [], items: [] },
     places: Array.from({ length: placeCount }, (_, index) => ({
       id: `${row.id}-place-${index}`,
@@ -373,6 +381,13 @@ export async function getViewerTrip(tripId: string, viewer: TripViewer): Promise
   } catch (error) {
     if (!isHotelSchemaMissing(error) && !/hotel_budget/i.test(error instanceof Error ? `${error.message} ${error.cause ?? ""}` : String(error))) throw error;
   }
+  let revision: number | undefined;
+  try {
+    const [current] = await db.select({ revision: trips.revision }).from(trips).where(eq(trips.id, tripId)).limit(1);
+    revision = current?.revision;
+  } catch {
+    // Before the revision migration runs the trip simply has no revision yet.
+  }
   await syncMemberProfile(viewer);
   const members = await db
     .select({
@@ -386,10 +401,62 @@ export async function getViewerTrip(tripId: string, viewer: TripViewer): Promise
   const emails = await emailsByMember(db, [tripId], viewer);
   const trip = toTrip({
     ...row,
+    revision,
     hotelBudgetCents,
     hotelBudgetCurrency,
     collaborators: sortPlanners(members).map((member) => toCollaborator(member, viewer, emails.get(`${tripId}:${member.userId}`))),
   });
+  try {
+    const memberIds = members.map((member) => member.userId);
+    const [tripRows, profileRows] = await Promise.all([
+      db.select({ userId: tripPreferences.userId, preferences: tripPreferences.preferences }).from(tripPreferences).where(eq(tripPreferences.tripId, tripId)),
+      memberIds.length
+        ? db.select({ userId: travelerProfiles.userId, preferences: travelerProfiles.preferences }).from(travelerProfiles).where(inArray(travelerProfiles.userId, memberIds))
+        : Promise.resolve([]),
+    ]);
+    trip.travelers = mergeTravelerPreferences(
+      sortPlanners(members).map((member) => ({ userId: member.userId, name: member.userId === viewer.id ? viewer.name || member.displayName : member.displayName })),
+      tripRows,
+      profileRows,
+    );
+    const voteRows = await db
+      .select({ placeId: tripChoiceVotes.placeId, userId: tripChoiceVotes.userId })
+      .from(tripChoiceVotes)
+      .where(eq(tripChoiceVotes.tripId, tripId))
+      .catch((error: unknown) => {
+        if (/relation .* does not exist/i.test(error instanceof Error ? `${error.message} ${error.cause ?? ""}` : String(error))) return [];
+        throw error;
+      });
+    const decisionRows = await db
+      .select({ id: tripDecisions.id, text: tripDecisions.text, createdBy: tripDecisions.createdBy, createdByName: tripDecisions.createdByName, createdAt: tripDecisions.createdAt })
+      .from(tripDecisions)
+      .where(eq(tripDecisions.tripId, tripId))
+      .orderBy(tripDecisions.createdAt)
+      .catch((error: unknown) => {
+        if (/relation .* does not exist/i.test(error instanceof Error ? `${error.message} ${error.cause ?? ""}` : String(error))) return [];
+        throw error;
+      });
+    trip.decisions = decisionRows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));
+    const detailRows = await db
+      .select({ kind: tripBookingDetails.kind, refId: tripBookingDetails.refId, confirmationCode: tripBookingDetails.confirmationCode, travelerIds: tripBookingDetails.travelerIds, source: tripBookingDetails.source, monitored: tripBookingDetails.monitored })
+      .from(tripBookingDetails)
+      .where(eq(tripBookingDetails.tripId, tripId))
+      .catch((error: unknown) => {
+        if (/relation .* does not exist/i.test(error instanceof Error ? `${error.message} ${error.cause ?? ""}` : String(error))) return [];
+        throw error;
+      });
+    trip.bookingDetails = toDetailsMap(detailRows);
+    trip.tripguard = await loadTripGuard(db, tripId);
+    trip.inbox = await loadTripInbox(db, tripId).catch((error: unknown) => {
+      if (/relation .* does not exist/i.test(error instanceof Error ? `${error.message} ${error.cause ?? ""}` : String(error))) return { address: null, available: false, messages: [] };
+      throw error;
+    });
+    const names = new Map((trip.travelers ?? []).map((traveler) => [traveler.userId, traveler.name]));
+    trip.choiceVotes = groupVotes(voteRows.map((row) => ({ ...row, name: names.get(row.userId) ?? "Someone" })));
+  } catch (error) {
+    // Before the preferences migration runs the group simply has none to show.
+    if (!/relation .* does not exist/i.test(error instanceof Error ? `${error.message} ${error.cause ?? ""}` : String(error))) throw error;
+  }
   let planningSchemaAvailable = true;
   let cityRows: {
     id: string;
@@ -679,4 +746,39 @@ export async function getViewerTrip(tripId: string, viewer: TripViewer): Promise
     addedBy: namesByUser.get(place.addedBy) || place.addedBy,
   }));
   return trip;
+}
+
+/** Open incidents, the last two weeks of closed ones, and every monitor's latest check. Missing tables mean none yet. */
+async function loadTripGuard(db: NonNullable<ReturnType<typeof getDatabase>>, tripId: string): Promise<TripGuardView> {
+  const enabled = featureEnabled("tripguard_conditions");
+  try {
+    const since = new Date(Date.now() - 14 * 86_400_000);
+    const [incidents, monitors] = await Promise.all([
+      db
+        .select({ id: tripguardIncidents.id, kind: tripguardIncidents.kind, severity: tripguardIncidents.severity, title: tripguardIncidents.title, detail: tripguardIncidents.detail, subjectKey: tripguardIncidents.subjectKey, status: tripguardIncidents.status, detectedAt: tripguardIncidents.detectedAt })
+        .from(tripguardIncidents)
+        .where(and(eq(tripguardIncidents.tripId, tripId), or(eq(tripguardIncidents.status, "open"), gt(tripguardIncidents.detectedAt, since))))
+        .orderBy(desc(tripguardIncidents.detectedAt))
+        .limit(30),
+      db
+        .select({ subjectKey: tripguardMonitors.subjectKey, kind: tripguardMonitors.kind, lastCheckedAt: tripguardMonitors.lastCheckedAt, nextCheckAt: tripguardMonitors.nextCheckAt, activeUntil: tripguardMonitors.activeUntil, lastError: tripguardMonitors.lastError, lastState: tripguardMonitors.lastState })
+        .from(tripguardMonitors)
+        .where(eq(tripguardMonitors.tripId, tripId)),
+    ]);
+    return {
+      enabled,
+      incidents: incidents.map((row) => ({ id: row.id, kind: row.kind, severity: row.severity, title: row.title, detail: row.detail, subjectKey: row.subjectKey, status: row.status, detectedAt: row.detectedAt.toISOString() })),
+      checks: monitors.flatMap((row) => row.kind === "flight" ? [] : [{
+        subjectKey: row.subjectKey,
+        kind: row.kind,
+        lastCheckedAt: row.lastCheckedAt?.toISOString() ?? null,
+        nextCheckAt: row.activeUntil.getTime() > Date.now() ? row.nextCheckAt.toISOString() : null,
+        lastError: row.lastError,
+        ...describeConditionState(row.lastState),
+      }]),
+    };
+  } catch (error) {
+    if (/relation .* does not exist/i.test(error instanceof Error ? `${error.message} ${error.cause ?? ""}` : String(error))) return { enabled, incidents: [], checks: [] };
+    throw error;
+  }
 }

@@ -1,0 +1,26 @@
+{
+  "name": "Overnight bus and a hotel in one email",
+  "tripStart": "2027-03-16",
+  "email": "Booking summary (order 4471-AZ)\n\n1) Coach ticket - GreenLine Bus 1188\nTue 16 Mar 2027 22:15 Porto (Campanha bus terminal) -> Madrid (Estacion Sur) Wed 17 Mar 2027 07:40\n\n2) Hostal Sol, Calle del Prado 5, Madrid\nArrive 17 Mar 2027, depart 19 Mar 2027. Reservation HS-20931\n\nAll times are local.",
+  "expected": {
+    "journeys": [
+      {
+        "mode": "bus",
+        "departureAirport": "Porto",
+        "arrivalAirport": "Madrid",
+        "plannedDate": "2027-03-16",
+        "arrivalDate": "2027-03-17",
+        "departureTime": "22:15",
+        "arrivalTime": "07:40"
+      }
+    ],
+    "hotels": [
+      {
+        "name": "Hostal Sol",
+        "startDate": "2027-03-17",
+        "endDate": "2027-03-19",
+        "confirmationCode": "HS-20931"
+      }
+    ]
+  }
+}

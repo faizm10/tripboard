@@ -1,9 +1,20 @@
+import { verifyGroup } from "@/lib/agent/group-checks";
+import { verifyItinerary } from "@/lib/agent/verify";
+import { describePreferences } from "@/lib/preferences";
 import type { Trip } from "@/lib/types";
 
 const MAX_PLACES = 120;
 
 function dayLabel(iso: string) {
   return new Date(`${iso}T00:00:00.000Z`).toLocaleDateString("en", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+}
+
+/** "Pick one" status for a day stop, with who voted for it, so the assistant can respect the group's lean. */
+function choiceLabel(place: Trip["places"][number], trip: Trip) {
+  if (place.dayStopType !== "pick-one" || !place.dayChoiceGroup) return place.dayStopType === "optional" ? " (optional)" : "";
+  const voters = trip.choiceVotes?.[place.id] ?? [];
+  const votes = voters.length ? `; votes: ${voters.map((voter) => voter.name).join(", ")}` : "";
+  return ` (pick one of "${place.dayChoiceGroup}"${place.dayChoiceSelected ? ", chosen" : ""}${votes})`;
 }
 
 /**
@@ -16,6 +27,14 @@ export function describeTrip(trip: Trip) {
   lines.push(`Destination: ${trip.destination}`);
   lines.push(`Dates: ${trip.startDate && trip.endDate ? `${trip.startDate} to ${trip.endDate}` : "not set yet"}`);
   lines.push(`Travellers: ${trip.collaborators.map((person) => person.name).join(", ") || "just the viewer"}`);
+  if (trip.decisions?.length) {
+    lines.push("", "Decided by the group (settled: never contradict, undo or re-suggest alternatives to these):");
+    for (const decision of trip.decisions) lines.push(`- ${decision.text}`);
+  }
+  if (trip.travelers?.length) {
+    lines.push("", "What each traveller wants:");
+    for (const traveler of trip.travelers) lines.push(`- ${describePreferences(traveler.name, traveler.preferences)}`);
+  }
 
   const cityName = new Map(trip.cities.map((city) => [city.id, city.name]));
   if (trip.cities.length) {
@@ -55,7 +74,7 @@ export function describeTrip(trip: Trip) {
     for (const [date, dayPlaces] of [...byDay].sort(([a], [b]) => a.localeCompare(b))) {
       const ordered = dayPlaces.sort((a, b) => (a.daySortOrder ?? 0) - (b.daySortOrder ?? 0));
       lines.push(`${dayLabel(date)} (${date}):`);
-      for (const place of ordered) lines.push(`  - ${describe(place)}`);
+      for (const place of ordered) lines.push(`  - ${describe(place)}${choiceLabel(place, trip)}`);
     }
   }
 
@@ -92,6 +111,13 @@ export function describeTrip(trip: Trip) {
   return lines.join("\n");
 }
 
+/** Conflicts Tripboard's own checks found, so the assistant can raise them instead of guessing. */
+function itineraryChecks(trip: Trip) {
+  const issues = [...verifyItinerary(trip), ...verifyGroup(trip)];
+  if (!issues.length) return "";
+  return `\n<itinerary_checks>\n${issues.map((issue) => `- ${issue.message}`).join("\n")}\n</itinerary_checks>\nMention these when the user asks what to fix or check, or when they bear on the question.\n`;
+}
+
 export function assistantInstructions(trip: Trip, today: string) {
   return `You are Tripboard's trip assistant: a warm, sharp local-expert travel planner who lives in a sidebar next to the user's trip board.
 
@@ -100,7 +126,7 @@ Today is ${today}. Everything you know about this trip is below and is current.
 <trip>
 ${describeTrip(trip)}
 </trip>
-
+${itineraryChecks(trip)}
 How to help:
 - Answer questions about the trip directly from the trip details above (what's planned, gaps, timing, who's coming).
 - For any specific venue (restaurant, bar, sight, shop, hotel), call search_places first. Never invent a place or an address.
@@ -118,6 +144,8 @@ How to help:
   - Don't repeat things the trip already has.
 - You never change the trip yourself. The user reviews your draft and taps Apply, or taps Add on a suggestion card. Say you've drafted the changes, never that you made them.
 - Skip places the trip already has.
+- Group decisions and chosen Pick one options are settled. When the user asks for a revision, change only what they asked about and keep everything the group decided. If a request would break a decision, say which one and ask before drafting anything that undoes it.
+- Plan for the whole group, not just whoever is asking. Respect every traveller's diet, budget, pace and dates. When their wishes pull in different directions, say so plainly and offer options that work for most of them, instead of quietly picking one person's preference.
 - Keep replies short and skimmable on a phone: a sentence or two, then bullets if needed. Use markdown sparingly. No headings.
 - If the question is vague, make a sensible assumption and suggest, rather than asking several questions.`;
 }

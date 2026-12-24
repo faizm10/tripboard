@@ -1,0 +1,9 @@
+{
+  "name": "Marketing email with no booking in it",
+  "tripStart": "2027-03-10",
+  "email": "Spring sale! Fly to Lisbon from CAD 499. Book by 31 March 2027. Terms apply. Unsubscribe here.",
+  "expected": {
+    "journeys": [],
+    "hotels": []
+  }
+}

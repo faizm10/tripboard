@@ -162,6 +162,90 @@
       "when": 1797983462120,
       "tag": "0022_day_plan_choices",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798084017334,
+      "tag": "0023_trip_revision",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798084788277,
+      "tag": "0024_traveler_preferences",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798085004181,
+      "tag": "0025_choice_votes",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798085114189,
+      "tag": "0026_group_decisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798085290693,
+      "tag": "0027_agent_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798085563854,
+      "tag": "0028_booking_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798085758292,
+      "tag": "0029_tripguard_core",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798086343376,
+      "tag": "0030_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798086830506,
+      "tag": "0031_inbound_email",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798087167636,
+      "tag": "0032_recovery_plans",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798087593697,
+      "tag": "0033_daily_brief",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798087857334,
+      "tag": "0034_messaging_links",
+      "breakpoints": true
     }
   ]
 }
