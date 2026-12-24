@@ -1,3 +1,4 @@
+import type { TravelerPreferences } from "@/lib/preferences";
 export const PLACE_CATEGORIES = [
   "Eat",
   "Drink",
@@ -195,6 +196,8 @@ export type Trip = {
   collaborators: Collaborator[];
   /** The trip's revision when it was read; missing for the demo and before the revision migration. */
   revision?: number;
+  /** Each member's travel preferences, for the group panel and the assistant. */
+  travelers?: TravelerPreferences[];
 };
 
 export type TripViewer = {
