@@ -26,11 +26,11 @@ The current version is the top entry of the changelog. It shows in the site foot
 
 # Git workflow
 
-The agentic-platform work (collaborative planning and TripGuard) lands on the integration branch `agentic-platform`, one small feature at a time.
+The agentic-platform work (collaborative planning and TripGuard) lands on the integration branch `agentic-platform`, one small feature at a time, and reaches `main` as a single GitHub pull request (#62).
 
 - **One branch per feature:** branch `feat/<short-name>` from `agentic-platform`. Keep each feature small enough to review in one sitting.
 - **One file per commit:** every commit touches exactly one file. The message says what changed in that file and why, in the imperative (`Add trip revision column to the schema`). No two commits share a message: name the file's part in the change, not the feature.
-- **Merge as a PR:** merge the feature back with `git merge --no-ff feat/<short-name>` and the message `PR #<n>: <what people can now do or what changed>`. Numbers continue from the last merged GitHub PR and go up by one per feature. Use the same number in the changelog entry's `pr` field.
+- **Merge as part of the PR:** merge the feature back with `git merge --no-ff feat/<short-name>` and the message `PR #62 (<k>/<total>): <what people can now do or what changed>`, where `<k>` counts the features merged into `agentic-platform` so far. Every feature belongs to GitHub PR #62, so changelog entries from this branch set `pr: 62`.
 - **Checks before merging:** `npm run typecheck`, `npm run lint` and `npm test` pass on the feature branch.
 - **Migrations:** a feature that changes `src/lib/db/schema.ts` commits the schema, the generated SQL in `drizzle/` and the updated `drizzle/meta/` files as separate commits, and lists the SQL file to run against production in its merge message.
 - **Changelog:** a feature that changes what people see adds its changelog entry and version bump in the same branch, still one file per commit (`src/lib/changelog.ts`, `package.json`, `package-lock.json`).
