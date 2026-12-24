@@ -204,6 +204,13 @@
       "when": 1798085563854,
       "tag": "0028_booking_details",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798085758292,
+      "tag": "0029_tripguard_core",
+      "breakpoints": true
     }
   ]
 }
