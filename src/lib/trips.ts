@@ -6,6 +6,7 @@ import { mergeTravelerPreferences } from "@/lib/preferences";
 import { groupVotes } from "@/lib/votes";
 import { toDetailsMap } from "@/lib/booking-details";
 import { envValue } from "@/lib/env";
+import { loadTripInbox } from "@/lib/inbound/store";
 import { describeConditionState, describeFlightState, type TripGuardView } from "@/lib/tripguard/view";
 import type { CityStop, Collaborator, DayNote, DayStopType, Flight, HotelStay, PlaceCategory, Trip, TripAgenda, TripViewer } from "@/lib/types";
 
@@ -446,6 +447,10 @@ export async function getViewerTrip(tripId: string, viewer: TripViewer): Promise
       });
     trip.bookingDetails = toDetailsMap(detailRows);
     trip.tripguard = await loadTripGuard(db, tripId);
+    trip.inbox = await loadTripInbox(db, tripId).catch((error: unknown) => {
+      if (/relation .* does not exist/i.test(error instanceof Error ? `${error.message} ${error.cause ?? ""}` : String(error))) return { address: null, available: false, messages: [] };
+      throw error;
+    });
     const names = new Map((trip.travelers ?? []).map((traveler) => [traveler.userId, traveler.name]));
     trip.choiceVotes = groupVotes(voteRows.map((row) => ({ ...row, name: names.get(row.userId) ?? "Someone" })));
   } catch (error) {
