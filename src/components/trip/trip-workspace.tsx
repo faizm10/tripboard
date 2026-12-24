@@ -90,6 +90,7 @@ import { GroupDialog } from "@/components/trip/group-dialog";
 import { ChoiceVoteButton, ChoiceVotesProvider } from "@/components/trip/choice-votes";
 import { toggleChoiceVote as persistToggleChoiceVote } from "@/app/trips/group-actions";
 import { leadingOption, toggleVoteIn, type ChoiceVotes } from "@/lib/votes";
+import { budgetBreakdown } from "@/lib/agent/group-checks";
 import { EMPTY_PREFERENCES } from "@/lib/preferences";
 import { PlacePhoto } from "@/components/trip/place-photo";
 import { TripLogisticsDialog, type TripDetails } from "@/components/trip/trip-logistics-dialog";
@@ -1270,6 +1271,7 @@ export function TripWorkspace({
       {inviteOpen ? <InviteDialog demo={!persistable} onClose={() => setInviteOpen(false)} tripId={trip.id} /> : null}
       {groupOpen ? (
         <GroupDialog
+          budgets={budgetBreakdown({ travelers: trip.travelers, finances })}
           decisions={trip.decisions}
           demo={!persistable}
           isOwner={trip.collaborators.some((person) => person.id === viewer?.id && person.role === "owner")}
