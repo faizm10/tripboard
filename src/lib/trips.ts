@@ -6,7 +6,7 @@ import { mergeTravelerPreferences } from "@/lib/preferences";
 import { groupVotes } from "@/lib/votes";
 import { toDetailsMap } from "@/lib/booking-details";
 import { envValue } from "@/lib/env";
-import { describeFlightState, type TripGuardView } from "@/lib/tripguard/view";
+import { describeConditionState, describeFlightState, type TripGuardView } from "@/lib/tripguard/view";
 import type { CityStop, Collaborator, DayNote, DayStopType, Flight, HotelStay, PlaceCategory, Trip, TripAgenda, TripViewer } from "@/lib/types";
 
 function asIsoDate(value: string | Date) {
@@ -769,7 +769,7 @@ async function loadTripGuard(db: NonNullable<ReturnType<typeof getDatabase>>, tr
         lastCheckedAt: row.lastCheckedAt?.toISOString() ?? null,
         nextCheckAt: row.activeUntil.getTime() > Date.now() ? row.nextCheckAt.toISOString() : null,
         lastError: row.lastError,
-        summary: row.kind === "flight" ? describeFlightState(row.lastState) : null,
+        ...(row.kind === "flight" ? { summary: describeFlightState(row.lastState) } : describeConditionState(row.lastState)),
       })),
     };
   } catch (error) {
