@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { BellRing } from "lucide-react";
-import { saveNotificationSettings } from "@/app/account/notification-actions";
+import { linkImessage, saveNotificationSettings, unlinkImessage } from "@/app/account/notification-actions";
 import { unwrap } from "@/lib/action-result";
-import type { NotificationSettings } from "@/lib/notify/settings";
+import type { ImessageLink, NotificationSettings } from "@/lib/notify/settings";
 
 const SEVERITY_LABELS = { info: "Everything, including gate changes", warning: "Delays, tight connections and worse", critical: "Only cancellations, diversions and missed connections" } as const;
 
@@ -25,7 +25,7 @@ function initialPushState(): PushState {
   return Notification.permission === "denied" ? "blocked" : "off";
 }
 
-export function AccountNotifications({ demo, initial, publicKey }: { demo: boolean; initial: NotificationSettings; publicKey: string | null }) {
+export function AccountNotifications({ demo, imessage, initial, publicKey }: { demo: boolean; imessage?: ImessageLink; initial: NotificationSettings; publicKey: string | null }) {
   const [settings, setSettings] = useState(initial);
   const [pushState, setPushState] = useState<PushState>("off");
   const [error, setError] = useState("");
@@ -109,6 +109,48 @@ export function AccountNotifications({ demo, initial, publicKey }: { demo: boole
             : <button className="primary-button" disabled={pushState === "working"} onClick={enablePush} type="button">{pushState === "working" ? "Turning on…" : "Turn on notifications on this device"}</button>}
         </div>
       ) : null}
+      {imessage?.available && !demo ? <ImessageLinker initial={imessage} /> : null}
     </section>
+  );
+}
+
+function ImessageLinker({ initial }: { initial: ImessageLink }) {
+  const [link, setLink] = useState(initial);
+  const [phone, setPhone] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function start(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const result = await unwrap(linkImessage(phone));
+      setLink({ available: true, handle: result.handle, assignedNumber: result.assignedNumber, status: result.status });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Couldn’t start iMessage alerts.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function stop() {
+    setBusy(true);
+    await unlinkImessage().catch(() => undefined);
+    setLink({ ...link, handle: null, assignedNumber: null, status: "none" });
+    setBusy(false);
+  }
+
+  return (
+    <div className="account-imessage">
+      <h3>iMessage</h3>
+      {error ? <p className="form-error" role="alert">{error}</p> : null}
+      {link.status === "active" ? <p>TripGuard texts {link.handle} from {link.assignedNumber}. <button className="link-button" disabled={busy} onClick={stop} type="button">Turn off</button></p>
+        : link.status === "pending" ? <p>Almost there: from {link.handle}, send any message to <strong>{link.assignedNumber}</strong> in iMessage. Alerts start once it arrives. <button className="link-button" disabled={busy} onClick={stop} type="button">Cancel</button></p>
+        : <form onSubmit={start}>
+          <label>Get alerts by iMessage <input autoComplete="tel" inputMode="tel" onChange={(event) => setPhone(event.target.value)} placeholder="+1 416 555 0100" type="tel" value={phone} /></label>
+          <button className="secondary-button" disabled={busy || phone.trim().length < 8} type="submit">{busy ? "Starting…" : "Start"}</button>
+        </form>}
+    </div>
   );
 }
