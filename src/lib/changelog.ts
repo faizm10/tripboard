@@ -19,6 +19,16 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.78.0",
+    date: "2026-12-23",
+    title: "AI runs, cost and kill switches in admin",
+    pr: 84,
+    changes: [
+      "Admins get an AI page showing every agent run by task and model, with tokens, failures, speed and cost.",
+      "Each TripGuard part (flight checks, weather and advice, recovery plans, alerts, morning briefs, forwarded emails) can be switched off on its own if something goes wrong.",
+    ],
+  },
+  {
     version: "0.77.0",
     date: "2026-12-23",
     title: "TripGuard alerts by iMessage",
