@@ -8,9 +8,10 @@ import { formatWeekdayDate } from "@/lib/dates";
 import { nameNeedsAddressLookup } from "@/lib/google-maps";
 import { LEG_LAYERS, LEG_SOURCE, TRANSIT_KINDS, TRANSIT_LAYERS, legLayers, transitLayers } from "@/lib/map-layers";
 import type { LegCollection, LegProperties } from "@/lib/map-legs";
+import { categoryIconSvg } from "@/lib/category-icons";
 import { buildGoogleMapsPlaceUrl } from "@/lib/navigation";
 import { readTransitLayer, subscribeTransitLayer, writeTransitLayer } from "@/lib/transit-layer-preference";
-import { categoryClass, type HotelStay, type Place, type PlaceCategory } from "@/lib/types";
+import { type HotelStay, type Place } from "@/lib/types";
 
 const FALLBACK_CENTER: [number, number] = [-9.1393, 38.7139];
 const previewNameLookups = new Map<string, Promise<string | null>>();
@@ -93,52 +94,30 @@ function isTransitPlace(place: Place) {
   return place.category === "Transit";
 }
 
-/** Each pin is a little sticker for its category, so the map reads at a glance. */
-const CATEGORY_STICKERS: Record<PlaceCategory, string> = {
-  Eat: "🍜",
-  Drink: "🧋",
-  See: "📸",
-  Shop: "🛍️",
-  Stay: "🛌",
-  Transit: "🚇",
-  Other: "⭐",
-};
-
-/** A slightly different tilt per pin so they look stuck on by hand. */
-const PIN_TILTS = [-7, 5, -3, 8, -5, 3];
-
-function mapPlaceTag(place: Place, number?: number) {
-  if (!place.plannedDate) return "?";
-  return number === undefined ? "·" : String(number).padStart(2, "0");
-}
-
-function placePinTilt(index: number) {
-  return `${PIN_TILTS[index % PIN_TILTS.length]}deg`;
+/** A pin shows the stop's number on the day route, or its category's line icon. */
+function pinLabel(place: Place, number?: number) {
+  return place.plannedDate && number !== undefined ? String(number) : null;
 }
 
 function placePinClass(place: Place, selectedId: string) {
-  return `place-pin${!place.plannedDate ? " unplanned" : ""}${place.id === selectedId ? " selected" : ""}`;
+  return `place-pin pin-${place.category.toLowerCase()}${!place.plannedDate ? " unplanned" : ""}${place.id === selectedId ? " selected" : ""}`;
 }
 
 function appendPlacePinFace(element: HTMLElement, place: Place, number?: number) {
-  const sticker = document.createElement("span");
-  sticker.className = `place-pin-sticker ${categoryClass(place.category)}`;
-  sticker.ariaHidden = "true";
-  sticker.textContent = CATEGORY_STICKERS[place.category];
-  const tag = document.createElement("span");
-  tag.className = "place-pin-tag";
-  tag.ariaHidden = "true";
-  tag.textContent = mapPlaceTag(place, number);
-  element.append(sticker, tag);
+  const face = document.createElement("span");
+  face.className = "place-pin-face";
+  face.ariaHidden = "true";
+  const label = pinLabel(place, number);
+  if (label) face.textContent = label;
+  else face.innerHTML = categoryIconSvg(place.category);
+  element.append(face);
 }
 
 function PlacePinFace({ place, number }: { place: Place; number?: number }) {
-  return (
-    <>
-      <span className={`place-pin-sticker ${categoryClass(place.category)}`} aria-hidden="true">{CATEGORY_STICKERS[place.category]}</span>
-      <span className="place-pin-tag" aria-hidden="true">{mapPlaceTag(place, number)}</span>
-    </>
-  );
+  const label = pinLabel(place, number);
+  return label
+    ? <span className="place-pin-face" aria-hidden="true">{label}</span>
+    : <span className="place-pin-face" aria-hidden="true" dangerouslySetInnerHTML={{ __html: categoryIconSvg(place.category) }} />;
 }
 
 function createPreviewCard(place: Place) {
@@ -413,7 +392,7 @@ export function TripMap({
       element.className = "mapbox-hotel-pin";
       element.type = "button";
       element.ariaLabel = `Hotel: ${hotel.name}`;
-      element.textContent = "H";
+      element.innerHTML = categoryIconSvg("Stay", 16);
       wrapper.append(element);
       const previewCard = createHotelPreviewCard(hotel);
       const popup = new mapboxgl.Popup({ className: "place-map-popup", closeButton: false, closeOnClick: false, focusAfterOpen: false, maxWidth: "260px", offset: 18 }).setDOMContent(previewCard);
@@ -424,13 +403,12 @@ export function TripMap({
       const marker = new mapboxgl.Marker({ element: wrapper, anchor: "bottom" }).setLngLat(hotel.coordinates).addTo(map);
       markersRef.current.set(`hotel-${hotel.id}`, marker); popupsRef.current.set(`hotel-${hotel.id}`, popup);
     }
-    for (const [index, place] of places.entries()) {
+    for (const place of places) {
       const wrapper = document.createElement("div");
       wrapper.className = "mapbox-marker-with-preview";
       const element = document.createElement("button");
       const unplanned = !place.plannedDate;
       element.className = placePinClass(place, selectedId);
-      element.style.setProperty("--tilt", placePinTilt(index));
       element.type = "button";
       element.ariaLabel = `Select ${place.name}, ${unplanned ? "needs a day" : `planned for ${place.plannedDate}`}, ${place.category}, ${previewSubtitle(place)}`;
       appendPlacePinFace(element, place, routeNumbers.get(place.id));
@@ -701,7 +679,6 @@ export function TripMap({
             <button
               className={placePinClass(place, selectedId)}
               onClick={() => onSelect(place.id)}
-              style={{ "--tilt": placePinTilt(index) } as CSSProperties}
               aria-label={`Select ${place.name}, ${place.plannedDate ? `planned for ${place.plannedDate}` : "needs a day"}, ${place.category}, ${previewSubtitle(place)}`}
               type="button"
             >
@@ -734,7 +711,7 @@ export function TripMap({
           </span>
         </div>
       ))}
-      {hotels.map((hotel, index) => <div className="workspace-pin workspace-hotel-pin" style={pinPosition(hotel.coordinates, index + places.length + 2)} key={`hotel-${hotel.id}`}><button className="workspace-pin-button" aria-label={`Hotel: ${hotel.name}`} type="button">H</button><MapHotelPreview hotel={hotel} /></div>)}
+      {hotels.map((hotel, index) => <div className="workspace-pin workspace-hotel-pin" style={pinPosition(hotel.coordinates, index + places.length + 2)} key={`hotel-${hotel.id}`}><button className="workspace-pin-button" aria-label={`Hotel: ${hotel.name}`} type="button" dangerouslySetInnerHTML={{ __html: categoryIconSvg("Stay", 15) }} /><MapHotelPreview hotel={hotel} /></div>)}
       <div className="map-demo-label">Map preview · {destination || "Add a Mapbox key for live tiles"}</div>
       {unplannedCount || transitCount ? <MapLegend transitCount={transitCount} unplannedCount={unplannedCount} /> : null}
       <SuggestionChip count={suggestions.length} onClear={onClearSuggestions} />
@@ -766,10 +743,10 @@ function SuggestionChip({ count, onClear }: { count: number; onClear?: () => voi
 function MapLegend({ transitCount, unplannedCount }: { transitCount: number; unplannedCount: number }) {
   return (
     <aside className="map-legend" aria-label="Map legend">
-      <span className="map-legend-key planned">01</span>
+      <span className="map-legend-key planned" aria-hidden="true">1</span>
       <span>Assigned to a day</span>
-      {transitCount ? <><span className="map-legend-key transit" aria-hidden="true">{CATEGORY_STICKERS.Transit}</span><span>{transitCount} transit {transitCount === 1 ? "stop" : "stops"}</span></> : null}
-      {unplannedCount ? <><span className="map-legend-key unplanned">?</span><span>{unplannedCount} needs a day</span></> : null}
+      {transitCount ? <><span className="map-legend-key transit" aria-hidden="true" dangerouslySetInnerHTML={{ __html: categoryIconSvg("Transit", 11) }} /><span>{transitCount} transit {transitCount === 1 ? "stop" : "stops"}</span></> : null}
+      {unplannedCount ? <><span className="map-legend-key unplanned" aria-hidden="true" /><span>{unplannedCount} needs a day</span></> : null}
     </aside>
   );
 }
