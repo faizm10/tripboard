@@ -11,7 +11,7 @@ import type { LegCollection, LegProperties } from "@/lib/map-legs";
 import { categoryIconSvg } from "@/lib/category-icons";
 import { buildGoogleMapsPlaceUrl } from "@/lib/navigation";
 import { readTransitLayer, subscribeTransitLayer, writeTransitLayer } from "@/lib/transit-layer-preference";
-import { type HotelStay, type Place } from "@/lib/types";
+import { PLACE_CATEGORIES, type HotelStay, type Place, type PlaceCategory } from "@/lib/types";
 
 const FALLBACK_CENTER: [number, number] = [-9.1393, 38.7139];
 const previewNameLookups = new Map<string, Promise<string | null>>();
@@ -88,10 +88,6 @@ function lookupPreviewName(place: Place) {
     .catch(() => null);
   previewNameLookups.set(key, request);
   return request;
-}
-
-function isTransitPlace(place: Place) {
-  return place.category === "Transit";
 }
 
 /** A pin shows the stop's number on the day route, or its category's line icon. */
@@ -278,7 +274,8 @@ export function TripMap({
   const [mapReady, setMapReady] = useState(false);
   const transitOn = useSyncExternalStore(subscribeTransitLayer, readTransitLayer, () => false);
   const unplannedCount = places.filter((place) => !place.plannedDate).length;
-  const transitCount = places.filter(isTransitPlace).length;
+  const categoryCounts = PLACE_CATEGORIES.map((category) => ({ category, count: places.filter((place) => place.category === category).length })).filter(({ count }) => count > 0);
+  const numbered = places.some((place) => place.plannedDate && routeNumbers.has(place.id));
   const routeSignature = routeCoordinates.map(([lng, lat]) => `${lng},${lat}`).join("|");
   const routeData = useMemo(() => ({
     type: "Feature" as const,
@@ -614,7 +611,7 @@ export function TripMap({
     return (
       <div className="real-map-wrap">
         <div className="real-map" ref={containerRef} />
-        {unplannedCount || transitCount ? <MapLegend transitCount={transitCount} unplannedCount={unplannedCount} /> : null}
+        {categoryCounts.length ? <MapLegend categories={categoryCounts} numbered={numbered} unplannedCount={unplannedCount} /> : null}
         <SuggestionChip count={suggestions.length} onClear={onClearSuggestions} />
         {legs?.features.length ? <LegList legs={legs} /> : null}
         {transitOn || legs?.features.length ? <LineLegend legs={legs} transitOn={transitOn} /> : null}
@@ -713,7 +710,7 @@ export function TripMap({
       ))}
       {hotels.map((hotel, index) => <div className="workspace-pin workspace-hotel-pin" style={pinPosition(hotel.coordinates, index + places.length + 2)} key={`hotel-${hotel.id}`}><button className="workspace-pin-button" aria-label={`Hotel: ${hotel.name}`} type="button" dangerouslySetInnerHTML={{ __html: categoryIconSvg("Stay", 15) }} /><MapHotelPreview hotel={hotel} /></div>)}
       <div className="map-demo-label">Map preview · {destination || "Add a Mapbox key for live tiles"}</div>
-      {unplannedCount || transitCount ? <MapLegend transitCount={transitCount} unplannedCount={unplannedCount} /> : null}
+      {categoryCounts.length ? <MapLegend categories={categoryCounts} numbered={numbered} unplannedCount={unplannedCount} /> : null}
       <SuggestionChip count={suggestions.length} onClear={onClearSuggestions} />
       <div className="map-controls"><button type="button" aria-label="Zoom in"><Plus size={17} /></button><button type="button" aria-label="Zoom out"><Minus size={17} /></button><button type="button" aria-label="Find me"><LocateFixed size={17} /></button></div>
     </div>
@@ -740,13 +737,19 @@ function SuggestionChip({ count, onClear }: { count: number; onClear?: () => voi
   );
 }
 
-function MapLegend({ transitCount, unplannedCount }: { transitCount: number; unplannedCount: number }) {
+/** What the pin colours mean: one row per category on the map, plus stop numbers and places without a day. */
+function MapLegend({ categories, numbered, unplannedCount }: { categories: { category: PlaceCategory; count: number }[]; numbered: boolean; unplannedCount: number }) {
+  const rows = categories.length + (numbered ? 1 : 0) + (unplannedCount ? 1 : 0);
   return (
-    <aside className="map-legend" aria-label="Map legend">
-      <span className="map-legend-key planned" aria-hidden="true">1</span>
-      <span>Assigned to a day</span>
-      {transitCount ? <><span className="map-legend-key transit" aria-hidden="true" dangerouslySetInnerHTML={{ __html: categoryIconSvg("Transit", 11) }} /><span>{transitCount} transit {transitCount === 1 ? "stop" : "stops"}</span></> : null}
-      {unplannedCount ? <><span className="map-legend-key unplanned" aria-hidden="true" /><span>{unplannedCount} needs a day</span></> : null}
+    <aside className={`map-legend${rows > 4 ? " two-column" : ""}`} aria-label="Map legend">
+      {categories.map(({ category, count }) => (
+        <span className="map-legend-row" key={category}>
+          <span className={`map-legend-key category pin-${category.toLowerCase()}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: categoryIconSvg(category, 10, 2.5) }} />
+          <span>{category} <small>{count}</small></span>
+        </span>
+      ))}
+      {numbered ? <span className="map-legend-row"><span className="map-legend-key planned" aria-hidden="true">1</span><span>Stop order</span></span> : null}
+      {unplannedCount ? <span className="map-legend-row"><span className="map-legend-key unplanned" aria-hidden="true" /><span>Needs a day <small>{unplannedCount}</small></span></span> : null}
     </aside>
   );
 }

@@ -19,6 +19,16 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.83.0",
+    date: "2026-12-24",
+    title: "Map legend for pin colours",
+    pr: 62,
+    changes: [
+      "The map legend now shows what each pin colour means (Eat, Drink, See, Shop, Stay, Transit, Other), with how many of each are on the map.",
+      "It also explains stop numbers and the dashed pins for places that still need a day.",
+    ],
+  },
+  {
     version: "0.82.0",
     date: "2026-12-24",
     title: "Cleaner map pins",
