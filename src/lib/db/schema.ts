@@ -414,3 +414,14 @@ export const tripPreferences = pgTable("trip_preferences", {
   primaryKey({ columns: [table.tripId, table.userId] }),
   foreignKey({ columns: [table.tripId, table.userId], foreignColumns: [tripMembers.tripId, tripMembers.userId] }).onDelete("cascade"),
 ]);
+
+/** One member backing one option in a Pick one group. Votes guide the choice; choosing stays a deliberate tap. */
+export const tripChoiceVotes = pgTable("trip_choice_votes", {
+  tripId: uuid("trip_id").notNull().references(() => trips.id, { onDelete: "cascade" }),
+  placeId: uuid("place_id").notNull().references(() => tripPlaces.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  primaryKey({ columns: [table.placeId, table.userId] }),
+  index("trip_choice_votes_trip_idx").on(table.tripId),
+]);
