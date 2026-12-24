@@ -541,3 +541,23 @@ export const notificationDeliveries = pgTable("notification_deliveries", {
   error: text("error"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [uniqueIndex("notification_deliveries_unique").on(table.incidentId, table.userId, table.channel)]);
+
+/** A trip's private forwarding address: trip-<token>@INBOUND_EMAIL_DOMAIN. Rotating the token retires the old address. */
+export const tripInboxes = pgTable("trip_inboxes", {
+  tripId: uuid("trip_id").primaryKey().references(() => trips.id, { onDelete: "cascade" }),
+  token: text("token").notNull().unique(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** A booking email forwarded to a trip, what was read from it, and whether someone has reviewed it. */
+export const inboundMessages = pgTable("inbound_messages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tripId: uuid("trip_id").notNull().references(() => trips.id, { onDelete: "cascade" }),
+  providerMessageId: text("provider_message_id").notNull().unique(),
+  fromAddress: text("from_address").notNull(),
+  subject: text("subject").notNull().default(""),
+  status: text("status", { enum: ["received", "ready", "empty", "rejected", "failed", "imported", "dismissed"] }).notNull().default("received"),
+  found: jsonb("found"),
+  error: text("error"),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("inbound_messages_trip_idx").on(table.tripId, table.receivedAt)]);
