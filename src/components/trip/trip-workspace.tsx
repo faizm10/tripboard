@@ -1297,7 +1297,7 @@ export function TripWorkspace({
           onSave={saveFlight}
         />
       ) : null}
-      {importOpen ? <ImportBookingDialog cities={cities} onAddHotel={(stay, extras) => saveHotel(stay, "new", extras)} onAddJourney={(journey, extras) => saveFlight(journey, extras)} onClose={() => setImportOpen(false)} tripStart={planDates[0]} /> : null}
+      {importOpen ? <ImportBookingDialog cities={cities} inbox={persistable ? trip.inbox : undefined} tripId={persistable ? trip.id : undefined} onAddHotel={(stay, extras) => saveHotel(stay, "new", extras)} onAddJourney={(journey, extras) => saveFlight(journey, extras)} onClose={() => setImportOpen(false)} tripStart={planDates[0]} /> : null}
       {hotelEditor ? <HotelStayDialog cities={cities} dates={planDates} destination={details.destination} flights={flights} hotel={hotelEditor === "new" ? null : hotelEditor} hotels={plannedHotels} initialDate={activeDate ?? planDates[0] ?? ""} onClose={() => setHotelEditor(null)} onDelete={removeHotel} onSave={saveHotel} /> : null}
       {hotelQuoteEditor ? <HotelQuoteDialog cities={cities} currency={finances?.currency || trip.hotelBudgetCurrency || "USD"} dates={planDates.length ? planDates : itineraryDates} destination={details.destination} hotel={hotelQuoteEditor === "new" ? null : hotelQuoteEditor} onClose={() => setHotelQuoteEditor(null)} onDelete={removeHotel} onSave={(draft) => saveHotel(draft, hotelQuoteEditor)} /> : null}
       {inviteOpen ? <InviteDialog demo={!persistable} onClose={() => setInviteOpen(false)} tripId={trip.id} /> : null}

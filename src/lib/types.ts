@@ -2,6 +2,7 @@ import type { TravelerPreferences } from "@/lib/preferences";
 import type { ChoiceVotes } from "@/lib/votes";
 import type { BookingDetailsMap } from "@/lib/booking-details";
 import type { TripGuardView } from "@/lib/tripguard/view";
+import type { TripInbox } from "@/lib/inbound/store";
 export const PLACE_CATEGORIES = [
   "Eat",
   "Drink",
@@ -209,6 +210,8 @@ export type Trip = {
   bookingDetails?: BookingDetailsMap;
   /** What TripGuard found and checked for this trip. */
   tripguard?: TripGuardView;
+  /** The trip's forwarding address and booking emails waiting for review. */
+  inbox?: TripInbox;
 };
 
 export type TripDecision = { id: string; text: string; createdBy: string; createdByName: string; createdAt: string };
