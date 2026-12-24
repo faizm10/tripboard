@@ -19,6 +19,17 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.70.0",
+    date: "2026-12-23",
+    title: "TripGuard alerts by email and notification",
+    pr: 75,
+    changes: [
+      "When TripGuard spots a problem with a flight, everyone on the trip gets an email and a notification on the devices they turned on, once per problem.",
+      "Choose in your account whether you get email, device notifications or both, and whether to hear about everything or only the serious problems.",
+      "Tapping an alert opens the trip with TripGuard showing. On iPhone and iPad, add Tripboard to your Home Screen to get notifications.",
+    ],
+  },
+  {
     version: "0.69.0",
     date: "2026-12-23",
     title: "TripGuard watches your flights",

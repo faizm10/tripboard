@@ -211,6 +211,13 @@
       "when": 1798085758292,
       "tag": "0029_tripguard_core",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798086343376,
+      "tag": "0030_notifications",
+      "breakpoints": true
     }
   ]
 }

@@ -163,12 +163,15 @@ export function TripWorkspace({
   mapToken,
   viewer,
   openGroup = false,
+  openTripGuard = false,
 }: {
   trip: Trip;
   mapToken?: string;
   viewer?: TripViewer;
   /** Opens the group panel on arrival, e.g. right after someone accepts an invite. */
   openGroup?: boolean;
+  /** Opened from a TripGuard email or notification. */
+  openTripGuard?: boolean;
 }) {
   const router = useRouter();
   const [places, setPlaces] = useState(trip.places);
@@ -210,7 +213,7 @@ export function TripWorkspace({
   const splitHandleRef = useRef<HTMLDivElement>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [groupOpen, setGroupOpen] = useState(openGroup);
-  const [guardOpen, setGuardOpen] = useState(false);
+  const [guardOpen, setGuardOpen] = useState(openTripGuard);
   const guardAlerts = openIncidents(trip.tripguard);
   const [choiceVotes, setChoiceVotes] = useState<ChoiceVotes>(trip.choiceVotes ?? {});
   const [bookingDetails, setBookingDetails] = useState<BookingDetailsMap>(trip.bookingDetails ?? {});
