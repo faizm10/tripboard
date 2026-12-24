@@ -456,3 +456,21 @@ export const agentRuns = pgTable("agent_runs", {
   index("agent_runs_trip_started_idx").on(table.tripId, table.startedAt),
   index("agent_runs_task_started_idx").on(table.task, table.startedAt),
 ]);
+
+/**
+ * What TripGuard needs to know about a booking beyond the itinerary: the confirmation code, who is
+ * travelling on it, where it came from, and whether to watch it. One row per journey or hotel stay.
+ */
+export const tripBookingDetails = pgTable("trip_booking_details", {
+  tripId: uuid("trip_id").notNull().references(() => trips.id, { onDelete: "cascade" }),
+  kind: text("kind", { enum: ["journey", "hotel"] }).notNull(),
+  refId: uuid("ref_id").notNull(),
+  confirmationCode: text("confirmation_code").notNull().default(""),
+  travelerIds: jsonb("traveler_ids").$type<string[]>().notNull().default([]),
+  source: text("source", { enum: ["manual", "paste", "email"] }).notNull().default("manual"),
+  monitored: boolean("monitored").notNull().default(true),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  primaryKey({ columns: [table.kind, table.refId] }),
+  index("trip_booking_details_trip_idx").on(table.tripId),
+]);
