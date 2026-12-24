@@ -4,9 +4,13 @@ import type { Flight } from "@/lib/types";
 import type { TripGuardView } from "@/lib/tripguard/view";
 
 const dismissIncident = vi.fn();
+const applyRecoveryOption = vi.fn();
+const dismissRecoveryPlan = vi.fn();
 const saveBookingDetails = vi.fn();
 vi.mock("@/app/trips/group-actions", () => ({
   dismissIncident: (...args: unknown[]) => dismissIncident(...args),
+  applyRecoveryOption: (...args: unknown[]) => applyRecoveryOption(...args),
+  dismissRecoveryPlan: (...args: unknown[]) => dismissRecoveryPlan(...args),
   saveBookingDetails: (...args: unknown[]) => saveBookingDetails(...args),
 }));
 
@@ -57,5 +61,29 @@ describe("TripGuardDialog", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Watch" }));
     await waitFor(() => expect(saveBookingDetails).toHaveBeenCalledWith(expect.objectContaining({ monitored: false, confirmationCode: "" })));
     expect(onDetailsSaved).toHaveBeenCalledWith(expect.objectContaining({ monitored: false }));
+  });
+});
+
+describe("TripGuardDialog recovery", () => {
+  it("asks before applying a rebooking, then updates the trip", async () => {
+    const op = { op: "update_journey" as const, journeyId: flight.id, airline: "Air Canada", flightNumber: "AC858", plannedDate: "2026-05-01", arrivalDate: "2026-05-02", departureTime: "21:00", arrivalTime: "09:10" };
+    const cancelled: TripGuardView = {
+      enabled: true,
+      checks: [],
+      incidents: [{ id: "c1", kind: "cancelled", severity: "critical", title: "AC 856 is cancelled", detail: "", subjectKey: `journey:${flight.id}`, status: "open", detectedAt: new Date().toISOString(),
+        recovery: { id: "p1", status: "ready", summary: "AC 856 is cancelled. TripGuard found 1 later flight on the same route.", appliedOptionId: null, options: [
+          { id: "rebook-1", kind: "rebook", title: "AC858 at 21:00", detail: "Lands 09:10.", ops: [op], issues: [] },
+          { id: "contact", kind: "contact", title: "Contact the airline", detail: "", ops: [], issues: [] },
+        ] } }],
+    };
+    applyRecoveryOption.mockResolvedValue({ ok: true, data: { applied: "rebook-1" } });
+    const onPlanApplied = vi.fn();
+    render(<TripGuardDialog bookingDetails={{}} demo={false} flights={[flight]} onClose={vi.fn()} onDetailsSaved={vi.fn()} onPlanApplied={onPlanApplied} tripId="trip" view={cancelled} />);
+    expect(screen.getByText(/TripGuard found 1 later flight/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "I’ve switched to this flight" }));
+    fireEvent.click(screen.getByRole("button", { name: "Update trip" }));
+    await waitFor(() => expect(applyRecoveryOption).toHaveBeenCalledWith("trip", "p1", "rebook-1"));
+    await waitFor(() => expect(onPlanApplied).toHaveBeenCalledWith([op]));
+    expect(screen.getByRole("heading", { name: "Nothing needs you right now." })).toBeTruthy();
   });
 });
