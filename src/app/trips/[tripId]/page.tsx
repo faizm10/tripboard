@@ -21,9 +21,9 @@ export async function generateMetadata({ params }: { params: Promise<{ tripId: s
   return { title: "Trip" };
 }
 
-export default async function TripPage({ params, searchParams }: { params: Promise<{ tripId: string }>; searchParams: Promise<{ joined?: string }> }) {
+export default async function TripPage({ params, searchParams }: { params: Promise<{ tripId: string }>; searchParams: Promise<{ joined?: string; tripguard?: string }> }) {
   const { tripId } = await params;
-  const { joined } = await searchParams;
+  const { joined, tripguard } = await searchParams;
   const viewer = await getViewer();
   if (viewer?.restricted) redirect("/sign-in?restricted=1");
   const name = viewer?.name ?? "Traveller";
@@ -34,7 +34,7 @@ export default async function TripPage({ params, searchParams }: { params: Promi
       return (
         <main className="workspace-page">
           <AppHeader demo={viewer.demo} email={viewer.email} image={viewer.image} name={name} people={trip.collaborators} tripTitle={trip.title} />
-          <TripWorkspace mapToken={process.env.NEXT_PUBLIC_MAPBOX_TOKEN} openGroup={joined === "1"} trip={trip} viewer={toTripViewer(viewer)} />
+          <TripWorkspace mapToken={process.env.NEXT_PUBLIC_MAPBOX_TOKEN} openGroup={joined === "1"} openTripGuard={tripguard === "1"} trip={trip} viewer={toTripViewer(viewer)} />
         </main>
       );
     }
