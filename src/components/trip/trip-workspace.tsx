@@ -88,7 +88,8 @@ import { ActivityBanner, ActivityMenu, useTripActivity } from "@/components/trip
 import { InviteDialog } from "@/components/trip/invite-dialog";
 import { GroupDialog } from "@/components/trip/group-dialog";
 import { ChoiceVoteButton, ChoiceVotesProvider } from "@/components/trip/choice-votes";
-import { toggleChoiceVote as persistToggleChoiceVote } from "@/app/trips/group-actions";
+import { saveBookingDetails as persistBookingDetails, toggleChoiceVote as persistToggleChoiceVote } from "@/app/trips/group-actions";
+import { bookingKey, type BookingDetailsMap, type BookingExtras } from "@/lib/booking-details";
 import { leadingOption, toggleVoteIn, type ChoiceVotes } from "@/lib/votes";
 import { budgetBreakdown } from "@/lib/agent/group-checks";
 import { EMPTY_PREFERENCES } from "@/lib/preferences";
@@ -207,6 +208,18 @@ export function TripWorkspace({
   const [inviteOpen, setInviteOpen] = useState(false);
   const [groupOpen, setGroupOpen] = useState(openGroup);
   const [choiceVotes, setChoiceVotes] = useState<ChoiceVotes>(trip.choiceVotes ?? {});
+  const [bookingDetails, setBookingDetails] = useState<BookingDetailsMap>(trip.bookingDetails ?? {});
+
+  /** Saves what an import learned about a booking once the booking has its real id. Best effort. */
+  async function saveImportedDetails(kind: "journey" | "hotel", refId: string, extras?: BookingExtras) {
+    if (!extras?.confirmationCode) return;
+    try {
+      const { details } = await unwrap(persistBookingDetails({ tripId: trip.id, kind, refId, confirmationCode: extras.confirmationCode, source: extras.source }));
+      setBookingDetails((current) => ({ ...current, [bookingKey(kind, refId)]: details }));
+    } catch (error) {
+      console.warn("Couldn't save the booking's confirmation code", error);
+    }
+  }
   const [logisticsOpen, setLogisticsOpen] = useState(false);
   const [placeEditor, setPlaceEditor] = useState<Place | null>(null);
   const [flightEditor, setFlightEditor] = useState<{ mode: JourneyMode; flight: Flight | null } | null>(null);
@@ -770,7 +783,7 @@ export function TripWorkspace({
     });
   }
 
-  function saveFlight(draft: FlightDraft) {
+  function saveFlight(draft: FlightDraft, extras?: BookingExtras) {
     const existing = flightEditor?.flight ?? null;
     const previous = flights;
     if (existing) {
@@ -796,6 +809,7 @@ export function TripWorkspace({
         const saved = await unwrap(persistAddFlight({ tripId: trip.id, ...draft }));
         if (!("id" in saved) || !saved.id) return;
         setFlights((current) => current.map((flight) => flight.id === next.id ? { ...flight, id: saved.id } : flight));
+        await saveImportedDetails("journey", saved.id, extras);
       } catch (error) {
         setFlights((current) => current.filter((flight) => flight.id !== next.id));
         throw error;
@@ -843,7 +857,7 @@ export function TripWorkspace({
     };
   }
 
-  function saveHotel(draft: HotelStayDraft | HotelQuoteDraft, editor: HotelStay | "new" | null = hotelEditor) {
+  function saveHotel(draft: HotelStayDraft | HotelQuoteDraft, editor: HotelStay | "new" | null = hotelEditor, extras?: BookingExtras) {
     const existing = editor && editor !== "new" ? editor : null;
     const previous = hotels;
     if (existing) {
@@ -866,6 +880,7 @@ export function TripWorkspace({
         const saved = await unwrap(persistAddHotelStay(hotelPayload(next)));
         if (!("id" in saved) || !saved.id) return;
         setHotels((current) => current.map((hotel) => hotel.id === next.id ? { ...hotel, id: saved.id } : hotel));
+        await saveImportedDetails("hotel", saved.id, extras);
       } catch (error) { setHotels((current) => current.filter((hotel) => hotel.id !== next.id)); throw error; }
     });
   }
@@ -1058,6 +1073,7 @@ export function TripWorkspace({
             tripId={trip.id}
           />
           {workspaceMode === "money" || workspaceMode === "day" || workspaceMode === "hotels" ? null : <JourneyBoard
+            bookingDetails={bookingDetails}
             flights={flights}
             onAdd={(mode) => setFlightEditor({ mode, flight: null })}
             onEdit={(flight) => setFlightEditor({ mode: journeyModeOf(flight), flight })}
@@ -1265,7 +1281,7 @@ export function TripWorkspace({
           onSave={saveFlight}
         />
       ) : null}
-      {importOpen ? <ImportBookingDialog cities={cities} onAddHotel={saveHotel} onAddJourney={saveFlight} onClose={() => setImportOpen(false)} tripStart={planDates[0]} /> : null}
+      {importOpen ? <ImportBookingDialog cities={cities} onAddHotel={(stay, extras) => saveHotel(stay, "new", extras)} onAddJourney={(journey, extras) => saveFlight(journey, extras)} onClose={() => setImportOpen(false)} tripStart={planDates[0]} /> : null}
       {hotelEditor ? <HotelStayDialog cities={cities} dates={planDates} destination={details.destination} flights={flights} hotel={hotelEditor === "new" ? null : hotelEditor} hotels={plannedHotels} initialDate={activeDate ?? planDates[0] ?? ""} onClose={() => setHotelEditor(null)} onDelete={removeHotel} onSave={saveHotel} /> : null}
       {hotelQuoteEditor ? <HotelQuoteDialog cities={cities} currency={finances?.currency || trip.hotelBudgetCurrency || "USD"} dates={planDates.length ? planDates : itineraryDates} destination={details.destination} hotel={hotelQuoteEditor === "new" ? null : hotelQuoteEditor} onClose={() => setHotelQuoteEditor(null)} onDelete={removeHotel} onSave={(draft) => saveHotel(draft, hotelQuoteEditor)} /> : null}
       {inviteOpen ? <InviteDialog demo={!persistable} onClose={() => setInviteOpen(false)} tripId={trip.id} /> : null}
@@ -1310,11 +1326,13 @@ export function TripWorkspace({
 }
 
 function JourneyBoard({
+  bookingDetails,
   flights,
   onAdd,
   onEdit,
   onImport,
 }: {
+  bookingDetails: BookingDetailsMap;
   flights: Flight[];
   onAdd: (mode: JourneyMode) => void;
   onEdit: (flight: Flight) => void;
@@ -1366,7 +1384,7 @@ function JourneyBoard({
                 <button className="flight-strip" key={flight.id} onClick={() => onEdit(flight)} type="button">
                   <span className="flight-strip-icon"><JourneyIcon mode={mode} /></span>
                   <span className="flight-strip-route">
-                    <small>{formatDayHeading(flight.plannedDate).date} · {[flight.airline, flight.flightNumber].filter(Boolean).join(" · ") || mode}</small>
+                    <small>{formatDayHeading(flight.plannedDate).date} · {[flight.airline, flight.flightNumber].filter(Boolean).join(" · ") || mode}{bookingDetails[bookingKey("journey", flight.id)]?.confirmationCode ? ` · Ref ${bookingDetails[bookingKey("journey", flight.id)].confirmationCode}` : ""}</small>
                     <strong>{flight.departureAirport}<ArrowRight size={14} />{flight.arrivalAirport}</strong>
                   </span>
                   <span className="flight-strip-times">
