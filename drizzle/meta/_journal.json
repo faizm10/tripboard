@@ -183,6 +183,13 @@
       "when": 1798085004181,
       "tag": "0025_choice_votes",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798085114189,
+      "tag": "0026_group_decisions",
+      "breakpoints": true
     }
   ]
 }
