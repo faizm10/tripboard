@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { countryFromDestination, formatDateLabel } from "@/lib/dates";
 import { getDatabase } from "@/lib/db";
 import { recoveryPlans, travelerProfiles, tripBookingDetails, tripguardIncidents, tripguardMonitors, tripChoiceVotes, tripDecisions, tripPreferences, tripExpenses, tripFinances, tripTransitPlans, tripAgendaDayNotes, tripAgendaItems, tripAgendas, tripCities, tripDayNotes, tripFlights, tripHotels, tripInvitationAcceptances, tripInvitations, tripMembers, tripPlaces, trips } from "@/lib/db/schema";
@@ -759,7 +759,7 @@ async function loadTripGuard(db: NonNullable<ReturnType<typeof getDatabase>>, tr
       db
         .select({ id: tripguardIncidents.id, kind: tripguardIncidents.kind, severity: tripguardIncidents.severity, title: tripguardIncidents.title, detail: tripguardIncidents.detail, subjectKey: tripguardIncidents.subjectKey, status: tripguardIncidents.status, detectedAt: tripguardIncidents.detectedAt, impact: tripguardIncidents.impact })
         .from(tripguardIncidents)
-        .where(and(eq(tripguardIncidents.tripId, tripId), sql`(${tripguardIncidents.status} = 'open' or ${tripguardIncidents.detectedAt} > ${since})`))
+        .where(and(eq(tripguardIncidents.tripId, tripId), or(eq(tripguardIncidents.status, "open"), gt(tripguardIncidents.detectedAt, since))))
         .orderBy(desc(tripguardIncidents.detectedAt))
         .limit(30),
       db
