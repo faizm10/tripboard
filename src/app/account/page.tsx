@@ -5,7 +5,8 @@ import { AccountAiKeys } from "@/components/account/account-ai-keys";
 import { AccountAssistant } from "@/components/account/account-assistant";
 import { AccountNotifications } from "@/components/account/account-notifications";
 import { AccountPanel } from "@/components/account/account-panel";
-import { getNotificationSettings, DEFAULT_NOTIFICATION_SETTINGS } from "@/lib/notify/settings";
+import { getImessageLink, getNotificationSettings, DEFAULT_NOTIFICATION_SETTINGS } from "@/lib/notify/settings";
+import { photonConfig } from "@/lib/notify/photon";
 import { vapidPublicKey } from "@/lib/notify/push";
 import { AppHeader } from "@/components/site/app-header";
 import { SiteFooter } from "@/components/site/site-footer";
@@ -25,6 +26,7 @@ export default async function AccountPage() {
   const name = viewer.name?.trim() || "Traveller";
   const email = viewer.email ?? "";
   const notificationSettings = viewer.demo ? DEFAULT_NOTIFICATION_SETTINGS : await getNotificationSettings(viewer.id);
+  const imessage = await getImessageLink(viewer.id, !viewer.demo && Boolean(photonConfig()));
   const [saving, usage, conversations, apiKeys] = viewer.demo
     ? [false, await getUsageSummary(viewer.id), [], []]
     : await Promise.all([getSaveConversations(viewer.id), getUsageSummary(viewer.id), listConversations(viewer.id), listApiKeys(viewer.id)]);
@@ -37,7 +39,7 @@ export default async function AccountPage() {
         <h1>Your account.</h1>
         <p className="account-lede">This is how your name shows up on trips.</p>
         <AccountPanel demo={viewer.demo} email={email} image={viewer.image} name={name} />
-        <AccountNotifications demo={viewer.demo} initial={notificationSettings} publicKey={vapidPublicKey()} />
+        <AccountNotifications demo={viewer.demo} imessage={imessage} initial={notificationSettings} publicKey={vapidPublicKey()} />
         <AccountAssistant conversations={conversations} demo={viewer.demo} saving={saving} usage={usage} />
         <section className="account-panel">
           <h2>Connect your AI</h2>
