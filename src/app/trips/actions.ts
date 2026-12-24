@@ -8,6 +8,7 @@ import { getViewer } from "@/lib/auth";
 import { getDatabase } from "@/lib/db";
 import { countryFromDestination } from "@/lib/dates";
 import { tripActivity, tripExpenses, tripFinances, tripTransitPlans, tripAgendaDayNotes, tripAgendaItems, tripAgendas, tripCities, tripDayNotes, tripFlights, tripHotels, tripInvitationAcceptances, tripInvitations, tripMembers, tripPlaces, trips } from "@/lib/db/schema";
+import { bumpTripRevision } from "@/lib/trip-revision";
 import { createInviteToken, hashInviteToken, inviteExpiresAt, inviteStatus } from "@/lib/invitations";
 import type { TripInvitationSummary } from "@/lib/types";
 import {
@@ -86,6 +87,13 @@ function revalidateTrip(tripId: string) {
   revalidatePath(`/trips/${tripId}`);
 }
 
+/** Refreshes the trip and moves its revision for small changes that don't earn an activity line. */
+async function touchTrip(tripId: string) {
+  revalidateTrip(tripId);
+  const db = getDatabase();
+  if (db) await bumpTripRevision(db, tripId);
+}
+
 /**
  * Refreshes the trip like revalidateTrip and records a one-line summary for collaborators.
  * Logging never blocks the save: before the activity migration runs it is silently skipped.
@@ -94,6 +102,7 @@ async function recordChange(tripId: string, viewer: { id: string; name?: string 
   revalidateTrip(tripId);
   const db = getDatabase();
   if (!db) return;
+  await bumpTripRevision(db, tripId);
   try {
     await db.insert(tripActivity).values({ tripId, actorId: viewer.id, actorName: viewer.name?.trim() || "Someone", summary: summary.slice(0, 200) });
   } catch (error) {
@@ -374,7 +383,7 @@ async function updatePlaceAction(input: unknown) {
     .where(and(eq(tripPlaces.id, data.placeId), eq(tripPlaces.tripId, data.tripId)))
     .returning({ id: tripPlaces.id });
   if (!updated) throw new Error("This place could not be updated.");
-  revalidateTrip(data.tripId);
+  await touchTrip(data.tripId);
   return { demo: false };
 }
 
@@ -935,7 +944,7 @@ async function saveAgendaDayNoteAction(input: unknown) {
     if (isAgendaSchemaMissing(error)) throw agendaMigrationError();
     throw error;
   }
-  revalidateTrip(data.tripId);
+  await touchTrip(data.tripId);
   return { demo: false };
 }
 
@@ -996,7 +1005,7 @@ async function updateAgendaItemAction(input: unknown) {
     if (isAgendaSchemaMissing(error)) throw agendaMigrationError();
     throw error;
   }
-  revalidateTrip(data.tripId);
+  await touchTrip(data.tripId);
   return { demo: false };
 }
 
