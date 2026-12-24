@@ -19,6 +19,16 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.74.0",
+    date: "2026-12-23",
+    title: "TripGuard drafts a plan B",
+    pr: 79,
+    changes: [
+      "When a flight is cancelled, diverted, badly delayed or about to break a connection, TripGuard lists up to three later flights on the same route, and says which would clash with the rest of the trip or make you late for your hotel.",
+      "Once the airline has moved you, tap “I’ve switched to this flight” and Tripboard updates the journey, closes the alert, tells the group and starts watching the new flight. Tripboard never books or changes tickets for you.",
+    ],
+  },
+  {
     version: "0.73.0",
     date: "2026-12-23",
     title: "Import bookings from PDFs and calendar files",
