@@ -873,6 +873,12 @@ function ChangesCard({
 
       {changes.note && !allKeys.length ? <p className="assistant-changes-status error">The assistant couldn’t match those places. Ask it to try again.</p> : null}
 
+      {changes.issues?.length ? (
+        <ul className="assistant-change-issues" aria-label="Things to check before applying">
+          {changes.issues.slice(0, 5).map((issue, index) => <li className={issue.severity === "error" ? "error" : undefined} key={`${issue.code}-${index}`}>{issue.message}</li>)}
+        </ul>
+      ) : null}
+
       <footer>
         {status.message ? <p className={`assistant-changes-status${status.state === "error" ? " error" : ""}`} role="status">{status.state === "done" ? <Check size={13} /> : null}{status.message}</p> : null}
         {status.state === "done" ? null : onApply ? (
