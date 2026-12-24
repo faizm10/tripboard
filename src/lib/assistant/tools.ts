@@ -3,6 +3,8 @@ import { z } from "zod";
 import { nearestHotel } from "@/lib/assistant/suggestions";
 import { searchPlaces } from "@/lib/place-search";
 import type { PlaceSearchResult, Trip } from "@/lib/types";
+import { changeSetFromProposal } from "@/lib/agent/change-set";
+import { verifyChangeSet, type Issue } from "@/lib/agent/verify";
 
 export type AssistantPick = PlaceSearchResult & {
   reason: string;
@@ -152,6 +154,13 @@ export function createAssistantTools(trip: Trip, known: Map<string, PlaceSearchR
           })),
         };
         if (missing.length) changes.note = `Unknown ids ${missing.join(", ")}: search first, then propose using the returned ids.`;
+        // Deterministic checks run before the draft is shown, so problems are flagged on the card.
+        try {
+          const issues = verifyChangeSet(trip, changeSetFromProposal(changes, { tripId: trip.id, baseRevision: trip.revision ?? 0 }));
+          if (issues.length) changes.issues = issues;
+        } catch (error) {
+          console.warn("[assistant] couldn't verify the draft", error);
+        }
         return changes;
       },
     }),
@@ -168,6 +177,8 @@ export type ProposedChanges = {
   agenda: string;
   expenses: ProposedExpense[];
   note?: string;
+  /** Problems the verifier found, shown on the draft before anyone applies it. */
+  issues?: Issue[];
 };
 
 export type AssistantTools = InferUITools<ReturnType<typeof createAssistantTools>>;
