@@ -19,6 +19,17 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.82.0",
+    date: "2026-12-24",
+    title: "Cleaner map pins",
+    pr: 62,
+    changes: [
+      "Map pins are now small flat dots in each category's colour, with the same line icons as the place list instead of emoji stickers.",
+      "On a day route, each pin shows its stop number, so it lines up with the lines between stops.",
+      "Places that still need a day show as a dashed outline, and your hotel uses a bed icon instead of an \"H\".",
+    ],
+  },
+  {
     version: "0.81.0",
     date: "2026-12-24",
     title: "Lines between stops and a transit map",
