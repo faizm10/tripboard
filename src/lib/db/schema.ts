@@ -509,3 +509,35 @@ export const tripguardIncidents = pgTable("tripguard_incidents", {
   detectedAt: timestamp("detected_at", { withTimezone: true }).notNull().defaultNow(),
   resolvedAt: timestamp("resolved_at", { withTimezone: true }),
 }, (table) => [index("tripguard_incidents_trip_idx").on(table.tripId, table.status, table.detectedAt)]);
+
+/** How each person wants TripGuard to reach them. A missing row means email and push for warnings and worse. */
+export const notificationSettings = pgTable("notification_settings", {
+  userId: text("user_id").primaryKey(),
+  email: boolean("email").notNull().default(true),
+  push: boolean("push").notNull().default(true),
+  minSeverity: text("min_severity", { enum: ["info", "warning", "critical"] }).notNull().default("warning"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** One browser or installed app that accepted Web Push for a person. */
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull(),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  userAgent: text("user_agent").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
+}, (table) => [index("push_subscriptions_user_idx").on(table.userId)]);
+
+/** One alert to one person on one channel. The unique key makes sending idempotent across overlapping runs. */
+export const notificationDeliveries = pgTable("notification_deliveries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  incidentId: uuid("incident_id").notNull().references(() => tripguardIncidents.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
+  channel: text("channel", { enum: ["email", "push", "message"] }).notNull(),
+  status: text("status", { enum: ["pending", "sent", "failed", "skipped"] }).notNull().default("pending"),
+  error: text("error"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [uniqueIndex("notification_deliveries_unique").on(table.incidentId, table.userId, table.channel)]);
