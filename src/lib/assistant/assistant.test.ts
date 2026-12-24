@@ -160,3 +160,26 @@ describe("propose_changes", () => {
     expect(output.note).toContain("p99");
   });
 });
+
+describe("assistantInstructions itinerary checks", () => {
+  it("lists conflicts Tripboard found so the assistant can raise them", async () => {
+    const { assistantInstructions } = await import("@/lib/assistant/context");
+    const { demoTrips } = await import("@/lib/demo-data");
+    const trip = {
+      ...demoTrips[0],
+      hotels: [
+        { id: "a", name: "Jane", address: "", coordinates: [0, 0] as [number, number], startDate: "2026-04-10", endDate: "2026-04-11" },
+        { id: "b", name: "Ace", address: "", coordinates: [0, 0] as [number, number], startDate: "2026-04-11", endDate: "2026-04-12" },
+      ],
+    };
+    const text = assistantInstructions(trip, "2026-04-01");
+    expect(text).toContain("<itinerary_checks>");
+    expect(text).toContain("booked at both Jane and Ace");
+  });
+
+  it("leaves the section out when nothing conflicts", async () => {
+    const { assistantInstructions } = await import("@/lib/assistant/context");
+    const { demoTrips } = await import("@/lib/demo-data");
+    expect(assistantInstructions({ ...demoTrips[0], flights: [], hotels: [] }, "2026-04-01")).not.toContain("<itinerary_checks>");
+  });
+});
