@@ -1,3 +1,4 @@
+import { verifyGroup } from "@/lib/agent/group-checks";
 import { verifyItinerary } from "@/lib/agent/verify";
 import { describePreferences } from "@/lib/preferences";
 import type { Trip } from "@/lib/types";
@@ -112,7 +113,7 @@ export function describeTrip(trip: Trip) {
 
 /** Conflicts Tripboard's own checks found, so the assistant can raise them instead of guessing. */
 function itineraryChecks(trip: Trip) {
-  const issues = verifyItinerary(trip);
+  const issues = [...verifyItinerary(trip), ...verifyGroup(trip)];
   if (!issues.length) return "";
   return `\n<itinerary_checks>\n${issues.map((issue) => `- ${issue.message}`).join("\n")}\n</itinerary_checks>\nMention these when the user asks what to fix or check, or when they bear on the question.\n`;
 }

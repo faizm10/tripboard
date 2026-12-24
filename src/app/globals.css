@@ -1847,6 +1847,11 @@ input[type="date"]:invalid::-webkit-datetime-edit, input[type="time"]:invalid::-
 .group-chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .group-chips small { padding: 3px 8px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); font-size: 12px; }
 .group-note { color: var(--muted); font-size: 12.5px; }
+.group-budget { display: grid; gap: 4px; color: var(--muted); font-size: 12.5px; }
+.group-budget.over { color: var(--cat-eat-ink); font-weight: 600; }
+.group-budget-bar { display: block; width: 100%; max-width: 220px; height: 4px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.group-budget-bar > span { display: block; height: 100%; background: var(--ink); }
+.group-budget.over .group-budget-bar > span { background: var(--cat-eat-ink); }
 .group-form { display: grid; gap: 14px; }
 .group-tags, .group-pace { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
 .group-tags legend, .group-pace legend { margin-bottom: 6px; font-size: 13px; font-weight: 650; }
