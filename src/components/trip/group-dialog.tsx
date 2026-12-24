@@ -17,6 +17,8 @@ import {
   type TravelerPreferences,
 } from "@/lib/preferences";
 import type { TripDecision } from "@/lib/types";
+import type { PersonBudget } from "@/lib/agent/group-checks";
+import { formatMoney } from "@/lib/finances";
 
 function summaryChips(preferences: Preferences) {
   return [
@@ -58,7 +60,23 @@ function TagPicker({ label, options, value, onChange }: { label: string; options
   );
 }
 
+function BudgetLine({ person }: { person?: PersonBudget }) {
+  if (!person || person.shareCents == null) return null;
+  const share = formatMoney(person.shareCents, person.currency);
+  if (!person.budget) return <span className="group-budget">Share of costs so far: {share}</span>;
+  if (!person.comparable) return <span className="group-budget">Share so far {share} · budget is in {person.budget.currency}</span>;
+  const over = person.shareCents > person.budget.amountCents;
+  const ratio = Math.min(100, Math.round((person.shareCents / person.budget.amountCents) * 100));
+  return (
+    <span className={`group-budget${over ? " over" : ""}`}>
+      Share so far {share} of {formatBudget(person.budget)}
+      <span aria-hidden="true" className="group-budget-bar"><span style={{ width: `${ratio}%` }} /></span>
+    </span>
+  );
+}
+
 export function GroupDialog({
+  budgets = [],
   decisions = [],
   demo,
   isOwner = false,
@@ -68,6 +86,8 @@ export function GroupDialog({
   tripCurrency,
   viewerId,
 }: {
+  /** Each traveller's share of logged costs against their budget. */
+  budgets?: PersonBudget[];
   decisions?: TripDecision[];
   demo: boolean;
   isOwner?: boolean;
@@ -165,6 +185,7 @@ export function GroupDialog({
                 <div>
                   <strong>{traveler.name}{traveler.userId === viewerId ? " (you)" : ""}</strong>
                   {chips.length ? <span className="group-chips">{chips.map((chip) => <small key={chip}>{chip}</small>)}</span> : <em>No preferences yet</em>}
+                  <BudgetLine person={budgets.find((person) => person.userId === traveler.userId)} />
                   {traveler.preferences.mobility ? <span className="group-note">Mobility: {traveler.preferences.mobility}</span> : null}
                   {traveler.preferences.notes ? <span className="group-note">{traveler.preferences.notes}</span> : null}
                 </div>
