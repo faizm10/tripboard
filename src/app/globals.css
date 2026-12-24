@@ -3575,3 +3575,5 @@ ul.itinerary-places { list-style: disc; }
 .import-inbox small { color: var(--muted); }
 .import-inbox li > span { display: flex; gap: 6px; }
 .link-button { padding: 0; border: 0; background: none; color: var(--muted); font-size: 12.5px; text-decoration: underline; cursor: pointer; }
+.import-upload { cursor: pointer; }
+.import-upload.disabled { opacity: .5; pointer-events: none; }
