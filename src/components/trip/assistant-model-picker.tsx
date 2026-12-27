@@ -1,9 +1,10 @@
+import { KeyRound } from "lucide-react";
 import Link from "next/link";
-import { choiceValue, OWN_KEY_PROVIDERS, PROVIDER_INFO, type AssistantChoice, type OwnKeyProvider } from "@/lib/assistant/providers";
+import { choiceValue, OWN_KEY_PROVIDERS, PROVIDER_INFO, type AssistantChoice, type ConnectedProvider } from "@/lib/assistant/providers";
 
 type Props = {
   choice: AssistantChoice;
-  connected: OwnKeyProvider[];
+  connected: ConnectedProvider[];
   disabled: boolean;
   onChange: (value: string) => void;
 };
@@ -18,16 +19,16 @@ export function AssistantModelPicker({ choice, connected, disabled, onChange }: 
     );
   }
 
-  const missing = OWN_KEY_PROVIDERS.filter((provider) => !connected.includes(provider));
+  const missing = OWN_KEY_PROVIDERS.filter((provider) => !connected.some((item) => item.provider === provider));
   return (
     <div className="assistant-provider">
-      <label htmlFor="assistant-provider">Answer with</label>
+      <label className="sr-only" htmlFor="assistant-provider">Answer with</label>
       <select disabled={disabled} id="assistant-provider" onChange={(event) => onChange(event.target.value)} value={choiceValue(choice)}>
         <option value="free">Free models</option>
-        {connected.map((provider) => (
+        {connected.map(({ provider, models }) => (
           <optgroup key={provider} label={PROVIDER_INFO[provider].name}>
-            {PROVIDER_INFO[provider].models.map((model) => (
-              <option key={model.id} value={choiceValue({ provider, model: model.id })}>{model.label}</option>
+            {models.map((model) => (
+              <option key={model.family} value={choiceValue({ provider, model: model.family })}>{model.label}</option>
             ))}
           </optgroup>
         ))}
@@ -35,7 +36,11 @@ export function AssistantModelPicker({ choice, connected, disabled, onChange }: 
           <option disabled key={provider} value={provider}>{PROVIDER_INFO[provider].name} (not connected)</option>
         ))}
       </select>
-      <Link href="/account#ai-keys">{missing.length ? "Connect more" : "Manage keys"}</Link>
+      {missing.length ? (
+        <Link href="/account#ai-keys">Connect more</Link>
+      ) : (
+        <Link aria-label="Manage keys" className="assistant-keys" href="/account#ai-keys" title="Manage keys"><KeyRound aria-hidden="true" size={14} /></Link>
+      )}
     </div>
   );
 }
