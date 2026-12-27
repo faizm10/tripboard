@@ -19,6 +19,16 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.84.0",
+    date: "2026-12-27",
+    title: "Use Grok in the trip assistant, and newer models",
+    changes: [
+      "Connect your own xAI key on your account page to get answers from Grok 4.7 or Grok 4.3.",
+      "Once you\u2019ve added a key, the \u201cAnswer with\u201d list also shows the providers you haven\u2019t connected yet, with a link to add them.",
+      "Newer models for your own keys: Claude Sonnet 5.6 and Opus 5.6, GPT-6.2 Sol and Gemini 4 Carbon.",
+    ],
+  },
+  {
     version: "0.83.0",
     date: "2026-12-24",
     title: "Map legend for pin colours",
