@@ -22,6 +22,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "0.84.0",
     date: "2026-12-27",
     title: "Grok, always-current models and a cleaner message box in the trip assistant",
+    pr: 63,
     changes: [
       "Connect your own xAI key on your account page to get answers from Grok.",
       "Models from your own keys now update themselves: pick Claude Opus once and you move to each new Opus as soon as your key can use it. The free models move up the same way.",
