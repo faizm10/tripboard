@@ -23,17 +23,25 @@ describe("gatewayModelFor", () => {
   });
 });
 
+describe("gateway defaults", () => {
+  it("spells versions with a dot, as AI Gateway and AGENT_MODEL_PRICES do", () => {
+    for (const model of Object.values(GATEWAY_DEFAULTS)) expect(model).toMatch(/^anthropic\/claude-[a-z]+-\d+\.\d+$/);
+  });
+});
+
 describe("routeModel", () => {
   it("routes through the gateway as a paid model with a budget", () => {
     vi.stubEnv("AI_GATEWAY_API_KEY", "vck_test");
     const routed = routeModel("recover");
     expect(routed).toMatchObject({ label: GATEWAY_DEFAULTS.recover, paid: true, maxOutputTokens: 3000 });
+    // Claude 5 models don't take sampling settings.
+    expect(routed).not.toHaveProperty("temperature");
   });
 
   it("falls back to the free OpenRouter models", () => {
     vi.stubEnv("AI_GATEWAY_API_KEY", "");
     vi.stubEnv("OPENROUTER_API_KEY", "sk-or-test");
-    expect(routeModel("extract")).toMatchObject({ paid: false });
+    expect(routeModel("extract")).toMatchObject({ paid: false, temperature: 0 });
   });
 
   it("explains when no provider is set up", () => {
