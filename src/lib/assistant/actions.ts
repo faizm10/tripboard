@@ -2,9 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { deleteApiKey, listApiKeys, saveApiKey, type SavedApiKey } from "@/lib/assistant/api-keys";
+import { deleteApiKey, getApiKey, listApiKeys, saveApiKey, type SavedApiKey } from "@/lib/assistant/api-keys";
+import { latestModels } from "@/lib/assistant/latest-models";
 import { isKeyAccepted } from "@/lib/assistant/own-key-model";
-import { OWN_KEY_PROVIDERS, PROVIDER_INFO, type OwnKeyProvider } from "@/lib/assistant/providers";
+import { OWN_KEY_PROVIDERS, PROVIDER_INFO, type ConnectedProvider } from "@/lib/assistant/providers";
 import { getViewer } from "@/lib/auth";
 import {
   deleteAllConversations,
@@ -72,12 +73,17 @@ export async function updateSaveConversations(save: unknown) {
   return { saving: parsed.data };
 }
 
-/** Which own-key providers the chat can offer. Null means this viewer can't connect any. */
-export async function loadConnectedProviders(): Promise<OwnKeyProvider[] | null> {
+/** Which own-key providers the chat can offer, each with its newest models. Null means this viewer can't connect any. */
+export async function loadConnectedProviders(): Promise<ConnectedProvider[] | null> {
   const viewer = await requireAccount();
   if (!viewer) return null;
   const keys = await listApiKeys(viewer.id);
-  return keys.map((key) => key.provider);
+  return Promise.all(
+    keys.map(async ({ provider }) => {
+      const apiKey = await getApiKey(viewer.id, provider);
+      return { provider, models: apiKey ? await latestModels(provider, apiKey) : PROVIDER_INFO[provider].models };
+    }),
+  );
 }
 
 export async function saveAssistantApiKey(provider: unknown, apiKey: unknown): Promise<SaveApiKeyResult> {
