@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { decryptApiKey, encryptApiKey } from "@/lib/assistant/key-crypto";
 import { isKeyAccepted, ownKeyModel, ownKeyProviderOptions, portableHistory, redactKeys } from "@/lib/assistant/own-key-model";
 import { timeoutsAsErrors } from "@/lib/assistant/stream-timeouts";
-import { choiceValue, parseChoice, PROVIDER_INFO, resolveModel } from "@/lib/assistant/providers";
+import { choiceValue, parseChoice, resolveFamily } from "@/lib/assistant/providers";
 
 const secret = "a-test-secret-that-is-long-enough-for-this";
 
@@ -124,28 +124,30 @@ describe("portable history", () => {
 });
 
 describe("model choice", () => {
-  it("only allows listed models, defaulting to the first", () => {
-    expect(resolveModel("openai", "gpt-6-luna")).toBe("gpt-6-luna");
-    expect(resolveModel("openai", "claude-opus-5-6")).toBe(PROVIDER_INFO.openai.models[0].id);
-    expect(resolveModel("xai", "grok-4.3")).toBe("grok-4.3");
-    expect(resolveModel("google")).toBe(PROVIDER_INFO.google.models[0].id);
+  it("only allows listed lines, defaulting to the first", () => {
+    expect(resolveFamily("openai", "luna")).toBe("luna");
+    expect(resolveFamily("openai", "opus")).toBe("terra");
+    expect(resolveFamily("google")).toBe("flash");
   });
 
   it("round trips a remembered choice", () => {
-    const choice = { provider: "anthropic" as const, model: "claude-opus-5-6" };
+    const choice = { provider: "anthropic" as const, model: "opus" };
     expect(parseChoice(choiceValue(choice), ["anthropic"])).toEqual(choice);
     expect(choiceValue({ provider: "free" })).toBe("free");
   });
 
   it("falls back to the free models when the key is gone or unknown", () => {
-    expect(parseChoice("anthropic:claude-opus-5-6", ["openai"])).toEqual({ provider: "free" });
-    expect(parseChoice("anthropic:claude-opus-5-6", null)).toEqual({ provider: "free" });
+    expect(parseChoice("anthropic:opus", ["openai"])).toEqual({ provider: "free" });
+    expect(parseChoice("anthropic:opus", null)).toEqual({ provider: "free" });
     expect(parseChoice("nonsense", ["openai"])).toEqual({ provider: "free" });
     expect(parseChoice(null, ["openai"])).toEqual({ provider: "free" });
   });
 
-  it("uses the default when a remembered model was retired", () => {
-    expect(parseChoice("openai:gpt-retired", ["openai"])).toEqual({ provider: "openai", model: PROVIDER_INFO.openai.models[0].id });
+  it("keeps the line of a choice saved as a full model id", () => {
+    expect(parseChoice("anthropic:claude-opus-5-5", ["anthropic"])).toEqual({ provider: "anthropic", model: "opus" });
+    expect(parseChoice("openai:gpt-6.1-sol", ["openai"])).toEqual({ provider: "openai", model: "sol" });
+    expect(parseChoice("google:gemini-4-argon", ["google"])).toEqual({ provider: "google", model: "carbon" });
+    expect(parseChoice("openai:gpt-retired", ["openai"])).toEqual({ provider: "openai", model: "terra" });
   });
 });
 
