@@ -1,5 +1,5 @@
 /** Providers people can connect with their own API key. Safe to import from client components. */
-export const OWN_KEY_PROVIDERS = ["openai", "anthropic", "google"] as const;
+export const OWN_KEY_PROVIDERS = ["openai", "anthropic", "google", "xai"] as const;
 export type OwnKeyProvider = (typeof OWN_KEY_PROVIDERS)[number];
 
 /** "free" is the shared OpenRouter setup that needs no key from the user. */
@@ -15,7 +15,7 @@ export const PROVIDER_INFO: Record<OwnKeyProvider, { name: string; company: stri
     company: "OpenAI",
     models: [
       { id: "gpt-6.1-terra", label: "GPT-6.1 Terra" },
-      { id: "gpt-6.1-sol", label: "GPT-6.1 Sol" },
+      { id: "gpt-6.2-sol", label: "GPT-6.2 Sol" },
       { id: "gpt-6-luna", label: "GPT-6 Luna" },
     ],
     keysUrl: "https://platform.openai.com/api-keys",
@@ -25,8 +25,8 @@ export const PROVIDER_INFO: Record<OwnKeyProvider, { name: string; company: stri
     name: "Claude",
     company: "Anthropic",
     models: [
-      { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5" },
-      { id: "claude-opus-5-5", label: "Claude Opus 5.5" },
+      { id: "claude-sonnet-5-6", label: "Claude Sonnet 5.6" },
+      { id: "claude-opus-5-6", label: "Claude Opus 5.6" },
       { id: "claude-haiku-5-5", label: "Claude Haiku 5.5" },
     ],
     keysUrl: "https://platform.claude.com/settings/keys",
@@ -37,10 +37,20 @@ export const PROVIDER_INFO: Record<OwnKeyProvider, { name: string; company: stri
     company: "Google",
     models: [
       { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash" },
-      { id: "gemini-4-argon", label: "Gemini 4 Argon" },
+      { id: "gemini-4-carbon", label: "Gemini 4 Carbon" },
     ],
     keysUrl: "https://aistudio.google.com/apikey",
     placeholder: "AIza...",
+  },
+  xai: {
+    name: "Grok",
+    company: "xAI",
+    models: [
+      { id: "grok-4.7", label: "Grok 4.7" },
+      { id: "grok-4.3", label: "Grok 4.3" },
+    ],
+    keysUrl: "https://console.x.ai",
+    placeholder: "xai-...",
   },
 };
 
