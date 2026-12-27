@@ -73,8 +73,12 @@ export async function updateSaveConversations(save: unknown) {
   return { saving: parsed.data };
 }
 
-/** Which own-key providers the chat can offer, each with its newest models. Null means this viewer can't connect any. */
-export async function loadConnectedProviders(): Promise<ConnectedProvider[] | null> {
+/**
+ * Which own-key providers the chat can offer, each with its newest models. Null means this viewer
+ * can't connect any. Rename this if the shape it returns changes: a tab left open across a deploy
+ * then gets "not found", which hides the picker, instead of data its old code would crash on.
+ */
+export async function loadConnectedModels(): Promise<ConnectedProvider[] | null> {
   const viewer = await requireAccount();
   if (!viewer) return null;
   const keys = await listApiKeys(viewer.id);
