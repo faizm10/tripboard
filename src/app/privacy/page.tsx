@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Privacy", description: "What Tripboa
 
 export default function PrivacyPage() {
   return (
-    <LegalPage eyebrow="privacy" title="Privacy." updated="December 15, 2026">
+    <LegalPage eyebrow="privacy" title="Privacy." updated="December 27, 2026">
       <p>Tripboard is a small, independent trip planner. This page explains, in plain words, what it keeps about you and why.</p>
 
       <h2>What we store</h2>
@@ -26,7 +26,7 @@ export default function PrivacyPage() {
         <li><strong>Google Maps Platform, Mapbox and Foursquare</strong> receive place searches and map locations to show maps, photos, routes and transit times.</li>
         <li><strong>Open-Meteo</strong> receives a trip&rsquo;s location and dates to show the weather.</li>
         <li><strong>Fernbus</strong> receives city and date searches when you look up coaches and trains between cities.</li>
-        <li><strong>AI model providers</strong> (through OpenRouter, or OpenAI, Anthropic or Google when you use your own key) receive your message and a summary of the trip you&rsquo;re asking about, so they can answer.</li>
+        <li><strong>AI model providers</strong> (through OpenRouter, or OpenAI, Anthropic, Google or xAI when you use your own key) receive your message and a summary of the trip you&rsquo;re asking about, so they can answer.</li>
       </ul>
       <p>People you invite to a trip can see and edit that trip.</p>
 

@@ -32,9 +32,10 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import Markdown from "react-markdown";
-import { loadConnectedProviders, loadConversation, loadTripConversations, removeConversation } from "@/lib/assistant/actions";
+import { AssistantModelPicker } from "@/components/trip/assistant-model-picker";
+import { loadConnectedModels, loadConversation, loadTripConversations, removeConversation } from "@/lib/assistant/actions";
 import { shortModelName } from "@/lib/assistant/models";
-import { choiceValue, parseChoice, PROVIDER_INFO, type AssistantChoice, type OwnKeyProvider } from "@/lib/assistant/providers";
+import { parseChoice, type AssistantChoice, type ConnectedProvider } from "@/lib/assistant/providers";
 import type { ConversationSummary } from "@/lib/assistant/store";
 import { collectSuggestions, hotelDistanceLabel, type MapSuggestion } from "@/lib/assistant/suggestions";
 import type { AssistantMessage, AssistantPick, ProposedChanges } from "@/lib/assistant/tools";
@@ -215,15 +216,15 @@ function AssistantChat(props: Props) {
     () => (canSave ? null : { saving: false, conversations: [] }),
   );
   const [historyError, setHistoryError] = useState("");
-  const [connected, setConnected] = useState<OwnKeyProvider[] | null>(null);
+  const [connected, setConnected] = useState<ConnectedProvider[] | null>(null);
   const [storedChoice, setStoredChoice] = useState(readStoredChoice);
-  const choice = parseChoice(storedChoice, connected);
+  const choice = parseChoice(storedChoice, connected?.map((item) => item.provider) ?? null);
 
   // Reloaded on each open so a key added in another tab shows up.
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    loadConnectedProviders()
+    loadConnectedModels()
       .then((providers) => !cancelled && setConnected(providers))
       .catch(() => !cancelled && setConnected(null));
     return () => {
@@ -418,7 +419,7 @@ function ChatSession({
   saving: boolean;
   lastSaved?: ConversationSummary;
   onOpenSaved: (id: string) => void;
-  connected: OwnKeyProvider[] | null;
+  connected: ConnectedProvider[] | null;
   choice: AssistantChoice;
   onChoiceChange: (value: string) => void;
   onSettled: (messages: AssistantMessage[]) => void;
@@ -469,7 +470,7 @@ function ChatSession({
     if (last?.role === "user") setMessages(messages.slice(0, -1));
     void sendMessage({ text: value }, { body: choice });
     setInput("");
-    if (inputRef.current) inputRef.current.style.height = "";
+    if (inputRef.current) inputRef.current.style.height = inputRef.current.style.overflowY = "";
   }
 
   function retry() {
@@ -621,28 +622,6 @@ function ChatSession({
           send(input);
         }}
       >
-        {connected ? (
-          <div className="assistant-provider">
-            {connected.length ? (
-              <>
-                <label htmlFor="assistant-provider">Answer with</label>
-                <select disabled={busy} id="assistant-provider" onChange={(event) => onChoiceChange(event.target.value)} value={choiceValue(choice)}>
-                  <option value="free">Free models</option>
-                  {connected.map((item) => (
-                    <optgroup key={item} label={PROVIDER_INFO[item].name}>
-                      {PROVIDER_INFO[item].models.map((model) => (
-                        <option key={model.id} value={choiceValue({ provider: item, model: model.id })}>{model.label}</option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
-                <Link href="/account#ai-keys">Manage keys</Link>
-              </>
-            ) : (
-              <Link href="/account#ai-keys">Use your own ChatGPT, Claude or Gemini key</Link>
-            )}
-          </div>
-        ) : null}
         <div className="assistant-input">
           <label className="sr-only" htmlFor="assistant-input">Message the trip assistant</label>
           <textarea
@@ -653,6 +632,7 @@ function ChatSession({
               setInput(event.target.value);
               event.target.style.height = "";
               event.target.style.height = `${Math.min(event.target.scrollHeight, 140)}px`;
+              event.target.style.overflowY = event.target.scrollHeight > 140 ? "auto" : "";
             }}
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -660,15 +640,18 @@ function ChatSession({
                 send(input);
               }
             }}
-            placeholder={`Ask about ${trip.destination.split(",")[0] || "your trip"}, or paste an itinerary…`}
+            placeholder="Ask, or paste an itinerary…"
             rows={1}
             value={input}
           />
-          {busy ? (
-            <button className="assistant-send" onClick={() => void stop()} aria-label="Stop" title="Stop" type="button"><Square size={13} fill="currentColor" /></button>
-          ) : (
-            <button className="assistant-send" disabled={!input.trim()} aria-label="Send" type="submit"><ArrowUp size={18} /></button>
-          )}
+          <div className="assistant-toolbar">
+            {connected ? <AssistantModelPicker choice={choice} connected={connected} disabled={busy} onChange={onChoiceChange} /> : null}
+            {busy ? (
+              <button className="assistant-send" onClick={() => void stop()} aria-label="Stop" title="Stop" type="button"><Square size={13} fill="currentColor" /></button>
+            ) : (
+              <button className="assistant-send" disabled={!input.trim()} aria-label="Send" type="submit"><ArrowUp size={18} /></button>
+            )}
+          </div>
         </div>
         <p className="assistant-footnote">
           {saving ? "Saved to your account" : "Not saved"}{model ? ` · ${shortModelName(model)}` : ""} · AI can be wrong

@@ -19,6 +19,18 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.84.0",
+    date: "2026-12-27",
+    title: "Grok, always-current models and a cleaner message box in the trip assistant",
+    pr: 63,
+    changes: [
+      "Connect your own xAI key on your account page to get answers from Grok.",
+      "Models from your own keys now update themselves: pick Claude Opus once and you move to each new Opus as soon as your key can use it. The free models move up the same way.",
+      "The model menu now sits inside the message box, which no longer shows a scrollbar before you type.",
+      "Once you\u2019ve added a key, the menu also shows the providers you haven\u2019t connected yet, with a link to add them.",
+    ],
+  },
+  {
     version: "0.83.0",
     date: "2026-12-24",
     title: "Map legend for pin colours",

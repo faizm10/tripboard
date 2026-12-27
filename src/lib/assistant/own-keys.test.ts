@@ -2,9 +2,9 @@ import { streamText, toUIMessageStream, type ModelMessage, type UIMessageChunk }
 import { MockLanguageModelV4 } from "ai/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { decryptApiKey, encryptApiKey } from "@/lib/assistant/key-crypto";
-import { isKeyAccepted, ownKeyModel, portableHistory, redactKeys } from "@/lib/assistant/own-key-model";
+import { isKeyAccepted, ownKeyModel, ownKeyProviderOptions, portableHistory, redactKeys } from "@/lib/assistant/own-key-model";
 import { timeoutsAsErrors } from "@/lib/assistant/stream-timeouts";
-import { choiceValue, parseChoice, PROVIDER_INFO, resolveModel } from "@/lib/assistant/providers";
+import { choiceValue, parseChoice, resolveFamily } from "@/lib/assistant/providers";
 
 const secret = "a-test-secret-that-is-long-enough-for-this";
 
@@ -44,6 +44,9 @@ describe("key check", () => {
     expect(await isKeyAccepted("openai", "k")).toBe(false);
     respondWith(400);
     expect(await isKeyAccepted("google", "k")).toBe(false);
+    expect(await isKeyAccepted("xai", "k")).toBe(false);
+    respondWith(401);
+    expect(await isKeyAccepted("xai", "k")).toBe(false);
   });
 
   it("accepts good keys, restricted keys and provider outages", async () => {
@@ -69,13 +72,21 @@ describe("key check", () => {
 
 describe("own key models", () => {
   it("sends ChatGPT through the Responses API, which GPT-6 needs for tool calls", () => {
-    expect(ownKeyModel("openai", "sk-test", "gpt-6.1-sol").provider).toBe("openai.responses");
+    expect(ownKeyModel("openai", "sk-test", "gpt-6.2-sol").provider).toBe("openai.responses");
+  });
+
+  it("connects Grok, and keeps chats off people's xAI accounts", () => {
+    const model = ownKeyModel("xai", "xai-test", "grok-4.7");
+    expect(model.provider).toBe("xai.responses");
+    expect(model.modelId).toBe("grok-4.7");
+    expect(ownKeyProviderOptions.xai).toEqual({ store: false });
   });
 
   it("masks keys in provider errors before they're logged", () => {
     const logged = redactKeys('{"error":{"message":"Incorrect API key provided: sk-proj-abcdefghijkl1234","type":"invalid_request_error"}}');
     expect(logged).not.toContain("abcdefghijkl1234");
     expect(logged).toContain("invalid_request_error");
+    expect(redactKeys("key xai-abcdefghijkl1234 rejected")).toBe("key xai-… rejected");
     expect(redactKeys("key AIzaSyA1234567890abcdef rejected")).toBe("key AIza… rejected");
   });
 });
@@ -113,27 +124,30 @@ describe("portable history", () => {
 });
 
 describe("model choice", () => {
-  it("only allows listed models, defaulting to the first", () => {
-    expect(resolveModel("openai", "gpt-6-luna")).toBe("gpt-6-luna");
-    expect(resolveModel("openai", "claude-opus-5-5")).toBe(PROVIDER_INFO.openai.models[0].id);
-    expect(resolveModel("google")).toBe(PROVIDER_INFO.google.models[0].id);
+  it("only allows listed lines, defaulting to the first", () => {
+    expect(resolveFamily("openai", "luna")).toBe("luna");
+    expect(resolveFamily("openai", "opus")).toBe("terra");
+    expect(resolveFamily("google")).toBe("flash");
   });
 
   it("round trips a remembered choice", () => {
-    const choice = { provider: "anthropic" as const, model: "claude-opus-5-5" };
+    const choice = { provider: "anthropic" as const, model: "opus" };
     expect(parseChoice(choiceValue(choice), ["anthropic"])).toEqual(choice);
     expect(choiceValue({ provider: "free" })).toBe("free");
   });
 
   it("falls back to the free models when the key is gone or unknown", () => {
-    expect(parseChoice("anthropic:claude-opus-5-5", ["openai"])).toEqual({ provider: "free" });
-    expect(parseChoice("anthropic:claude-opus-5-5", null)).toEqual({ provider: "free" });
+    expect(parseChoice("anthropic:opus", ["openai"])).toEqual({ provider: "free" });
+    expect(parseChoice("anthropic:opus", null)).toEqual({ provider: "free" });
     expect(parseChoice("nonsense", ["openai"])).toEqual({ provider: "free" });
     expect(parseChoice(null, ["openai"])).toEqual({ provider: "free" });
   });
 
-  it("uses the default when a remembered model was retired", () => {
-    expect(parseChoice("openai:gpt-retired", ["openai"])).toEqual({ provider: "openai", model: PROVIDER_INFO.openai.models[0].id });
+  it("keeps the line of a choice saved as a full model id", () => {
+    expect(parseChoice("anthropic:claude-opus-5-5", ["anthropic"])).toEqual({ provider: "anthropic", model: "opus" });
+    expect(parseChoice("openai:gpt-6.1-sol", ["openai"])).toEqual({ provider: "openai", model: "sol" });
+    expect(parseChoice("google:gemini-4-argon", ["google"])).toEqual({ provider: "google", model: "carbon" });
+    expect(parseChoice("openai:gpt-retired", ["openai"])).toEqual({ provider: "openai", model: "terra" });
   });
 });
 
