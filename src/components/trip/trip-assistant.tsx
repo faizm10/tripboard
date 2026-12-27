@@ -35,7 +35,7 @@ import Markdown from "react-markdown";
 import { AssistantModelPicker } from "@/components/trip/assistant-model-picker";
 import { loadConnectedProviders, loadConversation, loadTripConversations, removeConversation } from "@/lib/assistant/actions";
 import { shortModelName } from "@/lib/assistant/models";
-import { parseChoice, type AssistantChoice, type OwnKeyProvider } from "@/lib/assistant/providers";
+import { parseChoice, type AssistantChoice, type ConnectedProvider } from "@/lib/assistant/providers";
 import type { ConversationSummary } from "@/lib/assistant/store";
 import { collectSuggestions, hotelDistanceLabel, type MapSuggestion } from "@/lib/assistant/suggestions";
 import type { AssistantMessage, AssistantPick, ProposedChanges } from "@/lib/assistant/tools";
@@ -216,9 +216,9 @@ function AssistantChat(props: Props) {
     () => (canSave ? null : { saving: false, conversations: [] }),
   );
   const [historyError, setHistoryError] = useState("");
-  const [connected, setConnected] = useState<OwnKeyProvider[] | null>(null);
+  const [connected, setConnected] = useState<ConnectedProvider[] | null>(null);
   const [storedChoice, setStoredChoice] = useState(readStoredChoice);
-  const choice = parseChoice(storedChoice, connected);
+  const choice = parseChoice(storedChoice, connected?.map((item) => item.provider) ?? null);
 
   // Reloaded on each open so a key added in another tab shows up.
   useEffect(() => {
@@ -419,7 +419,7 @@ function ChatSession({
   saving: boolean;
   lastSaved?: ConversationSummary;
   onOpenSaved: (id: string) => void;
-  connected: OwnKeyProvider[] | null;
+  connected: ConnectedProvider[] | null;
   choice: AssistantChoice;
   onChoiceChange: (value: string) => void;
   onSettled: (messages: AssistantMessage[]) => void;
@@ -470,7 +470,7 @@ function ChatSession({
     if (last?.role === "user") setMessages(messages.slice(0, -1));
     void sendMessage({ text: value }, { body: choice });
     setInput("");
-    if (inputRef.current) inputRef.current.style.height = "";
+    if (inputRef.current) inputRef.current.style.height = inputRef.current.style.overflowY = "";
   }
 
   function retry() {
@@ -622,7 +622,6 @@ function ChatSession({
           send(input);
         }}
       >
-        {connected ? <AssistantModelPicker choice={choice} connected={connected} disabled={busy} onChange={onChoiceChange} /> : null}
         <div className="assistant-input">
           <label className="sr-only" htmlFor="assistant-input">Message the trip assistant</label>
           <textarea
@@ -633,6 +632,7 @@ function ChatSession({
               setInput(event.target.value);
               event.target.style.height = "";
               event.target.style.height = `${Math.min(event.target.scrollHeight, 140)}px`;
+              event.target.style.overflowY = event.target.scrollHeight > 140 ? "auto" : "";
             }}
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -640,15 +640,18 @@ function ChatSession({
                 send(input);
               }
             }}
-            placeholder={`Ask about ${trip.destination.split(",")[0] || "your trip"}, or paste an itinerary…`}
+            placeholder="Ask, or paste an itinerary…"
             rows={1}
             value={input}
           />
-          {busy ? (
-            <button className="assistant-send" onClick={() => void stop()} aria-label="Stop" title="Stop" type="button"><Square size={13} fill="currentColor" /></button>
-          ) : (
-            <button className="assistant-send" disabled={!input.trim()} aria-label="Send" type="submit"><ArrowUp size={18} /></button>
-          )}
+          <div className="assistant-toolbar">
+            {connected ? <AssistantModelPicker choice={choice} connected={connected} disabled={busy} onChange={onChoiceChange} /> : null}
+            {busy ? (
+              <button className="assistant-send" onClick={() => void stop()} aria-label="Stop" title="Stop" type="button"><Square size={13} fill="currentColor" /></button>
+            ) : (
+              <button className="assistant-send" disabled={!input.trim()} aria-label="Send" type="submit"><ArrowUp size={18} /></button>
+            )}
+          </div>
         </div>
         <p className="assistant-footnote">
           {saving ? "Saved to your account" : "Not saved"}{model ? ` · ${shortModelName(model)}` : ""} · AI can be wrong
