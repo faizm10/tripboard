@@ -22,6 +22,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "0.84.1",
     date: "2026-12-27",
     title: "Booking import stops missing bookings in longer emails",
+    pr: 64,
     changes: [
       "Emails with several bookings, like a bus and a hotel together, no longer come back as \u201cno bookings\u201d because the AI ran out of room to answer.",
       "If the AI can\u2019t give a usable answer, Tripboard now says so and asks you to try again.",
