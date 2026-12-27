@@ -19,10 +19,11 @@ export function ownKeyModel(provider: OwnKeyProvider, apiKey: string, modelId: s
   }
 }
 
-const keyChecks: Record<OwnKeyProvider, (apiKey: string) => { url: string; headers: Record<string, string> }> = {
+/** Listing models needs a valid key and costs no tokens. */
+export const modelListRequest: Record<OwnKeyProvider, (apiKey: string) => { url: string; headers: Record<string, string> }> = {
   openai: (apiKey) => ({ url: "https://api.openai.com/v1/models", headers: { Authorization: `Bearer ${apiKey}` } }),
-  anthropic: (apiKey) => ({ url: "https://api.anthropic.com/v1/models", headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01" } }),
-  google: (apiKey) => ({ url: "https://generativelanguage.googleapis.com/v1beta/models", headers: { "x-goog-api-key": apiKey } }),
+  anthropic: (apiKey) => ({ url: "https://api.anthropic.com/v1/models?limit=1000", headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01" } }),
+  google: (apiKey) => ({ url: "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000", headers: { "x-goog-api-key": apiKey } }),
   xai: (apiKey) => ({ url: "https://api.x.ai/v1/models", headers: { Authorization: `Bearer ${apiKey}` } }),
 };
 
@@ -35,7 +36,7 @@ const BAD_KEY_IS_400: readonly OwnKeyProvider[] = ["google", "xai"];
  * listing models shouldn't stop someone saving it.
  */
 export async function isKeyAccepted(provider: OwnKeyProvider, apiKey: string) {
-  const { url, headers } = keyChecks[provider](apiKey);
+  const { url, headers } = modelListRequest[provider](apiKey);
   try {
     const response = await fetch(url, { headers, cache: "no-store", signal: AbortSignal.timeout(8_000) });
     return !(response.status === 401 || (response.status === 400 && BAD_KEY_IS_400.includes(provider)));
