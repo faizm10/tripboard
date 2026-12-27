@@ -32,9 +32,10 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import Markdown from "react-markdown";
+import { AssistantModelPicker } from "@/components/trip/assistant-model-picker";
 import { loadConnectedProviders, loadConversation, loadTripConversations, removeConversation } from "@/lib/assistant/actions";
 import { shortModelName } from "@/lib/assistant/models";
-import { choiceValue, parseChoice, PROVIDER_INFO, type AssistantChoice, type OwnKeyProvider } from "@/lib/assistant/providers";
+import { parseChoice, type AssistantChoice, type OwnKeyProvider } from "@/lib/assistant/providers";
 import type { ConversationSummary } from "@/lib/assistant/store";
 import { collectSuggestions, hotelDistanceLabel, type MapSuggestion } from "@/lib/assistant/suggestions";
 import type { AssistantMessage, AssistantPick, ProposedChanges } from "@/lib/assistant/tools";
@@ -621,28 +622,7 @@ function ChatSession({
           send(input);
         }}
       >
-        {connected ? (
-          <div className="assistant-provider">
-            {connected.length ? (
-              <>
-                <label htmlFor="assistant-provider">Answer with</label>
-                <select disabled={busy} id="assistant-provider" onChange={(event) => onChoiceChange(event.target.value)} value={choiceValue(choice)}>
-                  <option value="free">Free models</option>
-                  {connected.map((item) => (
-                    <optgroup key={item} label={PROVIDER_INFO[item].name}>
-                      {PROVIDER_INFO[item].models.map((model) => (
-                        <option key={model.id} value={choiceValue({ provider: item, model: model.id })}>{model.label}</option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
-                <Link href="/account#ai-keys">Manage keys</Link>
-              </>
-            ) : (
-              <Link href="/account#ai-keys">Use your own ChatGPT, Claude or Gemini key</Link>
-            )}
-          </div>
-        ) : null}
+        {connected ? <AssistantModelPicker choice={choice} connected={connected} disabled={busy} onChange={onChoiceChange} /> : null}
         <div className="assistant-input">
           <label className="sr-only" htmlFor="assistant-input">Message the trip assistant</label>
           <textarea
