@@ -2839,7 +2839,7 @@ html {
 .assistant-composer { flex: none; padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line-soft); background: var(--paper-raised); }
 .assistant-provider { display: flex; align-items: center; gap: 8px; margin: 0 4px 8px; color: var(--muted); font-size: 12px; }
 .assistant-provider label, .assistant-provider a { flex: none; white-space: nowrap; }
-.assistant-provider select { min-width: 0; min-height: 30px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper-raised); color: var(--ink); font-size: 13px; font-weight: 560; cursor: pointer; }
+.assistant-provider select { min-width: 0; min-height: 30px; padding: 0 20px 0 6px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper-raised) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23777' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 5px center; color: var(--ink); font-size: 13px; font-weight: 560; cursor: pointer; }
 .assistant-provider select:disabled { color: var(--quiet); cursor: default; }
 .assistant-provider a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
 .assistant-provider a:hover { color: var(--ink); }
