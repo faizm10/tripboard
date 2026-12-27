@@ -33,7 +33,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import { AssistantModelPicker } from "@/components/trip/assistant-model-picker";
-import { loadConnectedProviders, loadConversation, loadTripConversations, removeConversation } from "@/lib/assistant/actions";
+import { loadConnectedModels, loadConversation, loadTripConversations, removeConversation } from "@/lib/assistant/actions";
 import { shortModelName } from "@/lib/assistant/models";
 import { parseChoice, type AssistantChoice, type ConnectedProvider } from "@/lib/assistant/providers";
 import type { ConversationSummary } from "@/lib/assistant/store";
@@ -224,7 +224,7 @@ function AssistantChat(props: Props) {
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    loadConnectedProviders()
+    loadConnectedModels()
       .then((providers) => !cancelled && setConnected(providers))
       .catch(() => !cancelled && setConnected(null));
     return () => {
