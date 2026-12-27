@@ -21,11 +21,12 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     version: "0.84.0",
     date: "2026-12-27",
-    title: "Use Grok in the trip assistant, and newer models",
+    title: "Grok, always-current models and a cleaner message box in the trip assistant",
     changes: [
-      "Connect your own xAI key on your account page to get answers from Grok 4.7 or Grok 4.3.",
-      "Once you\u2019ve added a key, the \u201cAnswer with\u201d list also shows the providers you haven\u2019t connected yet, with a link to add them.",
-      "Newer models for your own keys: Claude Sonnet 5.6 and Opus 5.6, GPT-6.2 Sol and Gemini 4 Carbon.",
+      "Connect your own xAI key on your account page to get answers from Grok.",
+      "Models from your own keys now update themselves: pick Claude Opus once and you move to each new Opus as soon as your key can use it. The free models move up the same way.",
+      "The model menu now sits inside the message box, which no longer shows a scrollbar before you type.",
+      "Once you\u2019ve added a key, the menu also shows the providers you haven\u2019t connected yet, with a link to add them.",
     ],
   },
   {
