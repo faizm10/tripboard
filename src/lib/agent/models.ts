@@ -13,16 +13,19 @@ export type AgentTask = (typeof AGENT_TASKS)[number];
 
 /** Small, fast models for reading and summarising; stronger ones where judgement matters. */
 export const GATEWAY_DEFAULTS: Record<AgentTask, string> = {
-  extract: "anthropic/claude-haiku-5-5",
-  brief: "anthropic/claude-haiku-5-5",
-  plan: "anthropic/claude-sonnet-5-5",
-  recover: "anthropic/claude-sonnet-5-5",
+  extract: "anthropic/claude-haiku-5.5",
+  brief: "anthropic/claude-haiku-5.5",
+  plan: "anthropic/claude-sonnet-5.6",
+  recover: "anthropic/claude-sonnet-5.6",
 };
 
-/** Rough per-run ceilings on output, so a confused loop can't run up a bill. */
-export const OUTPUT_TOKEN_BUDGET: Record<AgentTask, number> = { extract: 2_000, brief: 1_200, plan: 4_000, recover: 3_000 };
+/**
+ * Rough per-run ceilings on output, so a confused loop can't run up a bill. A model's thinking counts
+ * too: reading a two-booking email can take 2,000 tokens of it before the first word of the answer.
+ */
+export const OUTPUT_TOKEN_BUDGET: Record<AgentTask, number> = { extract: 8_000, brief: 1_200, plan: 4_000, recover: 3_000 };
 
-export type RoutedModel = { model: LanguageModel; label: string; paid: boolean; maxOutputTokens: number };
+export type RoutedModel = { model: LanguageModel; label: string; paid: boolean; maxOutputTokens: number; temperature?: number };
 
 /** Gateway is on when there's a key, or when a Vercel deployment opts in to its OIDC token. */
 export function gatewayEnabled(env: Record<string, string | undefined> = process.env) {
@@ -38,12 +41,12 @@ export function routeModel(task: AgentTask): RoutedModel | { error: string } {
   const maxOutputTokens = OUTPUT_TOKEN_BUDGET[task];
   if (gatewayEnabled()) {
     const id = gatewayModelFor(task);
-    // A plain "provider/model" string resolves through AI Gateway.
+    // A plain "provider/model" string resolves through AI Gateway. Claude 5 models don't take a temperature.
     return { model: id, label: id, paid: true, maxOutputTokens };
   }
   const apiKey = envValue("OPENROUTER_API_KEY");
   if (!apiKey) return { error: "No AI provider is set up. Add AI_GATEWAY_API_KEY or OPENROUTER_API_KEY." };
   const models = assistantModels();
   const openrouter = createOpenRouter({ apiKey, appName: "Tripboard", appUrl: "https://usetripboard.vercel.app" });
-  return { model: openrouter.chat(models[0], { models }), label: models[0], paid: false, maxOutputTokens };
+  return { model: openrouter.chat(models[0], { models }), label: models[0], paid: false, maxOutputTokens, temperature: 0 };
 }

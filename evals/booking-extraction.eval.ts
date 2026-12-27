@@ -22,7 +22,7 @@ describe.skipIf("error" in routed)(`booking extraction (${"error" in routed ? "n
   for (const testCase of cases) {
     it(testCase.name, async () => {
       if ("error" in routed) return;
-      const result = await generateText({ model: routed.model, prompt: bookingPrompt(testCase.email, testCase.tripStart), temperature: 0, maxOutputTokens: routed.maxOutputTokens });
+      const result = await generateText({ model: routed.model, prompt: bookingPrompt(testCase.email, testCase.tripStart), temperature: routed.temperature, maxOutputTokens: routed.maxOutputTokens });
       const score = scoreExtraction(testCase.expected, parseBookingReply(result.text));
       scores.push(score);
       if (score.mistakes.length) console.info(`${testCase.name}:\n  ${score.mistakes.join("\n  ")}`);
