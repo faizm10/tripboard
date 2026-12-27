@@ -13,7 +13,7 @@ import { z } from "zod";
 import { assistantInstructions } from "@/lib/assistant/context";
 import { ownKeyProviderOptions, portableHistory, redactKeys } from "@/lib/assistant/own-key-model";
 import { timeoutsAsErrors } from "@/lib/assistant/stream-timeouts";
-import { ASSISTANT_PROVIDERS, PROVIDER_INFO, resolveModel, type AssistantProvider, type OwnKeyProvider } from "@/lib/assistant/providers";
+import { ASSISTANT_PROVIDERS, PROVIDER_INFO, type AssistantProvider, type OwnKeyProvider } from "@/lib/assistant/providers";
 import { getSaveConversations, recordUsage, saveConversation } from "@/lib/assistant/store";
 import { createAssistantTools, knownSearchResults, type AssistantMessage } from "@/lib/assistant/tools";
 import { getViewer } from "@/lib/auth";
@@ -96,9 +96,9 @@ export async function POST(request: Request) {
 
   // Demo sessions have no account to hold a key, so they stay on the free models.
   const provider: AssistantProvider = viewer.demo ? "free" : parsed.data.provider;
-  const modelId = provider === "free" ? "" : resolveModel(provider, parsed.data.model);
-  const model = await chooseModel(provider, modelId, viewer.id);
+  const model = await chooseModel(provider, parsed.data.model, viewer.id);
   if ("error" in model) return Response.json({ error: model.error }, { status: model.status });
+  const { modelId } = model;
 
   const tools = createAssistantTools(trip, knownSearchResults(messages));
 
