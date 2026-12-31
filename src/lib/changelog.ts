@@ -22,6 +22,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "0.86.0",
     date: "2026-12-30",
     title: "A clearer account page and model menu",
+    pr: 67,
     changes: [
       "The Ask AI model menu has a new look, with your models grouped by provider and one link to connect the rest.",
       "TripGuard alerts are now proper switches, so you can see at a glance what is on.",
