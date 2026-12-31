@@ -253,6 +253,13 @@
       "when": 1798677606252,
       "tag": "0035_connected_apps",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798704528081,
+      "tag": "0036_place_hours",
+      "breakpoints": true
     }
   ]
 }
