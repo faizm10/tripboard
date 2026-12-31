@@ -8,7 +8,8 @@ import { unwrap } from "@/lib/action-result";
 import type { KnownApp } from "@/lib/connect/config";
 import type { AppConnection } from "@/lib/connect/connections";
 
-const APP_STEPS: { app: KnownApp; name: string; steps: string[]; note: string }[] = [
+/** An app without steps can't be connected by most people yet, so it shows as coming soon. */
+const APP_STEPS: { app: KnownApp; name: string; steps?: string[]; note: string }[] = [
   {
     app: "claude",
     name: "Claude",
@@ -18,8 +19,7 @@ const APP_STEPS: { app: KnownApp; name: string; steps: string[]; note: string }[
   {
     app: "chatgpt",
     name: "ChatGPT",
-    steps: ["On the ChatGPT website, a workspace admin opens the settings for apps and creates a custom app.", "Paste the address and choose OAuth for sign-in.", "Connect it, sign in to Tripboard and tap Allow."],
-    note: "ChatGPT only allows custom apps on Business, Enterprise and Edu workspaces for now.",
+    note: "ChatGPT only allows custom apps on Business, Enterprise and Edu workspaces for now. If you have one, an admin can already add the address above.",
   },
 ];
 
@@ -54,7 +54,7 @@ export function AccountConnections({ address, connections, demo }: { address: st
         <span className="assistant-mark" aria-hidden="true"><Plug size={16} /></span>
         <div>
           <h2 id="account-connections-title">Connected apps</h2>
-          <p>Use Tripboard inside Claude or ChatGPT, on the plan you already have there. They can read your trips and send drafts, and nothing changes until someone on the trip applies one.</p>
+          <p>Use Tripboard inside Claude, on the plan you already have there. Connected apps can read your trips and send drafts, and nothing changes until someone on the trip applies one.</p>
         </div>
       </header>
       {connections.length ? (
@@ -95,12 +95,17 @@ function ConnectSteps({ address, apps }: { address: string; apps: typeof APP_STE
       </div>
       {apps.length ? (
         <div className="connect-guides">
-          {apps.map(({ app, name, steps, note }) => (
+          {apps.map(({ app, name, steps, note }) => steps ? (
             <details key={app}>
               <summary>Connect {name} <ChevronDown aria-hidden="true" size={16} /></summary>
               <ol>{steps.map((step) => <li key={step}>{step}</li>)}</ol>
               <p>{note}</p>
             </details>
+          ) : (
+            <div className="connect-soon" key={app}>
+              <strong>{name}</strong> <span className="connect-status soon">Coming soon</span>
+              <p>{note}</p>
+            </div>
           ))}
         </div>
       ) : <p className="connect-note">Paste this address into any app that supports MCP.</p>}
