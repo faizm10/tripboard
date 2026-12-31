@@ -19,6 +19,18 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.86.0",
+    date: "2026-12-30",
+    title: "A clearer account page and model menu",
+    pr: 67,
+    changes: [
+      "The Ask AI model menu has a new look, with your models grouped by provider and one link to connect the rest.",
+      "TripGuard alerts are now proper switches, so you can see at a glance what is on.",
+      "Connected apps shows which apps are connected, hides the steps you no longer need, and updates when you come back to the page.",
+      "ChatGPT now shows as coming soon under Connected apps, because it only allows custom apps on Business, Enterprise and Edu workspaces for now.",
+    ],
+  },
+  {
     version: "0.85.0",
     date: "2026-12-30",
     title: "Use Tripboard from Claude and ChatGPT",
