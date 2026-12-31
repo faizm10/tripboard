@@ -19,6 +19,18 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "0.85.0",
+    date: "2026-12-30",
+    title: "Use Tripboard from Claude and ChatGPT",
+    pr: 66,
+    changes: [
+      "Connect Claude, ChatGPT and other apps to your account, and ask about your trips there on the plan you already have.",
+      "Those apps can send drafts with places, day notes, agenda text and costs. A banner on the trip lets you review them, and nothing changes until someone on the trip applies one.",
+      "Your account page has the address to copy, the steps to connect, and a Disconnect button for each app.",
+      "Costs without a date now save when you apply a draft from Ask AI.",
+    ],
+  },
+  {
     version: "0.84.1",
     date: "2026-12-27",
     title: "Booking import stops missing bookings in longer emails",
