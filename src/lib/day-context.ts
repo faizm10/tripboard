@@ -37,6 +37,9 @@ export function formatTemperature(celsius: number, locale: string) {
 
 export type DayHours = { status: "open" | "closed" | "unknown"; text: string };
 
+/** One opening slot as Foursquare lists it: day 1 = Monday … 7 = Sunday, times like "0900". */
+export type RegularHours = { day: number; open: string; close: string };
+
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 export function weekdayOf(date: string) {
@@ -63,7 +66,7 @@ function clock(hhmm: string) {
 }
 
 /** Foursquare's regular hours use day 1 = Monday … 7 = Sunday and "0900"-style times. */
-export function hoursFromFoursquare(regular: { day: number; open: string; close: string }[] | undefined, date: string): DayHours {
+export function hoursFromFoursquare(regular: RegularHours[] | undefined, date: string): DayHours {
   if (!regular?.length) return { status: "unknown", text: "" };
   const jsDay = new Date(`${date}T00:00:00Z`).getUTCDay();
   const fsqDay = jsDay === 0 ? 7 : jsDay;
