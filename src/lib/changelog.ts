@@ -27,6 +27,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       "The Ask AI model menu has a new look, with your models grouped by provider and one link to connect the rest.",
       "TripGuard alerts are now proper switches, so you can see at a glance what is on.",
       "Connected apps shows which apps are connected, hides the steps you no longer need, and updates when you come back to the page.",
+      "ChatGPT now shows as coming soon under Connected apps, because it only allows custom apps on Business, Enterprise and Edu workspaces for now.",
     ],
   },
   {
