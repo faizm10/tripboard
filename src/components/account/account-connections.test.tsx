@@ -16,19 +16,20 @@ beforeEach(() => refresh.mockClear());
 afterEach(cleanup);
 
 describe("AccountConnections", () => {
-  it("shows the steps for both apps before anything is connected", () => {
+  it("shows the steps for Claude and marks ChatGPT as coming soon", () => {
     render(<AccountConnections address={address} connections={[]} demo={false} />);
     expect(screen.getByText("Connect Claude")).toBeTruthy();
-    expect(screen.getByText("Connect ChatGPT")).toBeTruthy();
+    expect(screen.getByText("Coming soon").parentElement?.textContent).toContain("ChatGPT");
+    expect(screen.queryByText("Connect ChatGPT")).toBeNull();
     expect(screen.queryByText("Connected")).toBeNull();
   });
 
-  it("marks Claude connected and keeps only the other steps", () => {
+  it("marks Claude connected and keeps only what is left", () => {
     render(<AccountConnections address={address} connections={[claude]} demo={false} />);
     expect(screen.getByText("Connected")).toBeTruthy();
     expect(screen.getByText("Connect another app")).toBeTruthy();
     expect(screen.queryByText("Connect Claude")).toBeNull();
-    expect(screen.getByText("Connect ChatGPT")).toBeTruthy();
+    expect(screen.getByText("Coming soon")).toBeTruthy();
   });
 
   it("keeps Claude's steps when an unknown app only calls itself Claude", () => {
@@ -39,7 +40,7 @@ describe("AccountConnections", () => {
   it("still offers the address once every known app is connected", () => {
     render(<AccountConnections address={address} connections={[claude, { ...claude, clientId: "c2", app: "chatgpt", name: "ChatGPT" }]} demo={false} />);
     expect(screen.getByText(address)).toBeTruthy();
-    expect(screen.queryByText("Connect ChatGPT")).toBeNull();
+    expect(screen.queryByText("Coming soon")).toBeNull();
   });
 
   it("looks again when the person comes back, once per return", () => {
