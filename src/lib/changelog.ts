@@ -20,6 +20,16 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.87.0",
+    date: "2026-12-31",
+    title: "Watch the demo on the homepage",
+    pr: 71,
+    changes: [
+      "The homepage now opens with a 36-second demo in place of the New York map: a trip going from the group chat to a shared plan, with bookings, Claude and split costs along the way.",
+      "It plays silently while it is on screen, and you can pause it. If your device is set to reduce motion, it waits for you to press play.",
+    ],
+  },
+  {
     version: "2.86.0",
     date: "2026-12-30",
     title: "A clearer account page and model menu",

@@ -9,8 +9,8 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
+import { LandingDemo } from "@/components/site/landing-demo";
 import { LandingFlights } from "@/components/site/landing-flights";
-import { LandingMap } from "@/components/site/landing-map";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
 import { getViewer } from "@/lib/auth";
@@ -54,9 +54,8 @@ const features: { icon: LucideIcon; title: string; body: string }[] = [
 ];
 
 /**
- * Home. A centred hero over the product still, six things the app does, and
- * one last call to act. Server
- * component, no client JS, and it renders without a Mapbox token.
+ * Home. A centred hero over the demo video, the flight map, six things the app
+ * does, and one last call to act.
  */
 export default async function Home() {
   const viewer = await getViewer();
@@ -92,9 +91,7 @@ export default async function Home() {
           </div>
         </section>
 
-        <div className="lp-shot">
-          <LandingMap />
-        </div>
+        <LandingDemo />
 
         <LandingFlights />
 
