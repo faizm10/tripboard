@@ -2,6 +2,7 @@ import { Activity, Cloud, Database, Eye, Rocket } from "lucide-react";
 import { formatUptime } from "@/components/admin/status-board";
 import type { DatabaseStats } from "@/lib/admin";
 import type { GcpAnalytics } from "@/lib/gcp-analytics";
+import type { GoogleCosts } from "@/lib/google-costs";
 import type { UptimeReport } from "@/lib/gcp-monitoring";
 import type { AnalyticsRow, WebAnalytics } from "@/lib/vercel-analytics";
 import type { runtimeDeployment, VercelDeployment, VercelReport } from "@/lib/vercel-api";
@@ -39,8 +40,9 @@ function shortDate(date: string) {
 }
 
 /** Daily stacked columns: the first series sits on the baseline, the second (errors) on top. */
-function DailyBars({ days, series, label }: { days: { date: string; values: [number, number] }[]; series: [string, string?]; label: string }) {
-  const maximum = Math.max(1, ...days.map((day) => day.values[0] + day.values[1]));
+function DailyBars({ days, series, label, format = number.format }: { days: { date: string; values: [number, number] }[]; series: [string, string?]; label: string; format?: (value: number) => string }) {
+  const peak = Math.max(0, ...days.map((day) => day.values[0] + day.values[1]));
+  const maximum = peak || 1;
   return (
     <figure className="platform-chart">
       <div className="platform-legend" aria-hidden="true"><span><i className="primary" /> {series[0]}</span>{series[1] ? <span><i className="error" /> {series[1]}</span> : null}</div>
@@ -49,7 +51,7 @@ function DailyBars({ days, series, label }: { days: { date: string; values: [num
           const [first, second] = day.values;
           return (
             <div className="platform-bar-slot" key={day.date}>
-              <span className="platform-tip">{shortDate(day.date)}<br />{series[0]}: {number.format(first)}{series[1] ? <><br />{series[1]}: {number.format(second)}</> : null}</span>
+              <span className="platform-tip">{shortDate(day.date)}<br />{series[0]}: {format(first)}{series[1] ? <><br />{series[1]}: {format(second)}</> : null}</span>
               <div className="platform-bar">
                 {second ? <span className="error" style={{ height: `${(second / maximum) * 100}%` }} /> : null}
                 {first ? <span className="primary" style={{ height: `${(first / maximum) * 100}%` }} /> : null}
@@ -60,7 +62,7 @@ function DailyBars({ days, series, label }: { days: { date: string; values: [num
           );
         })}
       </div>
-      <figcaption className="platform-axis-note">Peak {number.format(maximum)} a day</figcaption>
+      <figcaption className="platform-axis-note">Peak {format(peak)} a day</figcaption>
     </figure>
   );
 }
@@ -89,8 +91,43 @@ function StatePill({ state }: { state: VercelDeployment["state"] }) {
   return <span className={`status-pill ${tone}`}>{label}</span>;
 }
 
-export function PlatformDashboard({ gcp, uptime, vercel, analytics, runtime, database }: {
+/** Google spend this month against the same days last month, by kind of call. */
+export function GoogleCostCard({ costs }: { costs: GoogleCosts | null }) {
+  const money = (value: number) => new Intl.NumberFormat("en-CA", { style: "currency", currency: costs?.ok ? costs.currency : "USD", currencyDisplay: "code" }).format(value);
+  const change = (current: number, previous: number) => {
+    const difference = Math.round((current - previous) * 100) / 100;
+    return difference === 0 ? "No change" : `${difference > 0 ? "+" : "−"}${money(Math.abs(difference))}`;
+  };
+  const heading = <div className="admin-card-heading"><div><p className="eyebrow">Google Cloud{costs?.ok ? costs.source === "billed" ? " · Billed" : " · Estimate" : ""}</p><h2>Google cost</h2></div></div>;
+  if (!costs) return <article className="admin-card platform-wide">{heading}<Setup title="Not connected">Costs appear once Google Cloud is connected.</Setup></article>;
+  if (!costs.ok) return <article className="admin-card platform-wide">{heading}<Setup title="Cost data failed">{costs.error}</Setup></article>;
+  const { current, previous, previousFullMonth } = costs;
+  const lastMonth = new Date(`${costs.daily[0].date}T00:00:00Z`).toLocaleDateString("en", { month: "long", timeZone: "UTC" });
+  return (
+    <article className="admin-card platform-wide">
+      {heading}
+      <dl className="platform-costs">
+        <div><dt>This month so far</dt><dd>{money(current.cost)}</dd></div>
+        <div><dt>Same days in {lastMonth}</dt><dd>{money(previous.cost)}</dd></div>
+        <div><dt>Difference</dt><dd className={current.cost - previous.cost >= 0.005 ? "platform-warn" : undefined}>{change(current.cost, previous.cost)}</dd></div>
+        <div><dt>All of {lastMonth}</dt><dd>{money(previousFullMonth.cost)}</dd></div>
+      </dl>
+      <DailyBars days={costs.daily.map((day) => ({ date: day.date, values: [day.cost, 0] }))} format={money} label={`Daily Google cost since ${shortDate(costs.daily[0].date)}`} series={["Cost"]} />
+      {costs.lines.length ? (
+        <div className="admin-table-wrap"><table className="platform-table"><thead><tr><th>What for</th><th>Calls this month</th><th>Same days last month</th><th>Cost this month</th><th>Same days last month</th><th>Difference</th></tr></thead>
+          <tbody>{costs.lines.map((line) => <tr key={line.name}><td><strong>{line.name}</strong></td><td>{number.format(line.current.calls)}</td><td>{number.format(line.previous.calls)}</td><td>{money(line.current.cost)}</td><td>{money(line.previous.cost)}</td><td className={line.current.cost - line.previous.cost >= 0.005 ? "platform-warn" : undefined}>{change(line.current.cost, line.previous.cost)}</td></tr>)}</tbody></table></div>
+      ) : <p className="admin-empty">No Google calls since {shortDate(costs.daily[0].date)}.</p>}
+      <p className="platform-footnote">{costs.source === "billed"
+        ? "From the Cloud Billing export, after credits and before tax. Google can take a day or more to add recent use."
+        : "Estimated from call counts and Google’s list prices, before tax. Opening hours are worked out from place lookups minus photos, so they can be a little high."} Google’s free allowance starts again on the 1st, so costs usually show up later in the month.</p>
+      {costs.billingError ? <Setup title="Billing export unavailable, showing an estimate">{costs.billingError}</Setup> : null}
+    </article>
+  );
+}
+
+export function PlatformDashboard({ gcp, costs, uptime, vercel, analytics, runtime, database }: {
   gcp: GcpAnalytics | null;
+  costs: GoogleCosts | null;
   analytics: WebAnalytics | null;
   uptime: UptimeReport | null;
   vercel: VercelReport | null;
@@ -136,6 +173,8 @@ export function PlatformDashboard({ gcp, uptime, vercel, analytics, runtime, dat
             </div>
           </>}
       </article>
+
+      <GoogleCostCard costs={costs} />
 
       <article className="admin-card platform-wide">
         <div className="admin-card-heading"><div><p className="eyebrow">Google Cloud · {gcp?.projectId ?? "not connected"}</p><h2>Google API traffic</h2></div></div>
