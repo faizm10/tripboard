@@ -3626,3 +3626,30 @@ ul.itinerary-places { list-style: disc; }
 .admin-ai-flags .off { background: #f8e3e1; color: #9b2c22; }
 .admin-ai-note { margin: 14px 0 0; color: #708076; font-size: 12.5px; line-height: 1.5; }
 @media (max-width: 900px) { .admin-ai-grid { grid-template-columns: 1fr; } }
+
+/* Connected apps: the approval page, the account section and drafts waiting on a trip */
+.connect-can { display: grid; max-width: 420px; margin: 0 0 20px; padding: 0; gap: 10px; list-style: none; font-size: 14px; line-height: 1.45; }
+.connect-can li { display: flex; align-items: flex-start; gap: 10px; }
+.connect-can svg { flex: none; margin-top: 2px; color: var(--cat-shop-ink); }
+.connect-can .no { color: var(--muted); }
+.connect-can .no svg { color: var(--quiet); }
+.connect-target { max-width: 420px; margin: 0 0 20px; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.connect-target.warn { padding: 12px 14px; border: 1px solid var(--cat-eat-ink); border-radius: var(--radius-md); color: var(--cat-eat-ink); }
+.connect-actions { display: flex; gap: 10px; }
+.connect-setup { margin-bottom: 16px; }
+.connect-label { margin: 0 0 6px; color: var(--muted); font-size: 13px; }
+.connect-address { display: flex; margin-bottom: 12px; padding: 8px 8px 8px 14px; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--paper-raised); }
+.connect-address code { min-width: 0; overflow-wrap: anywhere; font-size: 13px; user-select: all; }
+.connect-address button { flex: none; }
+.connect-setup details { border-bottom: 1px solid var(--line); font-size: 14px; }
+.connect-setup summary { padding: 12px 0; font-weight: 600; cursor: pointer; }
+.connect-setup ol { margin: 0 0 10px; padding-left: 20px; line-height: 1.6; list-style: decimal; }
+.connect-setup details p { margin: 0 0 14px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.tripguard-banner.draft { border-color: var(--accent-line); background: var(--accent-soft); }
+.tripguard-banner.draft svg { flex: none; }
+.tripguard-banner.draft em { flex: none; margin-left: auto; color: var(--accent-deep); font-style: normal; font-weight: 650; }
+.trip-drafts { display: grid; margin: 0; padding: 0; gap: 22px; list-style: none; }
+.trip-draft-meta { display: flex; margin-bottom: 8px; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; }
+.trip-draft-meta p { min-width: 0; margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.trip-draft-meta strong { color: var(--ink); }
+.trip-draft-stale { margin: 0 0 8px; color: var(--cat-eat-ink); font-size: 13px; line-height: 1.45; }
