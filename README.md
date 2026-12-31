@@ -4,9 +4,9 @@ Tripboard turns travel finds from social posts, articles, notes, and group chats
 
 Live: [usetripboard.vercel.app](https://usetripboard.vercel.app)
 
-[![Watch the 30-second Tripboard demo: a group chat, a saved reel and a booking email about the same Lisbon trip](docs/media/tripboard-demo.jpg)](docs/media/tripboard-demo.mp4)
+[![Watch the 36-second Tripboard demo: a group chat, a saved reel and a booking email about the same Lisbon trip](docs/media/tripboard-demo.jpg)](docs/media/tripboard-demo.mp4)
 
-**[Watch the demo](docs/media/tripboard-demo.mp4)** (30 seconds, no sound). It plans a Lisbon trip in the live app:
+**[Watch the demo](docs/media/tripboard-demo.mp4)** (36 seconds, no sound). It plans a Lisbon trip in the live app:
 
 1. **Start with a city.** Pick a destination and dates, and the board opens.
 2. **Paste a booking.** The flight and hotel are read from the confirmation email, and you check them before they're added.
