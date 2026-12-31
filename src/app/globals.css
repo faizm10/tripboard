@@ -3654,6 +3654,8 @@ ul.itinerary-places { list-style: disc; }
 .connect-target.warn { padding: 12px 14px; border: 1px solid var(--cat-eat-ink); border-radius: var(--radius-md); color: var(--cat-eat-ink); }
 .connect-actions { display: flex; gap: 10px; }
 .connect-status { display: inline-flex; margin-left: 6px; padding: 2px 8px; align-items: center; gap: 5px; border-radius: 999px; background: var(--cat-shop); color: var(--cat-shop-ink); font-size: 12px; font-weight: 600; vertical-align: 1px; }
+.connect-status.soon { background: var(--cat-other); color: var(--muted); }
+.connect-status.soon::before { content: none; }
 .connect-status::before { width: 6px; height: 6px; border-radius: 50%; background: currentColor; content: ""; }
 .connect-more { margin-top: 10px; border: 1px solid var(--line); border-radius: var(--radius-md); }
 .connect-more > .connect-setup { padding: 2px 16px 16px; }
@@ -3664,7 +3666,10 @@ ul.itinerary-places { list-style: disc; }
 .connect-more summary svg, .connect-guides summary svg { flex: none; color: var(--quiet); transition: transform var(--dur-base) var(--ease-out); }
 .connect-more[open] > summary svg, .connect-guides details[open] > summary svg { transform: rotate(180deg); }
 .connect-guides { border: 1px solid var(--line); border-radius: var(--radius-md); }
-.connect-guides details + details { border-top: 1px solid var(--line); }
+.connect-guides > * + * { border-top: 1px solid var(--line); }
+.connect-soon { padding: 13px 16px 16px; font-size: 14px; }
+.connect-soon strong { font-weight: 600; }
+.connect-guides .connect-soon p { padding: 6px 0 0; }
 .connect-guides ol { margin: 0; padding: 0 16px 10px 36px; font-size: 14px; line-height: 1.6; list-style: decimal; }
 .connect-guides p { margin: 0; padding: 0 16px 16px; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .connect-note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
