@@ -2081,7 +2081,7 @@ function DayPlaceRow({
           <span className={`day-stop-category ${categoryClass(place.category)}`}><Icon size={11} aria-hidden="true" />{place.category}</span>
           {area ? <span>{area}</span> : null}
           {place.plannedDate && !choiceGroup ? <span>{place.dayStopType === "optional" ? "Optional" : "Must do"}</span> : null}
-          {place.plannedDate && place.fsqPlaceId && place.category !== "Transit" ? <PlaceHours date={place.plannedDate} placeId={place.fsqPlaceId} /> : null}
+          {place.plannedDate && place.fsqPlaceId && place.category !== "Transit" ? <PlaceHours date={place.plannedDate} placeId={place.fsqPlaceId} placeName={place.name} /> : null}
           {place.sourceUrl ? <a href={place.sourceUrl} onClick={(event) => event.stopPropagation()} target="_blank" rel="noreferrer">Source <ExternalLink size={11} /></a> : null}
         </p>
         {choiceGroup ? (
