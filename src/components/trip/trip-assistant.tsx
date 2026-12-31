@@ -722,7 +722,7 @@ function formatAmount(cents: number, currency: string | null) {
 }
 
 /** A drafted set of trip edits the user ticks through and applies in one go. */
-function ChangesCard({
+export function ChangesCard({
   changes,
   labels,
   onApply,
