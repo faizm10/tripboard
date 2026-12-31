@@ -46,7 +46,7 @@ export default function ChangelogPage() {
             </li>
           ))}
         </ol>
-        <p className="changelog-note">Before v0.7.0 this repository held an earlier prototype.</p>
+        <p className="changelog-note">Before v1.7.0 this repository held an earlier prototype.</p>
       </section>
       <SiteFooter />
     </main>

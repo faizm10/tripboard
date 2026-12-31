@@ -1,6 +1,6 @@
 # Plan: move Tripboard from Neon to Supabase
 
-Status: **implemented in v0.60.0** (2026-12-21) with option A, self-hosted Better Auth. Written the same day against v0.59.0.
+Status: **implemented in v2.60.0** (2026-12-21) with option A, self-hosted Better Auth. Written the same day against v2.59.0.
 
 Where the implementation differed from this plan:
 - The Neon packages and `neon.ts` were removed in the same PR rather than two weeks later. Rollback is reverting the PR and restoring the Neon env vars.

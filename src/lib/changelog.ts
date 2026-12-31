@@ -2,8 +2,9 @@
  * Release history shown at /changelog and in the footer. Newest first.
  *
  * Every pull request that changes what people see adds an entry at the top
- * and bumps `version` in package.json to match (see AGENTS.md). Entries up to
- * 0.41.0 were rebuilt from the merged pull requests on GitHub, one minor
+ * and bumps `version` in package.json to match (see AGENTS.md). 1.x is Tripboard
+ * before AI; 2.x starts at 2.29.0, when the trip assistant arrived. Entries up
+ * to 2.41.0 were rebuilt from the merged pull requests on GitHub, one minor
  * version per PR number.
  */
 export type ChangelogEntry = {
@@ -19,7 +20,7 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "0.86.0",
+    version: "2.86.0",
     date: "2026-12-30",
     title: "A clearer account page and model menu",
     pr: 67,
@@ -31,7 +32,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.85.0",
+    version: "2.85.0",
     date: "2026-12-30",
     title: "Use Tripboard from Claude and ChatGPT",
     pr: 66,
@@ -43,7 +44,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.84.1",
+    version: "2.84.1",
     date: "2026-12-27",
     title: "Booking import stops missing bookings in longer emails",
     pr: 64,
@@ -53,7 +54,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.84.0",
+    version: "2.84.0",
     date: "2026-12-27",
     title: "Grok, always-current models and a cleaner message box in the trip assistant",
     pr: 63,
@@ -65,7 +66,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.83.0",
+    version: "2.83.0",
     date: "2026-12-24",
     title: "Map legend for pin colours",
     pr: 62,
@@ -75,7 +76,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.82.0",
+    version: "2.82.0",
     date: "2026-12-24",
     title: "Cleaner map pins",
     pr: 62,
@@ -86,7 +87,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.81.0",
+    version: "2.81.0",
     date: "2026-12-24",
     title: "Lines between stops and a transit map",
     pr: 62,
@@ -99,7 +100,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.80.0",
+    version: "2.80.0",
     date: "2026-12-24",
     title: "Planning page retired",
     pr: 62,
@@ -109,7 +110,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.79.0",
+    version: "2.79.0",
     date: "2026-12-24",
     title: "TripGuard focuses on weather and travel advice",
     pr: 62,
@@ -120,7 +121,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.78.1",
+    version: "2.78.1",
     date: "2026-12-24",
     title: "Trip pages load again with TripGuard",
     pr: 62,
@@ -130,7 +131,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.78.0",
+    version: "2.78.0",
     date: "2026-12-23",
     title: "AI runs, cost and kill switches in admin",
     pr: 62,
@@ -140,7 +141,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.77.0",
+    version: "2.77.0",
     date: "2026-12-23",
     title: "TripGuard alerts by iMessage",
     pr: 62,
@@ -150,7 +151,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.76.0",
+    version: "2.76.0",
     date: "2026-12-23",
     title: "A morning brief on every travel day",
     pr: 62,
@@ -160,7 +161,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.75.0",
+    version: "2.75.0",
     date: "2026-12-23",
     title: "Know what you're owed when a flight goes wrong",
     pr: 62,
@@ -169,7 +170,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.74.0",
+    version: "2.74.0",
     date: "2026-12-23",
     title: "TripGuard drafts a plan B",
     pr: 62,
@@ -179,7 +180,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.73.0",
+    version: "2.73.0",
     date: "2026-12-23",
     title: "Import bookings from PDFs and calendar files",
     pr: 62,
@@ -188,7 +189,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.72.0",
+    version: "2.72.0",
     date: "2026-12-23",
     title: "Forward booking emails to your trip",
     pr: 62,
@@ -199,7 +200,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.71.0",
+    version: "2.71.0",
     date: "2026-12-23",
     title: "TripGuard watches the weather and travel advice",
     pr: 62,
@@ -210,7 +211,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.70.0",
+    version: "2.70.0",
     date: "2026-12-23",
     title: "TripGuard alerts by email and notification",
     pr: 62,
@@ -221,7 +222,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.69.0",
+    version: "2.69.0",
     date: "2026-12-23",
     title: "TripGuard watches your flights",
     pr: 62,
@@ -232,7 +233,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.68.0",
+    version: "2.68.0",
     date: "2026-12-23",
     title: "Imports keep your booking reference",
     pr: 62,
@@ -242,7 +243,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.67.1",
+    version: "2.67.1",
     date: "2026-12-23",
     title: "Faster, steadier Planning research",
     pr: 62,
@@ -252,7 +253,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.67.0",
+    version: "2.67.0",
     date: "2026-12-23",
     title: "See each person's budget, and plans that fit the group",
     pr: 62,
@@ -262,7 +263,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.66.0",
+    version: "2.66.0",
     date: "2026-12-23",
     title: "Write down what the group decided",
     pr: 62,
@@ -273,7 +274,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.65.0",
+    version: "2.65.0",
     date: "2026-12-23",
     title: "Vote on Pick one stops",
     pr: 62,
@@ -284,7 +285,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.64.0",
+    version: "2.64.0",
     date: "2026-12-23",
     title: "Share what you want from the trip",
     pr: 62,
@@ -296,7 +297,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.63.0",
+    version: "2.63.0",
     date: "2026-12-23",
     title: "The assistant checks its drafts",
     pr: 62,
@@ -306,7 +307,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.62.0",
+    version: "2.62.0",
     date: "2026-12-23",
     title: "See your travel partners' changes sooner",
     pr: 62,
@@ -316,7 +317,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.61.0",
+    version: "2.61.0",
     date: "2026-12-22",
     title: "Choose which stops are on the route",
     pr: 61,
@@ -327,7 +328,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.60.0",
+    version: "2.60.0",
     date: "2026-12-21",
     title: "Tripboard moved to Supabase",
     pr: 60,
@@ -339,7 +340,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.59.0",
+    version: "2.59.0",
     date: "2026-12-20",
     title: "Long coach and train journeys",
     changes: [
@@ -349,7 +350,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.58.0",
+    version: "2.58.0",
     date: "2026-12-19",
     title: "Coach and train timetables for Europe and North America",
     changes: [
@@ -359,7 +360,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.57.0",
+    version: "2.57.0",
     date: "2026-12-19",
     title: "Flight arcs on the board and home page",
     changes: [
@@ -368,7 +369,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.56.0",
+    version: "2.56.0",
     date: "2026-12-17",
     title: "A Hotels page for every trip",
     pr: 59,
@@ -380,7 +381,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.55.0",
+    version: "2.55.0",
     date: "2026-12-15",
     title: "Tighter place rows on the board",
     changes: [
@@ -388,7 +389,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.54.0",
+    version: "2.54.0",
     date: "2026-12-15",
     title: "Compare different ways to take a trip",
     pr: 57,
@@ -403,7 +404,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.53.0",
+    version: "2.53.0",
     date: "2026-11-25",
     title: "A clear notice when sign-in is down",
     pr: 56,
@@ -415,7 +416,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.52.0",
+    version: "2.52.0",
     date: "2026-11-23",
     title: "Map pins that show what each place is",
     pr: 55,
@@ -426,7 +427,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.51.0",
+    version: "2.51.0",
     date: "2026-11-21",
     title: "A welcome for new accounts and a new home screen",
     pr: 54,
@@ -439,7 +440,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.50.1",
+    version: "2.50.1",
     date: "2026-11-18",
     title: "ChatGPT keys work in the trip assistant",
     pr: 53,
@@ -449,7 +450,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.50.0",
+    version: "2.50.0",
     date: "2026-11-12",
     title: "Visitor analytics on the admin Platform tab",
     pr: 52,
@@ -459,7 +460,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.49.0",
+    version: "2.49.0",
     date: "2026-11-12",
     title: "Privacy policy and terms",
     pr: 50,
@@ -468,7 +469,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.48.0",
+    version: "2.48.0",
     date: "2026-11-12",
     title: "Add all of the assistant's picks, and a roomier board beside it",
     pr: 50,
@@ -480,7 +481,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.47.0",
+    version: "2.47.0",
     date: "2026-11-09",
     title: "Use your own ChatGPT, Claude or Gemini key",
     pr: 49,
@@ -491,7 +492,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.46.0",
+    version: "2.46.0",
     date: "2026-11-05",
     title: "Transit and time zone quotas in admin",
     pr: 48,
@@ -502,7 +503,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.45.0",
+    version: "2.45.0",
     date: "2026-11-05",
     title: "Transit options in the day planner",
     pr: 47,
@@ -513,7 +514,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.44.1",
+    version: "2.44.1",
     date: "2026-11-05",
     title: "Tidier setup notes",
     pr: 46,
@@ -522,7 +523,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.44.0",
+    version: "2.44.0",
     date: "2026-11-04",
     title: "A simpler home page",
     pr: 45,
@@ -533,7 +534,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.43.0",
+    version: "2.43.0",
     date: "2026-11-04",
     title: "A status page",
     pr: 43,
@@ -546,7 +547,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
-    version: "0.42.0",
+    version: "2.42.0",
     date: "2026-11-03",
     title: "AI picks on the map, a resizable split, and a better Agenda",
     pr: 42,
@@ -571,41 +572,41 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Version number in the footer and this changelog.",
     ],
   },
-  { version: "0.41.0", date: "2026-10-29", title: "Tidy the day plan rows", pr: 41, changes: ["Commutes, stops, and the hotel line up in the day plan, with slimmer commute rows and smaller place names."] },
-  { version: "0.40.0", date: "2026-10-29", title: "Activity log and a refresh prompt", pr: 40, changes: ["See who changed what on a trip.", "Get a prompt to refresh when someone else edits the trip you have open."] },
-  { version: "0.39.0", date: "2026-10-29", title: "Weather and opening hours", pr: 39, changes: ["Each day shows its forecast, or the recorded weather for past days.", "Each stop says whether it's open when you plan to be there."] },
-  { version: "0.38.0", date: "2026-10-29", title: "Add to calendar and a printable itinerary", pr: 38, changes: ["Download the trip as an .ics file for Google, Apple, or Outlook calendars.", "Print or save the itinerary as a PDF."] },
-  { version: "0.37.0", date: "2026-10-29", title: "Money upgrades", pr: 37, changes: ["Mark a payback as paid, with undo.", "Log costs in any currency.", "Fill expenses from the trip's flights and hotels."] },
-  { version: "0.36.0", date: "2026-10-29", title: "Import bookings from email", pr: 36, changes: ["Paste a confirmation email to add flights, trains, buses, and hotels."] },
-  { version: "0.35.0", date: "2026-10-29", title: "CI and a safer local setup", pr: 35, changes: ["Typecheck, lint, and tests run on every pull request.", "A warning shows when the database is behind the app."] },
-  { version: "0.34.0", date: "2026-10-29", title: "Readable save errors", pr: 34, changes: ["When a save fails you see the real reason instead of a minified React error."] },
-  { version: "0.33.0", date: "2026-10-29", title: "Money tab", pr: 33, changes: ["Split trip costs between any number of people and see who owes whom.", "The selected place filter is easier to see."] },
-  { version: "0.32.0", date: "2026-10-29", title: "A more compact workspace", pr: 32, changes: ["Getting there folds into one row so the day plan gets more room."] },
-  { version: "0.31.0", date: "2026-10-29", title: "Hotel stays fill in their own days", pr: 31, changes: ["New hotel stays pre-select their days from the city's dates or your flights.", "Lighter flight form hints."] },
-  { version: "0.30.0", date: "2026-10-28", title: "Saved assistant chats", pr: 30, changes: ["Keep assistant conversations on your account.", "See AI usage on the account page."] },
-  { version: "0.29.0", date: "2026-10-28", title: "Trip assistant", pr: 29, changes: ["Ask AI reads your trip, finds real places, and suggests them as cards you add with one tap."] },
-  { version: "0.28.0", date: "2026-10-25", title: "Flights, trains, and buses", pr: 28, changes: ["A Getting there board at the top of every trip.", "Trains and buses are saved alongside flights."] },
-  { version: "0.27.0", date: "2026-09-27", title: "Fix reordering new day places", pr: 27, changes: ["Reordering a place that was still saving no longer fails."] },
-  { version: "0.26.0", date: "2026-09-26", title: "Commute blocks on a phone", pr: 26, changes: ["The ride between two stops is its own block on small screens."] },
-  { version: "0.25.0", date: "2026-09-25", title: "Current trip first", pr: 25, changes: ["The trip happening today sits at the top of a tighter list, marked Now."] },
-  { version: "0.24.0", date: "2026-09-25", title: "A place on more than one day", pr: 24, changes: ["Save the same place on several days."] },
-  { version: "0.23.0", date: "2026-09-25", title: "Transit between place rows", pr: 23, changes: ["Each transit ride sits in the gap between its two stops."] },
-  { version: "0.22.0", date: "2026-09-25", title: "Steadier place menu", pr: 22, changes: ["Move earlier and Move later keep the place menu open."] },
-  { version: "0.21.0", date: "2026-09-25", title: "Transit between stops", pr: 21, changes: ["Plan a ride right in the gap between two stops."] },
-  { version: "0.20.0", date: "2026-09-25", title: "Transit rides on a day", pr: 20, changes: ["Save a transit ride between places or from the hotel, with a time and note."] },
-  { version: "0.19.0", date: "2026-09-08", title: "Simpler new-trip intro", pr: 19, changes: ["The new-trip screen is just the headline over the photo."] },
-  { version: "0.18.0", date: "2026-09-08", title: "Delete from the trips list", pr: 18, changes: ["Delete a trip without opening it.", "The landscape photo backs the new-trip screen."] },
-  { version: "0.17.0", date: "2026-09-08", title: "Signed-in header", pr: 17, changes: ["The home page header links back to your trips when you're signed in."] },
-  { version: "0.16.0", date: "2026-09-08", title: "Trip details and deletion", pr: 16, changes: ["Owners can delete a trip from its details.", "Country flags render properly."] },
-  { version: "0.15.0", date: "2026-09-08", title: "New home page", pr: 15, changes: ["A full scrolling landing page.", "The example trip moved to New York."] },
-  { version: "0.14.0", date: "2026-09-07", title: "Admin control tower", pr: 14, changes: ["Admins can manage people and trips, with an audit log."] },
-  { version: "0.13.0", date: "2026-09-07", title: "Warmer look and account menu", pr: 13, changes: ["A warmer paper look.", "Your avatar opens a menu for trips, account, and sign out.", "Trip cards show country flags."] },
-  { version: "0.12.0", date: "2026-09-03", title: "Shared trip agenda", pr: 12, changes: ["An Agenda tab with a trip brief, dated notes, and checklist items."] },
-  { version: "0.11.0", date: "2026-09-02", title: "Invites survive sign-in", pr: 11, changes: ["Opening an invite and signing in now lands you on the trip."] },
-  { version: "0.10.0", date: "2026-09-02", title: "Landing page on a real map", pr: 10, changes: ["The home page board is a real map."] },
-  { version: "0.9.0", date: "2026-09-02", title: "Invite links", pr: 9, changes: ["Owners can send email invites and share links that expire after 7 days."] },
-  { version: "0.8.0", date: "2026-09-02", title: "Cleaner day plan", pr: 8, changes: ["A timeline layout for each day, with photos and notes."] },
-  { version: "0.7.0", date: "2026-09-02", title: "Multi-city day-by-day planning", pr: 7, changes: ["Plan trips day by day with saved places and notes."] },
+  { version: "2.41.0", date: "2026-10-29", title: "Tidy the day plan rows", pr: 41, changes: ["Commutes, stops, and the hotel line up in the day plan, with slimmer commute rows and smaller place names."] },
+  { version: "2.40.0", date: "2026-10-29", title: "Activity log and a refresh prompt", pr: 40, changes: ["See who changed what on a trip.", "Get a prompt to refresh when someone else edits the trip you have open."] },
+  { version: "2.39.0", date: "2026-10-29", title: "Weather and opening hours", pr: 39, changes: ["Each day shows its forecast, or the recorded weather for past days.", "Each stop says whether it's open when you plan to be there."] },
+  { version: "2.38.0", date: "2026-10-29", title: "Add to calendar and a printable itinerary", pr: 38, changes: ["Download the trip as an .ics file for Google, Apple, or Outlook calendars.", "Print or save the itinerary as a PDF."] },
+  { version: "2.37.0", date: "2026-10-29", title: "Money upgrades", pr: 37, changes: ["Mark a payback as paid, with undo.", "Log costs in any currency.", "Fill expenses from the trip's flights and hotels."] },
+  { version: "2.36.0", date: "2026-10-29", title: "Import bookings from email", pr: 36, changes: ["Paste a confirmation email to add flights, trains, buses, and hotels."] },
+  { version: "2.35.0", date: "2026-10-29", title: "CI and a safer local setup", pr: 35, changes: ["Typecheck, lint, and tests run on every pull request.", "A warning shows when the database is behind the app."] },
+  { version: "2.34.0", date: "2026-10-29", title: "Readable save errors", pr: 34, changes: ["When a save fails you see the real reason instead of a minified React error."] },
+  { version: "2.33.0", date: "2026-10-29", title: "Money tab", pr: 33, changes: ["Split trip costs between any number of people and see who owes whom.", "The selected place filter is easier to see."] },
+  { version: "2.32.0", date: "2026-10-29", title: "A more compact workspace", pr: 32, changes: ["Getting there folds into one row so the day plan gets more room."] },
+  { version: "2.31.0", date: "2026-10-29", title: "Hotel stays fill in their own days", pr: 31, changes: ["New hotel stays pre-select their days from the city's dates or your flights.", "Lighter flight form hints."] },
+  { version: "2.30.0", date: "2026-10-28", title: "Saved assistant chats", pr: 30, changes: ["Keep assistant conversations on your account.", "See AI usage on the account page."] },
+  { version: "2.29.0", date: "2026-10-28", title: "Trip assistant", pr: 29, changes: ["Ask AI reads your trip, finds real places, and suggests them as cards you add with one tap."] },
+  { version: "1.28.0", date: "2026-10-25", title: "Flights, trains, and buses", pr: 28, changes: ["A Getting there board at the top of every trip.", "Trains and buses are saved alongside flights."] },
+  { version: "1.27.0", date: "2026-09-27", title: "Fix reordering new day places", pr: 27, changes: ["Reordering a place that was still saving no longer fails."] },
+  { version: "1.26.0", date: "2026-09-26", title: "Commute blocks on a phone", pr: 26, changes: ["The ride between two stops is its own block on small screens."] },
+  { version: "1.25.0", date: "2026-09-25", title: "Current trip first", pr: 25, changes: ["The trip happening today sits at the top of a tighter list, marked Now."] },
+  { version: "1.24.0", date: "2026-09-25", title: "A place on more than one day", pr: 24, changes: ["Save the same place on several days."] },
+  { version: "1.23.0", date: "2026-09-25", title: "Transit between place rows", pr: 23, changes: ["Each transit ride sits in the gap between its two stops."] },
+  { version: "1.22.0", date: "2026-09-25", title: "Steadier place menu", pr: 22, changes: ["Move earlier and Move later keep the place menu open."] },
+  { version: "1.21.0", date: "2026-09-25", title: "Transit between stops", pr: 21, changes: ["Plan a ride right in the gap between two stops."] },
+  { version: "1.20.0", date: "2026-09-25", title: "Transit rides on a day", pr: 20, changes: ["Save a transit ride between places or from the hotel, with a time and note."] },
+  { version: "1.19.0", date: "2026-09-08", title: "Simpler new-trip intro", pr: 19, changes: ["The new-trip screen is just the headline over the photo."] },
+  { version: "1.18.0", date: "2026-09-08", title: "Delete from the trips list", pr: 18, changes: ["Delete a trip without opening it.", "The landscape photo backs the new-trip screen."] },
+  { version: "1.17.0", date: "2026-09-08", title: "Signed-in header", pr: 17, changes: ["The home page header links back to your trips when you're signed in."] },
+  { version: "1.16.0", date: "2026-09-08", title: "Trip details and deletion", pr: 16, changes: ["Owners can delete a trip from its details.", "Country flags render properly."] },
+  { version: "1.15.0", date: "2026-09-08", title: "New home page", pr: 15, changes: ["A full scrolling landing page.", "The example trip moved to New York."] },
+  { version: "1.14.0", date: "2026-09-07", title: "Admin control tower", pr: 14, changes: ["Admins can manage people and trips, with an audit log."] },
+  { version: "1.13.0", date: "2026-09-07", title: "Warmer look and account menu", pr: 13, changes: ["A warmer paper look.", "Your avatar opens a menu for trips, account, and sign out.", "Trip cards show country flags."] },
+  { version: "1.12.0", date: "2026-09-03", title: "Shared trip agenda", pr: 12, changes: ["An Agenda tab with a trip brief, dated notes, and checklist items."] },
+  { version: "1.11.0", date: "2026-09-02", title: "Invites survive sign-in", pr: 11, changes: ["Opening an invite and signing in now lands you on the trip."] },
+  { version: "1.10.0", date: "2026-09-02", title: "Landing page on a real map", pr: 10, changes: ["The home page board is a real map."] },
+  { version: "1.9.0", date: "2026-09-02", title: "Invite links", pr: 9, changes: ["Owners can send email invites and share links that expire after 7 days."] },
+  { version: "1.8.0", date: "2026-09-02", title: "Cleaner day plan", pr: 8, changes: ["A timeline layout for each day, with photos and notes."] },
+  { version: "1.7.0", date: "2026-09-02", title: "Multi-city day-by-day planning", pr: 7, changes: ["Plan trips day by day with saved places and notes."] },
 ];
 
 export const APP_VERSION = CHANGELOG[0].version;

@@ -13,12 +13,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 The current version is the top entry of the changelog. It shows in the site footer and the full history lives at `/changelog`.
 
 - **Source of truth:** `src/lib/changelog.ts`. `APP_VERSION` is the top entry. `package.json` (and the top of `package-lock.json`) must carry the same number; `src/lib/changelog.test.ts` fails CI when they drift or when entries are out of order.
+- **Major version:** 1.x is Tripboard before AI, 2.x starts at v2.29.0, when the trip assistant arrived. Stay on 2.x unless told otherwise.
 - **Every PR that changes what people see** adds one entry at the top of `CHANGELOG` and bumps the version in the same commit:
-  - new feature or visible change → bump the **minor** (`0.42.0` → `0.43.0`)
-  - fix-only or copy tweak → bump the **patch** (`0.42.0` → `0.42.1`)
+  - new feature or visible change → bump the **minor** (`2.42.0` → `2.43.0`)
+  - fix-only or copy tweak → bump the **patch** (`2.42.0` → `2.42.1`)
   - internal-only changes (CI, refactors, tests) don't need an entry
 - **Entry shape:** `{ version, date: "YYYY-MM-DD", title, pr, changes: [...] }`. Write `changes` for the people using the app, in plain words: what they can now do, not which files moved. Set `pr` once the PR number is known.
-- **History:** entries up to v0.41.0 were rebuilt from the merged PRs on GitHub (one minor per PR number, starting at #7, where the app became Tripboard). To catch up after missed releases, list what merged since the top entry and add one entry per PR:
+- **History:** entries up to v2.41.0 were rebuilt from the merged PRs on GitHub (one minor per PR number, starting at #7, where the app became Tripboard). To catch up after missed releases, list what merged since the top entry and add one entry per PR:
 
   ```bash
   gh pr list --state merged --limit 20 --json number,title,mergedAt,body

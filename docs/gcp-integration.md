@@ -30,7 +30,7 @@ A sample response:
 ```json
 {
   "status": "operational",
-  "version": "0.43.0",
+  "version": "2.43.0",
   "checkedAt": "2026-11-04T19:02:11.481Z",
   "checks": [
     { "id": "app", "label": "Web app", "status": "operational", "probed": true },
