@@ -196,6 +196,7 @@ The Platform tab charts everything running Tripboard on one page. Each card work
 | Card | Source | Needs |
 | --- | --- | --- |
 | Google API traffic | `serviceruntime.googleapis.com/api/request_count` and `request_latencies` for `tripboard-ops`, as 30 daily bars split into successes and 4xx/5xx errors, plus a table of requests, last-24h count, error rate and p95 latency per service | the GCP variables above |
+| Google cost | This month against the same days last month, by kind of call, with a daily chart. Billed amounts from the BigQuery billing export when `GCP_BILLING_TABLE` is set, otherwise an estimate from `api/request_count` per method and list prices (`src/lib/google-costs.ts`). Cached for 10 minutes. | the GCP variables above; `GCP_BILLING_TABLE` for billed amounts |
 | Places quota today | `serviceruntime.googleapis.com/quota/rate/net_usage` against `quota/limit`, since midnight Pacific when Google resets daily quotas. A bar turns red at 80%. | the GCP variables above |
 | Uptime checks | the same data as `/status` | the GCP variables above |
 | Deployments | Vercel REST `/v6/deployments`, `/v9/projects/{id}` and `/v9/projects/{id}/domains`, as daily ready and failed bars, the last 12 deploys, the success rate and the median build time | `VERCEL_API_TOKEN` |
@@ -203,7 +204,7 @@ The Platform tab charts everything running Tripboard on one page. Each card work
 | This server | Vercel's system env vars (`VERCEL_ENV`, `VERCEL_REGION`, `VERCEL_GIT_COMMIT_*`), plus the project's root directory, Node version and domains when the token is set | nothing |
 | Largest tables | `pg_database_size` and `pg_stat_user_tables` on Supabase | `DATABASE_URL` |
 
-Google and Vercel results are cached in memory for 60 seconds.
+Google traffic and Vercel results are cached in memory for 60 seconds.
 
 The Google traffic only counts API keys that belong to `tripboard-ops`. Calls made with a key from another project show up in that project instead.
 
@@ -221,14 +222,38 @@ You don't need to set the project and team IDs. Vercel sends every function an O
 
 Revoke the token on the same dashboard page, or with `vercel tokens list` and then `vercel tokens revoke <id>`.
 
-Billing isn't on the page. Exact spend needs a [Cloud Billing export to BigQuery](https://cloud.google.com/billing/docs/how-to/export-data-bigquery) and Vercel's usage dashboard. A good follow-up is to add a billing card once the export exists.
+Vercel's own bill isn't on the page; see its usage dashboard.
+
+### Show billed Google costs instead of an estimate
+
+Google has no API for spend, so exact amounts come from a [Cloud Billing export to BigQuery](https://cloud.google.com/billing/docs/how-to/export-data-bigquery). Until it exists the card shows an estimate in USD. The estimate can't tell opening hours from photo lookups, because Google counts both as `GetPlace`, so it treats place lookups minus photos as opening hours. Against the December 2026 bill that came out about 3% high.
+
+1. Create a dataset in the US multi-region. Google fills in the current and previous month there, but may not in a single region.
+
+   ```bash
+   bq --location=US mk --dataset tripboard-ops:billing_export
+   ```
+
+2. In the Console, open **Billing → Billing export → Standard usage cost → Edit settings**, then choose project `tripboard-ops` and dataset `billing_export`. This step has no command. The table shows up within a few hours and can take up to five days to catch up.
+3. Let the status service account run queries and read that dataset:
+
+   ```bash
+   SA="serviceAccount:tripboard-status@tripboard-ops.iam.gserviceaccount.com"
+   gcloud projects add-iam-policy-binding tripboard-ops --member="$SA" --role=roles/bigquery.jobUser
+   bq add-iam-policy-binding --member="$SA" --role=roles/bigquery.dataViewer tripboard-ops:billing_export
+   ```
+
+4. Set `GCP_BILLING_TABLE` to `tripboard-ops.billing_export.gcp_billing_export_v1_<billing account id with underscores>` in Vercel, then redeploy.
+
+The export covers every project on the billing account; the card only adds up `GCP_PROJECT_ID`. If the export can't be read, the card says why and falls back to the estimate.
 
 ## Environment variables
 
 | Name | Required | Notes |
 | --- | --- | --- |
 | `GCP_PROJECT_ID` | for history | The project that owns the uptime checks. |
-| `GCP_SERVICE_ACCOUNT_KEY` | for history | Service-account key JSON, raw or base64. Server-only, so never prefix it with `NEXT_PUBLIC_`. Needs `roles/monitoring.viewer` and nothing else. |
+| `GCP_SERVICE_ACCOUNT_KEY` | for history | Service-account key JSON, raw or base64. Server-only, so never prefix it with `NEXT_PUBLIC_`. Needs `roles/monitoring.viewer`, plus the BigQuery roles above for billed costs. |
+| `GCP_BILLING_TABLE` | no | `project.dataset.table` of the billing export, for billed costs on `/admin/platform`. |
 | `VERCEL_API_TOKEN` | for deploys | Team-scoped token from vercel.com/account/settings/tokens. Server-only. |
 | `VERCEL_PROJECT_ID`, `VERCEL_TEAM_ID` | no | Override the project and team read from the OIDC token. |
 
