@@ -161,10 +161,17 @@ export function TripAssistant(props: Props) {
   // and the conversation survives closing the panel.
   const [mounted, setMounted] = useState(props.open);
   if (props.open && !mounted) setMounted(true);
+  // Dismissing a menu ends its tap on the backdrop, so only a tap that also started there closes the panel.
+  const pressedBackdrop = useRef(false);
+
+  function closeFromBackdrop() {
+    if (pressedBackdrop.current) props.onClose();
+    pressedBackdrop.current = false;
+  }
 
   return (
     <>
-      <div className={`assistant-backdrop${props.open ? " open" : ""}`} onClick={props.onClose} aria-hidden="true" />
+      <div className={`assistant-backdrop${props.open ? " open" : ""}`} onPointerDown={() => { pressedBackdrop.current = true; }} onClick={closeFromBackdrop} aria-hidden="true" />
       <aside
         className={`assistant-panel${props.open ? " open" : ""}`}
         aria-label="Trip assistant"
@@ -261,7 +268,8 @@ function AssistantChat(props: Props) {
   useEffect(() => {
     if (!open) return;
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      // A menu that is open inside the panel closes first and marks the key as handled.
+      if (event.key !== "Escape" || event.defaultPrevented) return;
       if (view === "history") setView("chat");
       else onClose();
     };
