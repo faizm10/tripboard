@@ -25,7 +25,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: "Watch the demo on the homepage",
     pr: 71,
     changes: [
-      "The homepage now has a 36-second demo: a trip going from the group chat to a shared plan, with bookings, Claude and split costs along the way.",
+      "The homepage now opens with a 36-second demo in place of the New York map: a trip going from the group chat to a shared plan, with bookings, Claude and split costs along the way.",
       "It plays silently while it is on screen, and you can pause it. If your device is set to reduce motion, it waits for you to press play.",
     ],
   },
