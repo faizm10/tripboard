@@ -19,6 +19,7 @@
     "@ai-sdk/openai": "^4.0.111",
     "@ai-sdk/react": "^4.0.170",
     "@ai-sdk/xai": "^5.0.70",
+    "@better-auth/oauth-provider": "1.6.35",
     "@js-temporal/polyfill": "^0.5.1",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@openrouter/ai-sdk-provider": "^3.1.0",
@@ -29,12 +30,12 @@
     "@vercel/analytics": "^2.0.1",
     "ai": "^7.0.166",
     "airport-data-js": "^4.1.2",
-    "better-auth": "1.6.23",
+    "better-auth": "1.6.35",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.2.6",
     "drizzle-orm": "^0.45.2",
     "eventsource-parser": "^3.1.1",
-    "jose": "^6.2.5",
+    "jose": "6.2.5",
     "lucide-react": "^1.38.0",
     "mapbox-gl": "^3.29.0",
     "maplibre-gl": "^6.22.0",
@@ -71,6 +72,6 @@
     "vitest": "^4.1.11"
   },
   "overrides": {
-    "@better-auth/core": "1.6.23"
+    "@better-auth/core": "1.6.35"
   }
 }
