@@ -1,11 +1,11 @@
 import { and, desc, eq } from "drizzle-orm";
-import { appLabel, DRAFT_SCOPE, redirectTarget } from "@/lib/connect/config";
+import { appLabel, DRAFT_SCOPE, knownApp, redirectTarget, type KnownApp } from "@/lib/connect/config";
 import type { getDatabase } from "@/lib/db";
 import { oauthAccessTokens, oauthClients, oauthConsents, oauthRefreshTokens } from "@/lib/db/auth-schema";
 
 type Database = NonNullable<ReturnType<typeof getDatabase>>;
 
-export type AppConnection = { clientId: string; name: string; from: string; canDraft: boolean; connectedAt: string };
+export type AppConnection = { clientId: string; app: KnownApp | null; name: string; from: string; canDraft: boolean; connectedAt: string };
 
 export async function listConnections(db: Database, userId: string): Promise<AppConnection[]> {
   const rows = await db
@@ -16,6 +16,7 @@ export async function listConnections(db: Database, userId: string): Promise<App
     .orderBy(desc(oauthConsents.createdAt));
   return rows.map((row) => ({
     clientId: row.clientId,
+    app: knownApp(row.redirectUris),
     name: appLabel(row.name),
     from: redirectTarget(row.redirectUris[0])?.label ?? "an unknown address",
     canDraft: row.scopes.includes(DRAFT_SCOPE),
