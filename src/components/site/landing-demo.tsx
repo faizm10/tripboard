@@ -23,7 +23,7 @@ export function LandingDemo() {
         if (!entry.isIntersecting) element.pause();
         else if (autoplay.current) element.play().catch(() => {});
       },
-      { threshold: 0.35 },
+      { threshold: 0.2 },
     );
     observer.observe(element);
     return () => observer.disconnect();
@@ -38,32 +38,24 @@ export function LandingDemo() {
   }
 
   return (
-    <section className="lp-demo" id="demo" aria-labelledby="lp-demo-title">
-      <header className="lp-head">
-        <p className="eyebrow">See it work</p>
-        <h2 id="lp-demo-title">
-          From the group chat to a plan. <span>In 36 seconds.</span>
-        </h2>
-      </header>
-      <div className="lp-demo-frame">
-        <video
-          ref={video}
-          src="/media/tripboard-demo.mp4"
-          poster="/media/tripboard-demo.jpg"
-          width={1600}
-          height={900}
-          muted
-          loop
-          playsInline
-          preload="none"
-          aria-label="Silent demo: a Lisbon trip goes from a group chat to a Tripboard map, a booking files itself, Claude drafts dinners for approval, and the costs are split four ways."
-          onPlay={() => setPlaying(true)}
-          onPause={() => setPlaying(false)}
-        />
-        <button type="button" onClick={toggle} aria-label={playing ? "Pause the demo" : "Play the demo"}>
-          {playing ? <Pause aria-hidden="true" size={18} /> : <Play aria-hidden="true" size={18} />}
-        </button>
-      </div>
-    </section>
+    <div className="lp-shot">
+      <video
+        ref={video}
+        src="/media/tripboard-demo.mp4"
+        poster="/media/tripboard-demo.jpg"
+        width={1600}
+        height={900}
+        muted
+        loop
+        playsInline
+        preload="none"
+        aria-label="Silent demo: a Lisbon trip goes from a group chat to a Tripboard map, a booking files itself, Claude drafts dinners for approval, and the costs are split four ways."
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+      />
+      <button type="button" onClick={toggle} aria-label={playing ? "Pause the demo" : "Play the demo"}>
+        {playing ? <Pause aria-hidden="true" size={18} /> : <Play aria-hidden="true" size={18} />}
+      </button>
+    </div>
   );
 }
