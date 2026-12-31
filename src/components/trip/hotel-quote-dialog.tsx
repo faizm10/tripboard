@@ -5,6 +5,7 @@ import { ArrowLeft, BedDouble, MapPin, Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { hotelStatus, stayNights } from "@/lib/hotels";
 import { CURRENCIES } from "@/lib/finances";
+import { useDebounced } from "@/lib/use-debounced";
 import type { CityStop, HotelStay, HotelStayStatus, PlaceSearchResult } from "@/lib/types";
 
 export type HotelQuoteDraft = Omit<HotelStay, "id">;
@@ -65,14 +66,15 @@ export function HotelQuoteDialog({
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [manual, onClose, selected]);
 
+  const searchQuery = useDebounced(query.trim());
   const search = useQuery({
-    queryKey: ["hotel-quote-search", query, destination],
+    queryKey: ["hotel-quote-search", searchQuery, destination],
     queryFn: async () => {
-      const response = await fetch(`/api/places/autocomplete?q=${encodeURIComponent(query)}&near=${encodeURIComponent(destination)}`);
+      const response = await fetch(`/api/places/autocomplete?q=${encodeURIComponent(searchQuery)}&near=${encodeURIComponent(destination)}`);
       if (!response.ok) throw new Error("Hotel search is unavailable right now.");
       return (await response.json()) as { results: PlaceSearchResult[] };
     },
-    enabled: query.trim().length >= 2 && !manual && !hotel,
+    enabled: searchQuery.length >= 2 && !manual && !hotel,
   });
 
   async function locateAddress() {
