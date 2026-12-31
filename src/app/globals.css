@@ -3086,6 +3086,10 @@ ul.itinerary-places { list-style: disc; }
 .day-stop-category { display: inline-flex; align-items: center; gap: 4px; padding: 0; background: transparent !important; font-weight: 650; }
 .day-stop-meta .place-hours { margin: 0; font-size: 12px; font-weight: 600; }
 .day-stop-meta .place-hours svg { display: none; }
+/* Padding widens the tap target; the negative margin keeps the line its usual height. */
+.place-hours-reveal { display: inline-flex; margin: -6px 0; padding: 6px 0; align-items: center; gap: 4px; border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
+.place-hours-reveal:hover { color: var(--accent); }
+.place-hours-reveal[aria-busy="true"] { color: var(--quiet); cursor: default; }
 .day-stop-meta a { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); text-decoration: none; }
 .day-stop-meta a:hover { color: var(--accent); }
 .day-stop-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 5px; color: var(--muted); font-size: 12px; }
