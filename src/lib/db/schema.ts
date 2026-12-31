@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import type { RegularHours } from "@/lib/day-context";
 import { DAY_STOP_TYPES, type ExpenseSplit, type RouteStop } from "@/lib/types";
 import {
   boolean,
@@ -635,4 +636,16 @@ export const connectedAppLimits = pgTable("connected_app_limits", {
   key: text("key").primaryKey(),
   windowStart: timestamp("window_start", { withTimezone: true }).notNull().defaultNow(),
   calls: integer("calls").notNull().default(0),
+});
+
+/**
+ * A place's regular weekly hours from the provider that knew them, shared by every trip. One row per
+ * place, never per date: the day's hours are worked out when read. Rows are refetched after 30 days.
+ */
+export const placeHours = pgTable("place_hours", {
+  placeId: text("place_id").primaryKey(),
+  provider: text("provider", { enum: ["google", "foursquare"] }).notNull(),
+  weekdayDescriptions: jsonb("weekday_descriptions").$type<string[]>(),
+  regularHours: jsonb("regular_hours").$type<RegularHours[]>(),
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
 });
