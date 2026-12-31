@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { BellRing } from "lucide-react";
 import { linkImessage, saveNotificationSettings, unlinkImessage } from "@/app/account/notification-actions";
 import { unwrap } from "@/lib/action-result";
@@ -85,32 +85,54 @@ export function AccountNotifications({ demo, imessage, initial, publicKey }: { d
   }
 
   return (
-    <section className="account-panel account-notifications">
-      <h2><BellRing aria-hidden="true" size={18} /> TripGuard alerts</h2>
-      <p>When TripGuard spots a problem with a flight on one of your trips, it tells everyone on the trip.</p>
+    <section className="account-assistant account-notifications" aria-labelledby="account-notifications-title">
+      <header className="account-section-head">
+        <span className="assistant-mark" aria-hidden="true"><BellRing size={16} /></span>
+        <div>
+          <h2 id="account-notifications-title">TripGuard alerts</h2>
+          <p>TripGuard watches the weather and official travel advice for your upcoming trips. Choose how you hear about changes.</p>
+        </div>
+      </header>
       {error ? <p className="form-error" role="alert">{error}</p> : null}
-      <fieldset disabled={demo}>
-        <label><input checked={settings.email} onChange={(event) => save({ ...settings, email: event.target.checked })} type="checkbox" /> Email me</label>
-        <label><input checked={settings.push} onChange={(event) => save({ ...settings, push: event.target.checked })} type="checkbox" /> Send notifications to my devices</label>
-        <label><input checked={settings.dailyBrief} onChange={(event) => save({ ...settings, dailyBrief: event.target.checked })} type="checkbox" /> Send me a morning brief on travel days</label>
-        <label className="account-notifications-level">
-          Tell me about
-          <select onChange={(event) => save({ ...settings, minSeverity: event.target.value as NotificationSettings["minSeverity"] })} value={settings.minSeverity}>
+      <div className="account-settings">
+        <SwitchRow checked={settings.email} description="Alerts go to the address you sign in with." disabled={demo} label="Email me" onChange={(email) => save({ ...settings, email })} />
+        <SwitchRow checked={settings.push} description={imessage?.available ? "On each device you turn on, and by iMessage if you link your number." : "On each phone or computer you turn on."} disabled={demo} label="Send notifications to my devices" onChange={(push) => save({ ...settings, push })}>
+          {publicKey && settings.push && !demo ? (
+            <div className="account-notifications-device">
+              {pushState === "on" ? <><span>On for this device.</span><button className="account-link-button" onClick={disablePush} type="button">Turn off here</button></>
+                : pushState === "blocked" ? <span>Notifications are blocked for Tripboard in this browser’s settings.</span>
+                : pushState === "needs-install" ? <span>On iPhone and iPad, add Tripboard to your Home Screen first (Share → Add to Home Screen), then open it from there to turn on notifications.</span>
+                : pushState === "unsupported" ? <span>This browser can’t show notifications.</span>
+                : <button className="button button-small" disabled={pushState === "working"} onClick={enablePush} type="button">{pushState === "working" ? "One moment…" : "Turn on for this device"}</button>}
+            </div>
+          ) : null}
+        </SwitchRow>
+        <SwitchRow checked={settings.dailyBrief} description="The day’s plan, weather and any alerts, sent the ways you turned on above." disabled={demo} label="Send me a morning brief on travel days" onChange={(dailyBrief) => save({ ...settings, dailyBrief })} />
+        <div className="account-setting account-setting-level">
+          <label htmlFor="tripguard-level">Tell me about</label>
+          <select disabled={demo} id="tripguard-level" onChange={(event) => save({ ...settings, minSeverity: event.target.value as NotificationSettings["minSeverity"] })} value={settings.minSeverity}>
             {Object.entries(SEVERITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
-        </label>
-      </fieldset>
-      {publicKey && settings.push && !demo ? (
-        <div className="account-notifications-device">
-          {pushState === "on" ? <><span>Notifications are on for this device.</span><button className="secondary-button" onClick={disablePush} type="button">Turn off here</button></>
-            : pushState === "blocked" ? <span>Notifications are blocked for Tripboard in this browser’s settings.</span>
-            : pushState === "needs-install" ? <span>On iPhone and iPad, add Tripboard to your Home Screen first (Share → Add to Home Screen), then open it from there to turn on notifications.</span>
-            : pushState === "unsupported" ? <span>This browser can’t show notifications. You’ll still get email.</span>
-            : <button className="primary-button" disabled={pushState === "working"} onClick={enablePush} type="button">{pushState === "working" ? "Turning on…" : "Turn on notifications on this device"}</button>}
         </div>
-      ) : null}
-      {imessage?.available && !demo ? <ImessageLinker initial={imessage} /> : null}
+        {imessage?.available && !demo ? <ImessageLinker initial={imessage} /> : null}
+      </div>
     </section>
+  );
+}
+
+function SwitchRow({ checked, children, description, disabled, label, onChange }: { checked: boolean; children?: React.ReactNode; description: string; disabled: boolean; label: string; onChange: (checked: boolean) => void }) {
+  const id = useId();
+  return (
+    <div className="account-setting">
+      <div>
+        <strong id={id}>{label}</strong>
+        <p id={`${id}-hint`}>{description}</p>
+        {children}
+      </div>
+      <button aria-checked={checked} aria-describedby={`${id}-hint`} aria-labelledby={id} className="account-switch" disabled={disabled} onClick={() => onChange(!checked)} role="switch" type="button">
+        <span aria-hidden="true" />
+      </button>
+    </div>
   );
 }
 
@@ -142,14 +164,14 @@ function ImessageLinker({ initial }: { initial: ImessageLink }) {
   }
 
   return (
-    <div className="account-imessage">
-      <h3>iMessage</h3>
+    <div className="account-setting account-imessage">
+      <strong>iMessage</strong>
       {error ? <p className="form-error" role="alert">{error}</p> : null}
-      {link.status === "active" ? <p>TripGuard texts {link.handle} from {link.assignedNumber}. <button className="link-button" disabled={busy} onClick={stop} type="button">Turn off</button></p>
-        : link.status === "pending" ? <p>Almost there: from {link.handle}, send any message to <strong>{link.assignedNumber}</strong> in iMessage. Alerts start once it arrives. <button className="link-button" disabled={busy} onClick={stop} type="button">Cancel</button></p>
+      {link.status === "active" ? <p>TripGuard texts {link.handle} from {link.assignedNumber}. <button className="account-link-button" disabled={busy} onClick={stop} type="button">Turn off</button></p>
+        : link.status === "pending" ? <p>Almost there: from {link.handle}, send any message to <strong>{link.assignedNumber}</strong> in iMessage. Alerts start once it arrives. <button className="account-link-button" disabled={busy} onClick={stop} type="button">Cancel</button></p>
         : <form onSubmit={start}>
           <label>Get alerts by iMessage <input autoComplete="tel" inputMode="tel" onChange={(event) => setPhone(event.target.value)} placeholder="+1 416 555 0100" type="tel" value={phone} /></label>
-          <button className="secondary-button" disabled={busy || phone.trim().length < 8} type="submit">{busy ? "Starting…" : "Start"}</button>
+          <button className="button button-small" disabled={busy || phone.trim().length < 8} type="submit">{busy ? "Starting…" : "Start"}</button>
         </form>}
     </div>
   );
