@@ -20,6 +20,17 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.88.0",
+    date: "2026-12-31",
+    title: "Opening hours when you ask",
+    pr: 74,
+    changes: [
+      "In your day plan, tap Hours on a stop to see whether it's open that day.",
+      "Saved places and day plan stops now show their category's icon instead of a tiny photo.",
+      "Searching for a place or hotel waits until you pause typing, so results no longer jump around with every letter.",
+    ],
+  },
+  {
     version: "2.87.0",
     date: "2026-12-31",
     title: "Watch the demo on the homepage",
