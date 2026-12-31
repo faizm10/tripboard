@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { appLabel, connectBaseUrl, isConnectAuthPath, redirectTarget } from "./config";
+import { appLabel, connectBaseUrl, isConnectAuthPath, knownApp, redirectTarget } from "./config";
 import { resumeAuthorizeQuery } from "./resume";
 
 afterEach(() => vi.unstubAllEnvs());
@@ -48,6 +48,21 @@ describe("redirectTarget", () => {
     expect(redirectTarget("https://claude.ai.evil.example/cb")).toEqual({ label: "claude.ai.evil.example", known: false });
     expect(redirectTarget("http://claude.ai/cb")?.known).toBe(false);
     expect(redirectTarget("nonsense")).toBeNull();
+  });
+});
+
+describe("knownApp", () => {
+  it("goes by the addresses an app returns to", () => {
+    expect(knownApp(["https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback"])).toBe("claude");
+    expect(knownApp(["https://chatgpt.com/connector_platform_oauth_redirect"])).toBe("chatgpt");
+  });
+
+  it("needs every address to belong to the same app", () => {
+    expect(knownApp(["https://claude.ai/cb", "https://evil.example/cb"])).toBeNull();
+    expect(knownApp(["https://claude.ai/cb", "https://chatgpt.com/cb"])).toBeNull();
+    expect(knownApp(["http://claude.ai/cb"])).toBeNull();
+    expect(knownApp(["http://localhost:5000/cb"])).toBeNull();
+    expect(knownApp([])).toBeNull();
   });
 });
 
