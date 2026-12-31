@@ -100,7 +100,7 @@ import { bookingKey, type BookingDetailsMap, type BookingExtras } from "@/lib/bo
 import { leadingOption, toggleVoteIn, type ChoiceVotes } from "@/lib/votes";
 import { budgetBreakdown } from "@/lib/agent/group-checks";
 import { EMPTY_PREFERENCES } from "@/lib/preferences";
-import { PlacePhoto } from "@/components/trip/place-photo";
+import { PlaceTile } from "@/components/trip/place-tile";
 import { TripLogisticsDialog, type TripDetails } from "@/components/trip/trip-logistics-dialog";
 import { TripMap } from "@/components/trip/trip-map";
 import { buildAppleMapsUrl, buildGoogleMapsPlaceUrl, buildGoogleMapsUrl } from "@/lib/navigation";
@@ -1171,7 +1171,7 @@ export function TripWorkspace({
                 key={place.id}
               >
                 <div className="itinerary-rail"><span>{number}</span><i /></div>
-                <PlacePhoto fsqPlaceId={place.fsqPlaceId} name={place.name} label={place.category} sizes="72px" />
+                <PlaceTile category={place.category} icon={categoryIcons[place.category] ?? MapPin} />
                 <div className="saved-place-copy">
                   <p className="place-kicker">
                     <span className={`category-tag ${categoryClass(place.category)}`}>{place.category}</span>
@@ -2074,7 +2074,7 @@ function DayPlaceRow({
       title={place.addedBy ? `Added by ${place.addedBy}` : undefined}
     >
       <span className="day-stop-number" aria-hidden={number === undefined}>{number ?? "·"}</span>
-      <PlacePhoto fsqPlaceId={place.fsqPlaceId} name={place.name} label={place.category} sizes="56px" />
+      <PlaceTile category={place.category} icon={Icon} />
       <div className="day-stop-copy">
         <h2>{place.name}</h2>
         <p className="day-stop-meta">
