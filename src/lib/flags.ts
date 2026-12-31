@@ -1,7 +1,7 @@
 import { envValue } from "@/lib/env";
 
 /** Parts of the agentic platform that can be switched off without a deploy, by listing them in TRIPBOARD_DISABLE. */
-export const FEATURES = ["tripguard_conditions", "tripguard_notifications", "tripguard_briefs", "inbound_email"] as const;
+export const FEATURES = ["tripguard_conditions", "tripguard_notifications", "tripguard_briefs", "inbound_email", "connected_apps"] as const;
 export type Feature = (typeof FEATURES)[number];
 
 export const FEATURE_LABELS: Record<Feature, string> = {
@@ -9,6 +9,7 @@ export const FEATURE_LABELS: Record<Feature, string> = {
   tripguard_notifications: "Alert delivery (email, push, iMessage)",
   tripguard_briefs: "Morning briefs",
   inbound_email: "Forwarded booking emails",
+  connected_apps: "Claude, ChatGPT and other connected apps",
 };
 
 /** The switched-off features in a comma list such as "tripguard_briefs, inbound_email"; "all" turns everything off. */

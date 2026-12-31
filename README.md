@@ -45,11 +45,22 @@ Create the Google key in [Google Cloud Console](https://console.cloud.google.com
 
 For a linked Vercel project, `vercel env pull .env.local` fills in the non-secret values. Vercel won't download secrets, so it writes `[SENSITIVE]` for them (including `DATABASE_URL` and `BETTER_AUTH_SECRET`). Tripboard treats `[SENSITIVE]`, blank values, and an auth secret shorter than 32 characters as "not set" and stays in demo mode, logging a warning that says which one. Paste real values from the Supabase dashboard to connect live data. Secrets stay server-only; the only browser-exposed value is the intentionally public `NEXT_PUBLIC_MAPBOX_TOKEN`. Drizzle loads `.env.local` for its CLI commands.
 
+## Connect Claude, ChatGPT and other apps
+
+Tripboard is also a remote [MCP](https://modelcontextprotocol.io) server at `<origin>/api/mcp`. People add that address in Claude or ChatGPT, sign in to Tripboard and approve the app, then ask about their trips on the plan they already pay for there. The address and steps are on `/account` under Connected apps.
+
+- **Tools:** `list_trips`, `get_trip` and `search_places` only read. `propose_changes` saves a draft that waits on the trip page until someone on the trip applies or dismisses it. No tool can delete, invite or pay.
+- **Sign-in:** OAuth 2.1 through Better Auth's OAuth provider. Apps register themselves, must use PKCE, and get 15-minute tokens that only work at `/api/mcp`. Every call checks the connection, the account and trip membership again, so Disconnect and suspensions apply at once.
+- **Privacy:** saved booking codes, email addresses, invite links and the query part of links are taken out of trip text. In free text this is pattern matching, so it can miss an unusual code.
+- **Setup:** it needs `BETTER_AUTH_URL` and the tables in `supabase/better-auth-oauth.sql` and `drizzle/0035_connected_apps.sql`. To switch it off, add `connected_apps` to `TRIPBOARD_DISABLE`.
+
+The code is in `src/lib/connect/`.
+
 ## Database
 
 Tripboard runs on Supabase Postgres (project `tripboard`, linked in `supabase/config.toml`), reached only through Drizzle on the server. The Supabase Data API is **off** and every table has row-level security on with no policies, so nothing is reachable with the public anon key. Keep it that way: enable RLS on any new table too (`alter table … enable row level security`).
 
-Sign-in is [Better Auth](https://better-auth.com) running inside the app, with its tables in the `better_auth` schema. On a fresh database, create them once with `psql "$DATABASE_URL_DIRECT" -f supabase/better-auth-schema.sql`, then apply the files in `drizzle/`.
+Sign-in is [Better Auth](https://better-auth.com) running inside the app, with its tables in the `better_auth` schema. On a fresh database, create them once with `psql "$DATABASE_URL_DIRECT" -f supabase/better-auth-schema.sql -f supabase/better-auth-oauth.sql`, then apply the files in `drizzle/`.
 
 Schema changes live in `src/lib/db/schema.ts`. Run `npm run db:generate -- --name <change>` to write a new SQL file in `drizzle/`. Migrations are **not** applied on deploy. After merging one, run the new SQL file against production, either in the Supabase SQL editor or with `psql "$DATABASE_URL_DIRECT" -f drizzle/<file>.sql`. If the database falls behind the code, `/admin` shows a warning listing the missing tables and columns.
 
@@ -71,6 +82,7 @@ Provider data is treated deliberately:
 
 - Tripboard persists a provider place ID plus user-authored category, note, source link, ordering, and collaborator metadata.
 - Place search/details routes use `Cache-Control: no-store`; names, addresses, ratings, hours, and coordinates are fetched live and are not stored in Postgres.
+- Places a connected app finds are kept for that person until their next search more than a day later, so a draft can use them by id. Drafts keep the places they suggest.
 - The PWA service worker excludes `/api`, Mapbox, Google, and Foursquare requests. It caches only the app shell and same-origin static assets.
 - Mapbox Directions is used for planning previews. Google Maps and Apple Maps are external navigation handoffs for live guidance.
 

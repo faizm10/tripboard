@@ -33,14 +33,89 @@ export function knownSearchResults(messages: UIMessage[]) {
   return known;
 }
 
-export function createAssistantTools(trip: Trip, known: Map<string, PlaceSearchResult>) {
-  const tripPlaceIds = new Set(trip.places.map((place) => place.fsqPlaceId));
-  const tripDates = new Set<string>();
+/** What propose_changes accepts, shared by the in-app assistant and connected apps. */
+export const proposeChangesInput = z.object({
+  summary: z.string().max(200).describe("One line describing the draft, e.g. \"Day 2 in Busan, the hotel links, and 3 costs\""),
+  places: z.array(z.object({
+    id: z.string().describe("A place id from search_places"),
+    day: z.string().optional().describe("Trip date YYYY-MM-DD to plan it on; omit to save it without a day"),
+    note: z.string().max(300).optional().describe("Short note from the pasted text, e.g. a time or booking detail"),
+  })).max(30).optional(),
+  dayNotes: z.array(z.object({
+    day: z.string().describe("Trip date YYYY-MM-DD"),
+    note: z.string().min(1).max(500),
+  })).max(30).optional(),
+  agenda: z.string().max(6000).optional().describe("Markdown to add to the end of the shared agenda: bookings, links, to-dos (- [ ] item), packing lists. Keep pasted links as they are."),
+  expenses: z.array(z.object({
+    title: z.string().min(1).max(80),
+    amount: z.number().positive().max(1_000_000).describe("Total in major units, e.g. 700 or 12.5"),
+    currency: z.string().regex(/^[A-Za-z]{3}$/).optional().describe("ISO code like CAD or KRW; omit to use the trip currency"),
+    paidBy: z.string().max(40).optional().describe("Who paid, if the text says"),
+    day: z.string().optional().describe("YYYY-MM-DD it was spent, if known"),
+  })).max(30).optional(),
+});
+
+/** The trip's days as YYYY-MM-DD, capped at 60. */
+function daysOf(trip: Trip) {
+  const days = new Set<string>();
   if (trip.startDate && trip.endDate) {
-    for (let day = new Date(`${trip.startDate}T00:00:00Z`); day <= new Date(`${trip.endDate}T00:00:00Z`) && tripDates.size < 60; day.setUTCDate(day.getUTCDate() + 1)) {
-      tripDates.add(day.toISOString().slice(0, 10));
+    for (let day = new Date(`${trip.startDate}T00:00:00Z`); day <= new Date(`${trip.endDate}T00:00:00Z`) && days.size < 60; day.setUTCDate(day.getUTCDate() + 1)) {
+      days.add(day.toISOString().slice(0, 10));
     }
   }
+  return days;
+}
+
+/** Turns a propose_changes call into a checked draft. It never touches the trip. */
+export function draftChanges(trip: Trip, known: Map<string, PlaceSearchResult>, { summary, places = [], dayNotes = [], agenda = "", expenses = [] }: z.infer<typeof proposeChangesInput>): ProposedChanges {
+  const tripDates = daysOf(trip);
+  const resolved: ProposedPlace[] = [];
+  const missing: string[] = [];
+  for (const pick of places) {
+    const place = known.get(pick.id);
+    if (!place) {
+      missing.push(pick.id);
+      continue;
+    }
+    const plannedDate = pick.day && tripDates.has(pick.day) ? pick.day : null;
+    if (resolved.some((existing) => existing.fsqPlaceId === place.fsqPlaceId && existing.plannedDate === plannedDate)) continue;
+    resolved.push({
+      ...place,
+      reason: "",
+      note: pick.note?.trim() ?? "",
+      plannedDate,
+      alreadyInTrip: trip.places.some((saved) => saved.fsqPlaceId === place.fsqPlaceId && (saved.plannedDate ?? null) === plannedDate),
+      fromHotel: nearestHotel(place.coordinates, trip.hotels, plannedDate),
+    });
+  }
+  const changes: ProposedChanges = {
+    summary,
+    places: resolved,
+    // Notes on days outside the trip have nowhere to show, so they're dropped.
+    dayNotes: dayNotes.filter((item) => tripDates.has(item.day)).map((item) => ({ day: item.day, note: item.note.trim() })),
+    agenda: agenda.trim(),
+    expenses: expenses.map((item) => ({
+      title: item.title.trim(),
+      amountCents: Math.round(item.amount * 100),
+      currency: item.currency ? item.currency.toUpperCase() : null,
+      paidBy: item.paidBy?.trim() || null,
+      day: item.day && /^\d{4}-\d{2}-\d{2}$/.test(item.day) ? item.day : null,
+    })),
+  };
+  if (missing.length) changes.note = `Unknown ids ${missing.join(", ")}: search first, then propose using the returned ids.`;
+  // Deterministic checks run before the draft is shown, so problems are flagged on the card.
+  try {
+    const issues = verifyChangeSet(trip, changeSetFromProposal(changes, { tripId: trip.id, baseRevision: trip.revision ?? 0 }));
+    if (issues.length) changes.issues = issues;
+  } catch (error) {
+    console.warn("[assistant] couldn't verify the draft", error);
+  }
+  return changes;
+}
+
+export function createAssistantTools(trip: Trip, known: Map<string, PlaceSearchResult>) {
+  const tripPlaceIds = new Set(trip.places.map((place) => place.fsqPlaceId));
+  const tripDates = daysOf(trip);
   const defaultNear = trip.cities[0] ? [trip.cities[0].name, trip.cities[0].country].filter(Boolean).join(", ") : trip.destination;
 
   return {
@@ -99,70 +174,8 @@ export function createAssistantTools(trip: Trip, known: Map<string, PlaceSearchR
     }),
     propose_changes: tool({
       description: "Draft edits to the trip from something the user pasted or asked for: places for the day plan, day notes, text for the shared agenda, and costs for Money. The user reviews the draft and taps Apply; nothing changes until then. Search each venue with search_places first and use its id.",
-      inputSchema: z.object({
-        summary: z.string().max(200).describe("One line describing the draft, e.g. \"Day 2 in Busan, the hotel links, and 3 costs\""),
-        places: z.array(z.object({
-          id: z.string().describe("A place id from search_places"),
-          day: z.string().optional().describe("Trip date YYYY-MM-DD to plan it on; omit to save it without a day"),
-          note: z.string().max(300).optional().describe("Short note from the pasted text, e.g. a time or booking detail"),
-        })).max(30).optional(),
-        dayNotes: z.array(z.object({
-          day: z.string().describe("Trip date YYYY-MM-DD"),
-          note: z.string().min(1).max(500),
-        })).max(30).optional(),
-        agenda: z.string().max(6000).optional().describe("Markdown to add to the end of the shared agenda: bookings, links, to-dos (- [ ] item), packing lists. Keep pasted links as they are."),
-        expenses: z.array(z.object({
-          title: z.string().min(1).max(80),
-          amount: z.number().positive().max(1_000_000).describe("Total in major units, e.g. 700 or 12.5"),
-          currency: z.string().regex(/^[A-Za-z]{3}$/).optional().describe("ISO code like CAD or KRW; omit to use the trip currency"),
-          paidBy: z.string().max(40).optional().describe("Who paid, if the text says"),
-          day: z.string().optional().describe("YYYY-MM-DD it was spent, if known"),
-        })).max(30).optional(),
-      }),
-      execute: async ({ summary, places = [], dayNotes = [], agenda = "", expenses = [] }) => {
-        const resolved: ProposedPlace[] = [];
-        const missing: string[] = [];
-        for (const pick of places) {
-          const place = known.get(pick.id);
-          if (!place) {
-            missing.push(pick.id);
-            continue;
-          }
-          const plannedDate = pick.day && tripDates.has(pick.day) ? pick.day : null;
-          if (resolved.some((existing) => existing.fsqPlaceId === place.fsqPlaceId && existing.plannedDate === plannedDate)) continue;
-          resolved.push({
-            ...place,
-            reason: "",
-            note: pick.note?.trim() ?? "",
-            plannedDate,
-            alreadyInTrip: trip.places.some((saved) => saved.fsqPlaceId === place.fsqPlaceId && (saved.plannedDate ?? null) === plannedDate),
-            fromHotel: nearestHotel(place.coordinates, trip.hotels, plannedDate),
-          });
-        }
-        const changes: ProposedChanges = {
-          summary,
-          places: resolved,
-          // Notes on days outside the trip have nowhere to show, so they're dropped.
-          dayNotes: dayNotes.filter((item) => tripDates.has(item.day)).map((item) => ({ day: item.day, note: item.note.trim() })),
-          agenda: agenda.trim(),
-          expenses: expenses.map((item) => ({
-            title: item.title.trim(),
-            amountCents: Math.round(item.amount * 100),
-            currency: item.currency ? item.currency.toUpperCase() : null,
-            paidBy: item.paidBy?.trim() || null,
-            day: item.day && /^\d{4}-\d{2}-\d{2}$/.test(item.day) ? item.day : null,
-          })),
-        };
-        if (missing.length) changes.note = `Unknown ids ${missing.join(", ")}: search first, then propose using the returned ids.`;
-        // Deterministic checks run before the draft is shown, so problems are flagged on the card.
-        try {
-          const issues = verifyChangeSet(trip, changeSetFromProposal(changes, { tripId: trip.id, baseRevision: trip.revision ?? 0 }));
-          if (issues.length) changes.issues = issues;
-        } catch (error) {
-          console.warn("[assistant] couldn't verify the draft", error);
-        }
-        return changes;
-      },
+      inputSchema: proposeChangesInput,
+      execute: async (input) => draftChanges(trip, known, input),
     }),
   };
 }

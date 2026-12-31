@@ -4,7 +4,7 @@ const SHELL = ["/", "/tripboard-mark.svg"];
 // Pages behind or around sign-in render per viewer, so they are never cached
 // and never replayed. The auth round-trip also has to reach the network so the
 // proxy can turn a Google callback into a session cookie.
-const PRIVATE = /^\/(api|auth|sign-in|sign-up|invite|account|trips)(\/|$)/;
+const PRIVATE = /^\/(api|auth|sign-in|sign-up|connect|invite|account|trips)(\/|$)/;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

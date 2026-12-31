@@ -59,9 +59,97 @@ export const authVerifications = betterAuth.table("verification", {
   updatedAt: timestamp("updatedAt", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Signing keys for the access tokens given to connected apps. Private keys are encrypted with BETTER_AUTH_SECRET. */
+export const authJwks = betterAuth.table("jwks", {
+  id: uuid("id").primaryKey(),
+  publicKey: text("publicKey").notNull(),
+  privateKey: text("privateKey").notNull(),
+  createdAt: timestamp("createdAt", { withTimezone: true }).notNull(),
+  expiresAt: timestamp("expiresAt", { withTimezone: true }),
+});
+
+/**
+ * The OAuth tables below belong to Better Auth's OAuth provider plugin and hold the apps people
+ * connect. They are created by supabase/better-auth-oauth.sql.
+ */
+export const oauthClients = betterAuth.table("oauthClient", {
+  id: uuid("id").primaryKey(),
+  clientId: text("clientId").notNull().unique(),
+  clientSecret: text("clientSecret"),
+  disabled: boolean("disabled").default(false),
+  skipConsent: boolean("skipConsent"),
+  enableEndSession: boolean("enableEndSession"),
+  subjectType: text("subjectType"),
+  scopes: text("scopes").array(),
+  userId: uuid("userId").references(() => authUsers.id, { onDelete: "cascade" }),
+  createdAt: timestamp("createdAt", { withTimezone: true }),
+  updatedAt: timestamp("updatedAt", { withTimezone: true }),
+  name: text("name"),
+  uri: text("uri"),
+  icon: text("icon"),
+  contacts: text("contacts").array(),
+  tos: text("tos"),
+  policy: text("policy"),
+  softwareId: text("softwareId"),
+  softwareVersion: text("softwareVersion"),
+  softwareStatement: text("softwareStatement"),
+  redirectUris: text("redirectUris").array().notNull(),
+  postLogoutRedirectUris: text("postLogoutRedirectUris").array(),
+  tokenEndpointAuthMethod: text("tokenEndpointAuthMethod"),
+  grantTypes: text("grantTypes").array(),
+  responseTypes: text("responseTypes").array(),
+  public: boolean("public"),
+  type: text("type"),
+  requirePKCE: boolean("requirePKCE"),
+  referenceId: text("referenceId"),
+  metadata: text("metadata"),
+});
+
+export const oauthRefreshTokens = betterAuth.table("oauthRefreshToken", {
+  id: uuid("id").primaryKey(),
+  token: text("token").notNull().unique(),
+  clientId: text("clientId").notNull().references(() => oauthClients.clientId, { onDelete: "cascade" }),
+  sessionId: uuid("sessionId").references(() => authSessions.id, { onDelete: "set null" }),
+  userId: uuid("userId").notNull().references(() => authUsers.id, { onDelete: "cascade" }),
+  referenceId: text("referenceId"),
+  expiresAt: timestamp("expiresAt", { withTimezone: true }).notNull(),
+  createdAt: timestamp("createdAt", { withTimezone: true }).notNull(),
+  revoked: timestamp("revoked", { withTimezone: true }),
+  authTime: timestamp("authTime", { withTimezone: true }),
+  scopes: text("scopes").array().notNull(),
+});
+
+export const oauthAccessTokens = betterAuth.table("oauthAccessToken", {
+  id: uuid("id").primaryKey(),
+  token: text("token").notNull().unique(),
+  clientId: text("clientId").notNull().references(() => oauthClients.clientId, { onDelete: "cascade" }),
+  sessionId: uuid("sessionId").references(() => authSessions.id, { onDelete: "set null" }),
+  userId: uuid("userId").references(() => authUsers.id, { onDelete: "cascade" }),
+  referenceId: text("referenceId"),
+  refreshId: uuid("refreshId").references(() => oauthRefreshTokens.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expiresAt", { withTimezone: true }).notNull(),
+  createdAt: timestamp("createdAt", { withTimezone: true }).notNull(),
+  scopes: text("scopes").array().notNull(),
+});
+
+export const oauthConsents = betterAuth.table("oauthConsent", {
+  id: uuid("id").primaryKey(),
+  clientId: text("clientId").notNull().references(() => oauthClients.clientId, { onDelete: "cascade" }),
+  userId: uuid("userId").references(() => authUsers.id, { onDelete: "cascade" }),
+  referenceId: text("referenceId"),
+  scopes: text("scopes").array().notNull(),
+  createdAt: timestamp("createdAt", { withTimezone: true }).notNull(),
+  updatedAt: timestamp("updatedAt", { withTimezone: true }).notNull(),
+});
+
 export const authSchema = {
   user: authUsers,
   session: authSessions,
   account: authAccounts,
   verification: authVerifications,
+  jwks: authJwks,
+  oauthClient: oauthClients,
+  oauthRefreshToken: oauthRefreshTokens,
+  oauthAccessToken: oauthAccessTokens,
+  oauthConsent: oauthConsents,
 };

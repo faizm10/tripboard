@@ -603,3 +603,36 @@ export const messagingLinks = pgTable("messaging_links", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   activatedAt: timestamp("activated_at", { withTimezone: true }),
 });
+
+/**
+ * Changes a connected app (Claude, ChatGPT and so on) drafted for a trip. Nothing on the trip moves
+ * until a member applies the draft from the trip page.
+ */
+export const tripDrafts = pgTable("trip_drafts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tripId: uuid("trip_id").notNull().references(() => trips.id, { onDelete: "cascade" }),
+  createdBy: text("created_by").notNull(),
+  createdByName: text("created_by_name").notNull(),
+  appName: text("app_name").notNull(),
+  changes: jsonb("changes").notNull(),
+  baseRevision: integer("base_revision").notNull().default(0),
+  status: text("status", { enum: ["pending", "applied", "dismissed"] }).notNull().default("pending"),
+  decidedBy: text("decided_by"),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("trip_drafts_trip_status_idx").on(table.tripId, table.status)]);
+
+/** Places a person's connected app found in the last day, so a draft can name one by id alone. */
+export const connectedAppPlaces = pgTable("connected_app_places", {
+  userId: text("user_id").notNull(),
+  placeId: text("place_id").notNull(),
+  place: jsonb("place").notNull(),
+  foundAt: timestamp("found_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [primaryKey({ columns: [table.userId, table.placeId] })]);
+
+/** How often each person's connected apps called Tripboard in the current window, one row per limit. */
+export const connectedAppLimits = pgTable("connected_app_limits", {
+  key: text("key").primaryKey(),
+  windowStart: timestamp("window_start", { withTimezone: true }).notNull().defaultNow(),
+  calls: integer("calls").notNull().default(0),
+});

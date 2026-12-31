@@ -5,6 +5,7 @@ import { admin } from "better-auth/plugins/admin";
 import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { isReadonlyCookieStoreError } from "@/lib/auth-errors";
+import { CLOSED_AUTH_PATHS, connectedAppPlugins } from "@/lib/connect/auth-plugins";
 import { authSettings } from "@/lib/env";
 import { getDatabase } from "@/lib/db";
 import { authSchema, authUsers } from "@/lib/db/auth-schema";
@@ -34,7 +35,8 @@ function createAuth(settings: NonNullable<ReturnType<typeof authSettings>>, db: 
     socialProviders: settings.google ? { google: settings.google } : {},
     session: { cookieCache: { enabled: true, maxAge: 300 } },
     // nextCookies must stay last so Server Actions can set the session cookie.
-    plugins: [admin(), nextCookies()],
+    plugins: [admin(), ...(settings.baseUrl ? connectedAppPlugins(settings.baseUrl) : []), nextCookies()],
+    disabledPaths: CLOSED_AUTH_PATHS,
     logger: { level: "warn" },
     telemetry: { enabled: false },
   });

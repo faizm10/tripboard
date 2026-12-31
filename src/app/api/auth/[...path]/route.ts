@@ -1,4 +1,5 @@
 import { getAuth } from "@/lib/auth";
+import { connectBaseUrl, isConnectAuthPath } from "@/lib/connect/config";
 
 async function handle(request: Request) {
   const auth = getAuth();
@@ -8,6 +9,7 @@ async function handle(request: Request) {
       { status: 503 },
     );
   }
+  if (isConnectAuthPath(new URL(request.url).pathname) && !connectBaseUrl()) return new Response("Not found", { status: 404 });
   return auth.handler(request);
 }
 

@@ -41,6 +41,7 @@ import {
   ShieldCheck,
   Users,
   X,
+  SquarePen,
 } from "lucide-react";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -89,7 +90,9 @@ import { ImportBookingDialog } from "@/components/trip/import-booking-dialog";
 import { ActivityBanner, ActivityMenu, useTripActivity } from "@/components/trip/trip-activity";
 import { InviteDialog } from "@/components/trip/invite-dialog";
 import { GroupDialog } from "@/components/trip/group-dialog";
+import { TripDraftsDialog } from "@/components/trip/trip-drafts-dialog";
 import { TripGuardDialog } from "@/components/trip/tripguard-dialog";
+import type { TripDraft } from "@/lib/connect/drafts";
 import { openIncidents } from "@/lib/tripguard/view";
 import { ChoiceVoteButton, ChoiceVotesProvider } from "@/components/trip/choice-votes";
 import { saveBookingDetails as persistBookingDetails, toggleChoiceVote as persistToggleChoiceVote } from "@/app/trips/group-actions";
@@ -159,12 +162,16 @@ function placeMatchesQuery(place: Place, query: string) {
     .includes(needle);
 }
 
+const NO_DRAFTS: TripDraft[] = [];
+
 export function TripWorkspace({
   trip,
   mapToken,
   viewer,
   openGroup = false,
   openTripGuard = false,
+  drafts = NO_DRAFTS,
+  openDrafts = false,
 }: {
   trip: Trip;
   mapToken?: string;
@@ -173,6 +180,9 @@ export function TripWorkspace({
   openGroup?: boolean;
   /** Opened from a TripGuard email or notification. */
   openTripGuard?: boolean;
+  /** Drafts from connected apps waiting for someone to review. */
+  drafts?: TripDraft[];
+  openDrafts?: boolean;
 }) {
   const router = useRouter();
   const [places, setPlaces] = useState(trip.places);
@@ -215,6 +225,9 @@ export function TripWorkspace({
   const [inviteOpen, setInviteOpen] = useState(false);
   const [groupOpen, setGroupOpen] = useState(openGroup);
   const [guardOpen, setGuardOpen] = useState(openTripGuard);
+  const [waitingDrafts, setWaitingDrafts] = useState(drafts);
+  // The drafts on show are fixed while the dialog is open, so one that was just applied doesn't vanish.
+  const [reviewing, setReviewing] = useState<TripDraft[] | null>(openDrafts && drafts.length ? drafts : null);
   const guardAlerts = openIncidents(trip.tripguard);
   const [choiceVotes, setChoiceVotes] = useState<ChoiceVotes>(trip.choiceVotes ?? {});
   const [bookingDetails, setBookingDetails] = useState<BookingDetailsMap>(trip.bookingDetails ?? {});
@@ -538,7 +551,7 @@ export function TripWorkspace({
           rate,
         };
         try {
-          const saved = persistable ? await unwrap(persistAddExpense({ tripId: trip.id, ...fields })) : { id: `local-expense-${crypto.randomUUID()}` };
+          const saved = persistable ? await unwrap(persistAddExpense({ tripId: trip.id, ...fields, spentOn: fields.spentOn ?? "" })) : { id: `local-expense-${crypto.randomUUID()}` };
           added.push({ id: saved.id, ...fields });
           applied += 1;
         } catch {
@@ -1047,6 +1060,13 @@ export function TripWorkspace({
             <span><strong>{guardAlerts[0].title}</strong>{guardAlerts.length > 1 ? ` and ${guardAlerts.length - 1} more` : ""}</span>
           </button>
         ) : null}
+        {waitingDrafts.length ? (
+          <button className="tripguard-banner draft" onClick={() => setReviewing(waitingDrafts)} type="button">
+            <SquarePen aria-hidden="true" size={15} />
+            <span><strong>{waitingDrafts.length === 1 ? `${waitingDrafts[0].appName} sent a draft` : `${waitingDrafts.length} drafts to review`}</strong>{waitingDrafts.length === 1 && waitingDrafts[0].changes.summary ? `: ${waitingDrafts[0].changes.summary}` : ""}</span>
+            <em>Review</em>
+          </button>
+        ) : null}
         <div className="places-panel-header">
           <h1 className="sr-only">{details.title}</h1>
           <div className="places-panel-toolbar">
@@ -1352,6 +1372,15 @@ export function TripWorkspace({
           tripCurrency={finances?.currency ?? trip.hotelBudgetCurrency ?? "USD"}
           tripId={trip.id}
           viewerId={viewer?.id}
+        />
+      ) : null}
+      {reviewing ? (
+        <TripDraftsDialog
+          drafts={reviewing}
+          onApply={applyAssistantChanges}
+          onClose={() => setReviewing(null)}
+          onDecided={(draftId) => setWaitingDrafts((current) => current.filter((draft) => draft.id !== draftId))}
+          tripId={trip.id}
         />
       ) : null}
       {guardOpen ? (
