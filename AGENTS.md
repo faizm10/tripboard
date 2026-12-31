@@ -31,6 +31,8 @@ The current version is the top entry of the changelog. It shows in the site foot
 Most Google calls here are billed, and `/admin/platform` shows what they cost (`src/lib/google-costs.ts`).
 
 - **Don't call a paid Google endpoint on mount or per keystroke.** Wait for a click, or debounce. Opening hours that loaded with every day plan stop were most of the December 2026 bill.
+- **Don't store what Google returns.** Its terms allow keeping place IDs, and coordinates for up to 30 days, but not opening hours or photos.
+- **No photos in lists.** Use `PlaceTile`; keep `PlacePhoto` for one large picture on a page.
 - **The field mask sets the price.** One Enterprise field, such as opening hours, bills the whole Place Details call at the Enterprise rate. Ask only for the fields you show.
 - **Adding a Google call or changing a field mask?** Update `PRICES` in `src/lib/google-costs.ts` so the estimate stays right, and set a daily quota for a new API.
 
