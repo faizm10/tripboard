@@ -57,7 +57,8 @@ Schema changes live in `src/lib/db/schema.ts`. Run `npm run db:generate -- --nam
 Provider data is treated deliberately:
 
 - Tripboard persists a provider place ID plus user-authored category, note, source link, ordering, and collaborator metadata.
-- Place search/details routes use `Cache-Control: no-store`; names, addresses, ratings, hours, and coordinates are fetched live and are not stored in Postgres.
+- Place search/details routes use `Cache-Control: no-store`; names, addresses, ratings, and coordinates are fetched live and are not stored in Postgres.
+- Opening hours load only when someone asks for them. Each place's weekly hours are then kept in `place_hours` and refetched once they are 30 days old. If that table is missing, hours are fetched live every time.
 - Places a connected app finds are kept for that person until their next search more than a day later, so a draft can use them by id. Drafts keep the places they suggest.
 - The PWA service worker excludes `/api`, Mapbox, Google, and Foursquare requests. It caches only the app shell and same-origin static assets.
 - Mapbox Directions is used for planning previews. Google Maps and Apple Maps are external navigation handoffs for live guidance.
