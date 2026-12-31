@@ -4,7 +4,7 @@ Tripboard turns travel finds from social posts, articles, notes, and group chats
 
 Live: [usetripboard.vercel.app](https://usetripboard.vercel.app)
 
-[![Watch the 30-second Tripboard demo: reviewing four Lisbon dinners that Claude drafted](docs/media/tripboard-demo.jpg)](docs/media/tripboard-demo.mp4)
+[![Watch the 30-second Tripboard demo: a group chat, a saved reel and a booking email about the same Lisbon trip](docs/media/tripboard-demo.jpg)](docs/media/tripboard-demo.mp4)
 
 **[Watch the demo](docs/media/tripboard-demo.mp4)** (30 seconds, no sound). It plans a Lisbon trip in the live app:
 
@@ -13,7 +13,7 @@ Live: [usetripboard.vercel.app](https://usetripboard.vercel.app)
 3. **Ask for ideas.** The assistant suggests real places near the hotel and puts them on the map.
 4. **Or ask Claude.** Claude, connected to Tripboard, drafts dinners for the trip, and nothing changes until you apply them.
 5. **Turn saves into a day.** Stops, weather, opening hours and the walking route in one view.
-6. **Split the costs.** Log an expense in any listed currency and see who owes whom.
+6. **Split the costs.** Log expenses in any listed currency and see who owes whom, to the cent.
 
 ## Start locally
 
