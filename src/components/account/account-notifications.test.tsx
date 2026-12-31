@@ -19,10 +19,20 @@ describe("AccountNotifications", () => {
 
   it("saves channel and level changes", async () => {
     render(<AccountNotifications demo={false} initial={{ email: true, push: true, minSeverity: "warning", dailyBrief: true }} publicKey={null} />);
-    fireEvent.click(screen.getByRole("checkbox", { name: "Email me" }));
+    expect(screen.getByRole("switch", { name: "Email me" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("switch", { name: "Email me" }));
     await waitFor(() => expect(saveNotificationSettings).toHaveBeenLastCalledWith({ email: false, push: true, minSeverity: "warning", dailyBrief: true }));
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "critical" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Tell me about" }), { target: { value: "critical" } });
     await waitFor(() => expect(saveNotificationSettings).toHaveBeenLastCalledWith({ email: false, push: true, minSeverity: "critical", dailyBrief: true }));
+  });
+
+  it("puts a switch back when the change doesn't save", async () => {
+    saveNotificationSettings.mockRejectedValueOnce(new Error("Couldn’t save that."));
+    render(<AccountNotifications demo={false} initial={{ email: true, push: true, minSeverity: "warning", dailyBrief: true }} publicKey={null} />);
+    const brief = screen.getByRole("switch", { name: "Send me a morning brief on travel days" });
+    fireEvent.click(brief);
+    expect((await screen.findByRole("alert")).textContent).toContain("Couldn’t save");
+    expect(brief.getAttribute("aria-checked")).toBe("true");
   });
 });
 
