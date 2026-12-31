@@ -1546,6 +1546,8 @@ input[type="date"]:invalid::-webkit-datetime-edit, input[type="time"]:invalid::-
 .admin-page { --chart-primary: #2f7fb0; --chart-error: #d4552f; }
 .platform-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
 .platform-wide { grid-column: 1 / -1; }
+/* Lets a wide table scroll inside its card instead of stretching the page. */
+.platform-grid > * { min-width: 0; }
 .platform-chart { margin: 14px 0 0; }
 .platform-legend { display: flex; gap: 14px; color: #66756a; font-size: 11px; }
 .platform-legend span { display: inline-flex; gap: 6px; align-items: center; }
@@ -1573,6 +1575,9 @@ input[type="date"]:invalid::-webkit-datetime-edit, input[type="time"]:invalid::-
 .platform-table td a { color: inherit; text-decoration: none; }
 .platform-table td a:hover strong { text-decoration: underline; }
 .platform-warn { color: #a8401f !important; font-weight: 700; }
+.platform-costs { display: grid; margin: 14px 0 0; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.platform-costs dt { color: #66756a; font-size: 11px; }
+.platform-costs dd { margin: 3px 0 0; color: #1e3d30; font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .platform-quotas { margin: 14px 0 0; padding: 0; list-style: none; }
 .platform-quotas li { padding: 10px 0; border-top: 1px solid #e1e7df; }
 .platform-quotas li > div:first-child { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; }
