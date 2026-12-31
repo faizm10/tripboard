@@ -33,7 +33,21 @@ export function appLabel(name: string | null | undefined) {
   return clean || "An unnamed app";
 }
 
-const KNOWN_HOSTS = new Set(["claude.ai", "claude.com", "chatgpt.com"]);
+export type KnownApp = "claude" | "chatgpt";
+const APP_HOSTS = new Map<string, KnownApp>([["claude.ai", "claude"], ["claude.com", "claude"], ["chatgpt.com", "chatgpt"]]);
+
+/** Which app this is, judged by every address it can send people back to. Its own name proves nothing. */
+export function knownApp(uris: readonly string[]): KnownApp | null {
+  const apps = uris.map((uri) => {
+    try {
+      const url = new URL(uri);
+      return url.protocol === "https:" ? (APP_HOSTS.get(url.host) ?? null) : null;
+    } catch {
+      return null;
+    }
+  });
+  return apps.length && apps.every((app) => app === apps[0]) ? apps[0] : null;
+}
 
 /** Where an app sends people back to, and whether that is somewhere we recognise. */
 export function redirectTarget(uri: string | null | undefined) {
@@ -41,7 +55,7 @@ export function redirectTarget(uri: string | null | undefined) {
     const url = new URL(uri ?? "");
     if (["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) return { label: "an app on this computer", known: true };
     if (url.protocol !== "https:") return { label: `${url.protocol}//${url.host}`, known: false };
-    return { label: url.host, known: KNOWN_HOSTS.has(url.host) };
+    return { label: url.host, known: APP_HOSTS.has(url.host) };
   } catch {
     return null;
   }
