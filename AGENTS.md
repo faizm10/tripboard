@@ -18,12 +18,23 @@ The current version is the top entry of the changelog. It shows in the site foot
   - new feature or visible change → bump the **minor** (`2.42.0` → `2.43.0`)
   - fix-only or copy tweak → bump the **patch** (`2.42.0` → `2.42.1`)
   - internal-only changes (CI, refactors, tests) don't need an entry
+  - admin-only changes (anything only visible under `/admin`) don't get an entry or a version bump. The changelog is public; write admin changes up in `docs/gcp-integration.md` or `docs/setup.md` instead
 - **Entry shape:** `{ version, date: "YYYY-MM-DD", title, pr, changes: [...] }`. Write `changes` for the people using the app, in plain words: what they can now do, not which files moved. Set `pr` once the PR number is known.
 - **History:** entries up to v2.41.0 were rebuilt from the merged PRs on GitHub (one minor per PR number, starting at #7, where the app became Tripboard). To catch up after missed releases, list what merged since the top entry and add one entry per PR:
 
   ```bash
   gh pr list --state merged --limit 20 --json number,title,mergedAt,body
   ```
+
+# Google API costs
+
+Most Google calls here are billed, and `/admin/platform` shows what they cost (`src/lib/google-costs.ts`).
+
+- **Don't call a paid Google endpoint on mount or per keystroke.** Wait for a click, or debounce. Opening hours that loaded with every day plan stop were most of the December 2026 bill.
+- **Don't store what Google returns.** Its terms allow keeping place IDs, and coordinates for up to 30 days, but not opening hours or photos.
+- **No photos in lists.** Use `PlaceTile`; keep `PlacePhoto` for one large picture on a page.
+- **The field mask sets the price.** One Enterprise field, such as opening hours, bills the whole Place Details call at the Enterprise rate. Ask only for the fields you show.
+- **Adding a Google call or changing a field mask?** Update `PRICES` in `src/lib/google-costs.ts` so the estimate stays right, and set a daily quota for a new API.
 
 # Git workflow
 

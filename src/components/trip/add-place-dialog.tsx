@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, BedDouble, CalendarDays, Coffee, ExternalLink, Landmark, MapPin, Search, ShoppingBag, TramFront, Utensils, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useDebounced } from "@/lib/use-debounced";
 import { PLACE_CATEGORIES, categoryClass, type Place, type PlaceCategory, type PlaceSearchResult } from "@/lib/types";
 
 const categoryIcons = {
@@ -50,14 +51,16 @@ export function AddPlaceDialog({ destination, initialPlannedDate, dates = [], on
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [onClose]);
 
+  const searchQuery = useDebounced(query.trim());
+  const searchNear = useDebounced(searchDestination);
   const search = useQuery({
-    queryKey: ["place-search", query, searchDestination],
+    queryKey: ["place-search", searchQuery, searchNear],
     queryFn: async () => {
-      const response = await fetch(`/api/places/autocomplete?q=${encodeURIComponent(query)}&near=${encodeURIComponent(searchDestination)}`);
+      const response = await fetch(`/api/places/autocomplete?q=${encodeURIComponent(searchQuery)}&near=${encodeURIComponent(searchNear)}`);
       if (!response.ok) throw new Error("Search is taking the scenic route. Try again.");
       return (await response.json()) as { results: PlaceSearchResult[]; demo: boolean };
     },
-    enabled: query.trim().length >= 2,
+    enabled: searchQuery.length >= 2,
   });
 
   function choose(place: PlaceSearchResult) {

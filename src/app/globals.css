@@ -1217,7 +1217,9 @@ input[type="date"]:invalid::-webkit-datetime-edit, input[type="time"]:invalid::-
 .itinerary-rail span { display: grid; width: 26px; height: 26px; flex: none; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: var(--paper); font-size: 8px; font-weight: 700; }
 .itinerary-rail i { width: 1px; flex: 1; margin-top: 6px; background: var(--line); }
 .saved-place:last-of-type .itinerary-rail i { background: linear-gradient(var(--line), transparent); }
-.place-photo { position: relative; display: grid; width: 72px; height: 72px; place-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--quiet); }
+.place-photo { position: relative; display: grid; width: 72px; height: 72px; place-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; }
+.place-photo:not(.place-tile) { background: var(--surface); color: var(--quiet); }
+.place-tile { border-color: transparent; }
 .place-photo img { object-fit: cover; }
 .place-photo > span { font-size: 11px; font-weight: 600; letter-spacing: .08em; }
 .place-photo > small { position: absolute; right: 2px; bottom: 2px; z-index: 2; padding: 2px 3px; background: rgba(255,255,255,.88); color: var(--muted); font-size: 6px; }
@@ -1546,6 +1548,8 @@ input[type="date"]:invalid::-webkit-datetime-edit, input[type="time"]:invalid::-
 .admin-page { --chart-primary: #2f7fb0; --chart-error: #d4552f; }
 .platform-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
 .platform-wide { grid-column: 1 / -1; }
+/* Lets a wide table scroll inside its card instead of stretching the page. */
+.platform-grid > * { min-width: 0; }
 .platform-chart { margin: 14px 0 0; }
 .platform-legend { display: flex; gap: 14px; color: #66756a; font-size: 11px; }
 .platform-legend span { display: inline-flex; gap: 6px; align-items: center; }
@@ -1573,6 +1577,9 @@ input[type="date"]:invalid::-webkit-datetime-edit, input[type="time"]:invalid::-
 .platform-table td a { color: inherit; text-decoration: none; }
 .platform-table td a:hover strong { text-decoration: underline; }
 .platform-warn { color: #a8401f !important; font-weight: 700; }
+.platform-costs { display: grid; margin: 14px 0 0; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.platform-costs dt { color: #66756a; font-size: 11px; }
+.platform-costs dd { margin: 3px 0 0; color: #1e3d30; font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .platform-quotas { margin: 14px 0 0; padding: 0; list-style: none; }
 .platform-quotas li { padding: 10px 0; border-top: 1px solid #e1e7df; }
 .platform-quotas li > div:first-child { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; }
@@ -3086,6 +3093,10 @@ ul.itinerary-places { list-style: disc; }
 .day-stop-category { display: inline-flex; align-items: center; gap: 4px; padding: 0; background: transparent !important; font-weight: 650; }
 .day-stop-meta .place-hours { margin: 0; font-size: 12px; font-weight: 600; }
 .day-stop-meta .place-hours svg { display: none; }
+/* Padding widens the tap target; the negative margin keeps the line its usual height. */
+.place-hours-reveal { display: inline-flex; margin: -6px 0; padding: 6px 0; align-items: center; gap: 4px; border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
+.place-hours-reveal:hover { color: var(--accent); }
+.place-hours-reveal[aria-busy="true"] { color: var(--quiet); cursor: default; }
 .day-stop-meta a { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); text-decoration: none; }
 .day-stop-meta a:hover { color: var(--accent); }
 .day-stop-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 5px; color: var(--muted); font-size: 12px; }

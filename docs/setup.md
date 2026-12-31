@@ -46,7 +46,7 @@ Schema changes live in `src/lib/db/schema.ts`. Run `npm run db:generate -- --nam
 
 ## Administration
 
-`/admin` is a first-party operations dashboard for the email in `ADMIN_EMAIL`. Only that account can open it, and only once its email is verified; everyone else gets a 404. The Platform tab charts Google API traffic, Places quota use, uptime, Vercel deployments and database table sizes. It reads aggregated account, session, trip, place, and invitation data from the database, and lets the administrator restrict or restore a user’s access with an audit trail. It does not include third-party tracking, trip notes, source URLs, or deletion controls.
+`/admin` is a first-party operations dashboard for the email in `ADMIN_EMAIL`. Only that account can open it, and only once its email is verified; everyone else gets a 404. The Platform tab charts Google API costs and traffic, Places quota use, uptime, Vercel deployments and database table sizes. It reads aggregated account, session, trip, place, and invitation data from the database, and lets the administrator restrict or restore a user’s access with an audit trail. It does not include third-party tracking, trip notes, source URLs, or deletion controls.
 
 ## Status and uptime
 

@@ -56,13 +56,14 @@ function base64url(value: string | Buffer) {
   return Buffer.from(value).toString("base64url");
 }
 
-let token: { value: string; expiresAt: number } | null = null;
+const tokens = new Map<string, { value: string; expiresAt: number }>();
 
-export async function accessToken(account: ServiceAccount) {
-  if (token && token.expiresAt > Date.now() + 60_000) return token.value;
+export async function accessToken(account: ServiceAccount, scope = SCOPE) {
+  const known = tokens.get(scope);
+  if (known && known.expiresAt > Date.now() + 60_000) return known.value;
   const now = Math.floor(Date.now() / 1000);
   const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
-  const claims = base64url(JSON.stringify({ iss: account.client_email, scope: SCOPE, aud: TOKEN_URL, iat: now, exp: now + 3600 }));
+  const claims = base64url(JSON.stringify({ iss: account.client_email, scope, aud: TOKEN_URL, iat: now, exp: now + 3600 }));
   const signature = createSign("RSA-SHA256").update(`${header}.${claims}`).sign(account.private_key);
   const response = await fetch(TOKEN_URL, {
     method: "POST",
@@ -72,8 +73,8 @@ export async function accessToken(account: ServiceAccount) {
   });
   if (!response.ok) throw new Error(`Google sign-in failed (${response.status}). Check GCP_SERVICE_ACCOUNT_KEY.`);
   const body = await response.json() as { access_token: string; expires_in: number };
-  token = { value: body.access_token, expiresAt: Date.now() + body.expires_in * 1000 };
-  return token.value;
+  tokens.set(scope, { value: body.access_token, expiresAt: Date.now() + body.expires_in * 1000 });
+  return body.access_token;
 }
 
 export async function monitoring<T>(path: string, bearer: string, params?: URLSearchParams) {
