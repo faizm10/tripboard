@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Privacy", description: "What Tripboa
 
 export default function PrivacyPage() {
   return (
-    <LegalPage eyebrow="privacy" title="Privacy." updated="December 30, 2026">
+    <LegalPage eyebrow="privacy" title="Privacy." updated="January 1, 2027">
       <p>Tripboard is a small, independent trip planner. This page explains, in plain words, what it keeps about you and why.</p>
 
       <h2>What we store</h2>
@@ -28,6 +28,7 @@ export default function PrivacyPage() {
         <li><strong>Fernbus</strong> receives city and date searches when you look up coaches and trains between cities.</li>
         <li><strong>AI model providers</strong> (through OpenRouter, or OpenAI, Anthropic, Google or xAI when you use your own key) receive your message and a summary of the trip you&rsquo;re asking about, so they can answer.</li>
         <li><strong>Apps you connect</strong>, such as Claude or ChatGPT, can read the trips you&rsquo;re on when you ask them to, including travellers&rsquo; names, notes and the agenda. Booking codes and email addresses are hidden from them as far as Tripboard can recognise them. You can disconnect an app from your account page at any time.</li>
+        <li><strong>Your calendar app</strong>, if you make a calendar link for a trip. It reads the trip&rsquo;s title, dates, journeys, stays and planned places, but not notes or booking codes. Anyone who has the link can read the same things, until you replace it or turn it off.</li>
       </ul>
       <p>People you invite to a trip can see and edit that trip.</p>
 
