@@ -253,6 +253,13 @@
       "when": 1798677606252,
       "tag": "0035_connected_apps",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798842985000,
+      "tag": "0036_calendar_feeds",
+      "breakpoints": true
     }
   ]
 }

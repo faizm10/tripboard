@@ -1786,6 +1786,16 @@ input[type="date"]:invalid::-webkit-datetime-edit, input[type="time"]:invalid::-
 .generated-invite button, .pending-invite button { display: inline-flex; min-height: 30px; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font-size: 10px; font-weight: 650; cursor: pointer; }
 .generated-invite button { padding: 0 10px; }
 .invite-message { margin: 12px 0 0; color: var(--cat-shop-ink); font-size: 12px; font-weight: 650; }
+.calendar-dialog > p { margin: 0 0 14px; font-size: 13px; line-height: 1.5; }
+.calendar-apps { display: grid; margin: 14px 0; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.calendar-apps .button { padding-inline: 8px; font-size: 13px; white-space: nowrap; }
+.calendar-dialog > header .icon-button { flex: none; }
+.calendar-link { display: grid; margin-bottom: 14px; gap: 6px; font-size: 12px; }
+.calendar-link > span:last-child { display: flex; gap: 8px; }
+.calendar-link input { flex: 1; min-width: 0; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); font-size: 13px; }
+.calendar-manage { display: flex; gap: 16px; }
+.calendar-manage button { padding: 0; border: 0; background: none; color: var(--muted); font-size: 12px; text-decoration: underline; cursor: pointer; }
+.calendar-download { display: inline-flex; margin-top: 18px; align-items: center; gap: 6px; font-size: 12px; text-decoration: underline; }
 .pending-invites { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line); }
 .pending-invites-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .pending-invites-heading span { color: var(--muted); font-size: 10px; }

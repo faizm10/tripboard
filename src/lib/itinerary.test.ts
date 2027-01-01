@@ -89,3 +89,36 @@ describe("trip calendar", () => {
     expect(await buildTripCalendar(custom, "https://x.test")).toContain("X-WR-CALNAME:Rome\\; Florence\\, Venice");
   });
 });
+
+describe("subscribed calendar", () => {
+  const date = "2027-05-07";
+  const noted = {
+    ...trip,
+    places: [{ ...trip.places[0], name: "Jagalchi", note: "Door code 4821", plannedDate: date, daySortOrder: 0 }],
+    dayNotes: [{ ...trip.dayNotes[0], id: "n1", note: "Booking ref QX7", plannedDate: date }],
+  };
+  const unfold = (ics: string) => ics.replaceAll("\r\n ", "");
+
+  it.each(["items", "trip"] as const)("leaves notes out of the %s layout but keeps the plan", async (layout) => {
+    const calendar = unfold(await buildTripCalendar(noted, "https://x.test", new Date(), layout));
+    expect(calendar).toContain("Jagalchi");
+    expect(calendar).not.toContain("4821");
+    expect(calendar).not.toContain("QX7");
+    expect(calendar).toContain("REFRESH-INTERVAL;VALUE=DURATION:PT1H");
+  });
+
+  it("still puts notes in the one-time download", async () => {
+    const calendar = unfold(await buildTripCalendar(noted, "https://x.test"));
+    expect(calendar).toContain("Door code 4821");
+    expect(calendar).toContain("Booking ref QX7");
+  });
+
+  it("covers the whole trip with one event, through the last checkout", async () => {
+    const calendar = await buildTripCalendar({
+      ...trip, startDate: "2027-05-01", endDate: "2027-05-03", flights: [], places: [], dayNotes: [],
+      hotels: [{ ...trip.hotels[0], startDate: "2027-05-01", endDate: "2027-05-05", status: "booked" }],
+    }, "https://x.test", new Date(), "trip");
+    expect(calendar.match(/BEGIN:VEVENT/g)).toHaveLength(1);
+    expect(calendar).toContain("DTSTART;VALUE=DATE:20270501\r\nDTEND;VALUE=DATE:20270506");
+  });
+});
