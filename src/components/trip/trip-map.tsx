@@ -23,7 +23,6 @@ type TripMapProps = {
   routeCoordinates: [number, number][];
   routeNumbers: ReadonlyMap<string, number>;
   selectedId: string;
-  routeActive: boolean;
   /** One line per leg between the shown stops, each styled by how you travel it. */
   legs?: LegCollection | null;
   mapToken?: string;
@@ -249,7 +248,6 @@ export function TripMap({
   routeCoordinates,
   routeNumbers,
   selectedId,
-  routeActive,
   legs = null,
   mapToken,
   onSelect,
@@ -555,7 +553,7 @@ export function TripMap({
   useEffect(() => {
     const map = mapRef.current;
     const mapboxgl = mapboxRef.current;
-    if (!mapReady || !map || !mapboxgl) return;
+    if (!mapReady || !map || !mapboxgl || !legs?.features.length) return;
     const popup = new mapboxgl.Popup({ closeButton: false, closeOnClick: false, className: "leg-popup", offset: 10 });
     const show = (event: import("mapbox-gl").MapMouseEvent) => {
       const properties = event.features?.[0]?.properties as Partial<LegProperties> | undefined;
@@ -577,9 +575,9 @@ export function TripMap({
       map.off("mousemove", LEG_LAYERS.hit, show);
       map.off("click", LEG_LAYERS.hit, show);
       map.off("mouseleave", LEG_LAYERS.hit, hide);
-      popup.remove();
+      hide();
     };
-  }, [mapReady]);
+  }, [legs, mapReady]);
 
   // Subway, tram and rail lines from the Streets data the base map already loads.
   useEffect(() => {
@@ -632,8 +630,9 @@ export function TripMap({
     { left: "26%", top: "76%" },
     { left: "70%", top: "18%" },
   ];
-  const routeLongitudes = routeCoordinates.map(([longitude]) => longitude);
-  const routeLatitudes = routeCoordinates.map(([, latitude]) => latitude);
+  const routePoints = [...routeCoordinates, ...(legs?.features.flatMap(({ geometry }) => geometry.coordinates) ?? [])];
+  const routeLongitudes = routePoints.map(([longitude]) => longitude);
+  const routeLatitudes = routePoints.map(([, latitude]) => latitude);
   const west = Math.min(...routeLongitudes);
   const east = Math.max(...routeLongitudes);
   const south = Math.min(...routeLatitudes);
@@ -644,7 +643,7 @@ export function TripMap({
     projectAxis(longitude, west, east), 94 - projectAxis(latitude, south, north),
   ];
   const pinPosition = (coordinates: [number, number], index: number) => {
-    if (!routeActive) return positions[index % positions.length];
+    if (!legs?.features.length) return positions[index % positions.length];
     const [left, top] = projectPoint(coordinates);
     return { left: `${left}%`, top: `${top}%` };
   };
@@ -658,14 +657,19 @@ export function TripMap({
       <div className="demo-road road-c" />
       <div className="demo-park park-a">JARDIM<br />DA ESTRELA</div>
       <div className="demo-park park-b">GRAÇA</div>
-      {routeActive && (
-        <svg className="workspace-route" viewBox="0 0 1000 700" preserveAspectRatio="none" aria-hidden="true">
-          <path d={`M ${routeCoordinates.map((point) => {
-            const [x, y] = projectPoint(point);
-            return `${x * 10} ${y * 7}`;
-          }).join(" L ")}`} />
-        </svg>
-      )}
+      {legs?.features.length ? (
+        <>
+          <svg className="workspace-route" viewBox="0 0 1000 700" preserveAspectRatio="none" aria-hidden="true">
+            {legs.features.map(({ geometry }, index) => (
+              <path key={index} d={`M ${geometry.coordinates.map((point) => {
+                const [x, y] = projectPoint(point);
+                return `${x * 10} ${y * 7}`;
+              }).join(" L ")}`} />
+            ))}
+          </svg>
+          <LegList legs={legs} />
+        </>
+      ) : null}
       {places.map((place, index) => {
         return (
           <div
