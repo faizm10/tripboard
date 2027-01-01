@@ -20,9 +20,10 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "2.89.0",
+    version: "2.90.0",
     date: "2027-01-01",
     title: "Your trip in your own calendar",
+    pr: 78,
     changes: [
       "Tap Add to calendar on a trip to get a private link that keeps the trip up to date in Google Calendar, Apple Calendar or Outlook.",
       "Choose separate events for each journey, stay and day, or one event for the whole trip.",
