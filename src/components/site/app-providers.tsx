@@ -1,9 +1,12 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { listenForThemeChanges } from "@/lib/color-theme";
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
+  useEffect(listenForThemeChanges, []);
+
   const [queryClient] = useState(
     () =>
       new QueryClient({
