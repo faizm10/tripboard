@@ -20,6 +20,15 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.88.2",
+    date: "2027-01-01",
+    title: "Find a place in the list from its map pin",
+    pr: 76,
+    changes: [
+      "Choose a place on the map to jump to its highlighted row. On your phone, tap View details to see the highlighted place in the list.",
+    ],
+  },
+  {
     version: "2.88.1",
     date: "2027-01-01",
     title: "Day plan maps follow your edits",

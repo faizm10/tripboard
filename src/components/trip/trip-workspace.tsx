@@ -209,6 +209,7 @@ export function TripWorkspace({
     endDate: trip.endDate,
   });
   const [selectedId, setSelectedId] = useState(trip.places[0]?.id ?? "");
+  const [placeToReveal, setPlaceToReveal] = useState<{ id: string } | null>(null);
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>(trip.startDate ? "day" : "saved");
   const [activeDate, setActiveDate] = useState<string | null>(trip.startDate || null);
   const [filter, setFilter] = useState<PlaceCategory | "All">("All");
@@ -329,12 +330,29 @@ export function TripWorkspace({
     if (stored !== null) applyMapSplit(workspaceRef.current, splitHandleRef.current, stored);
   }, []);
 
-  const selectPlace = useCallback((id: string) => {
+  const revealPlace = useCallback((id: string) => {
+    const place = places.find((item) => item.id === id);
+    if (!place) return;
     setSelectedId(id);
-    if (window.matchMedia("(min-width: 1100px)").matches) {
-      requestAnimationFrame(() => document.getElementById(`place-${id}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
-    }
-  }, []);
+    setWorkspaceMode((current) => current === "day" ? current : "saved");
+    setFilter((current) => current === place.category ? current : "All");
+    setMobileView("list");
+    setPlaceToReveal({ id });
+  }, [places]);
+
+  const selectMapPlace = useCallback((id: string) => {
+    if (window.matchMedia("(min-width: 1100px)").matches) revealPlace(id);
+    else setSelectedId(id);
+  }, [revealPlace]);
+
+  useEffect(() => {
+    if (!placeToReveal) return;
+    const row = document.getElementById(`place-${placeToReveal.id}`);
+    if (!row) return;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    row.focus({ preventScroll: true });
+    row.scrollIntoView({ behavior: reducedMotion ? "instant" : "smooth", block: "center" });
+  }, [placeToReveal]);
 
   useEffect(() => {
     if (!routeMode || routeStops.length < 2) {
@@ -1161,12 +1179,13 @@ export function TripWorkspace({
               <article
                 className={`saved-place${selectedId === place.id ? " selected" : ""}`}
                 id={`place-${place.id}`}
-                onClick={() => selectPlace(place.id)}
+                onClick={() => setSelectedId(place.id)}
                 onKeyDown={(event) => {
                   if (event.currentTarget !== event.target) return;
-                  if (event.key === "Enter" || event.key === " ") selectPlace(place.id);
+                  if (event.key === "Enter" || event.key === " ") setSelectedId(place.id);
                 }}
                 tabIndex={0}
+                aria-current={selectedId === place.id || undefined}
                 aria-label={`Show ${place.name} on the map`}
                 key={place.id}
               >
@@ -1227,7 +1246,7 @@ export function TripWorkspace({
               choicePending={saveState === "saving"}
               onRemoveNote={removeNote}
               onRemovePlace={removePlace}
-              onSelectPlace={selectPlace}
+              onSelectPlace={setSelectedId}
               onReorderDay={reorderDay}
               onToggleSaved={toggleSaved}
               onUpdateNote={updateNote}
@@ -1293,7 +1312,7 @@ export function TripWorkspace({
           onAddSuggestion={addSuggestionFromMap}
           onClearSuggestions={() => { setAssistantSuggestions([]); setFocusedSuggestionId(null); }}
           onFocusSuggestion={setFocusedSuggestionId}
-          onSelect={selectPlace}
+          onSelect={selectMapPlace}
           places={mapPlaces}
           legs={mapLegs}
           routeCoordinates={routeCoordinates}
@@ -1305,7 +1324,7 @@ export function TripWorkspace({
         <div className="map-topbar">
           <button className={`route-button${routeMode ? " active" : ""}`} disabled={!routeAvailable} onClick={() => setRouteMode((current) => current ?? "walking")} type="button"><Route size={16} /> {routeMode ? "Route active" : "Plan a route"}</button>
         </div>
-        {selected ? <button className={`mobile-place-peek${selected.category === "Transit" ? " transit" : ""}`} onClick={() => setMobileView("list")} type="button"><span>{selectedMapLabel}</span><strong>{selected.name}</strong><small>{selected.neighborhood} · View details</small></button> : null}
+        {selected ? <button className={`mobile-place-peek${selected.category === "Transit" ? " transit" : ""}`} onClick={() => revealPlace(selected.id)} type="button"><span>{selectedMapLabel}</span><strong>{selected.name}</strong><small>{selected.neighborhood} · View details</small></button> : null}
         {routeMode && routeAvailable ? (
           <div className="route-dock">
             <header><div><p className="eyebrow">Route preview</p><strong>{routeStops.length} stops · {kilometers ?? "…"} km</strong></div><button className="icon-button" onClick={() => setRouteMode(null)} aria-label="Close route preview" type="button"><X size={18} /></button></header>
@@ -2058,7 +2077,7 @@ function DayPlaceRow({
     <article
       className={`day-stop${selected ? " selected" : ""}${canReorder ? " reorderable" : ""}${dragging ? " dragging" : ""}${dropTarget ? " drop-target" : ""}`}
       draggable={canReorder}
-      id={`day-place-${place.id}`}
+      id={`place-${place.id}`}
       onDragEnd={onDragEnd}
       onDragOver={(event) => { if (!canReorder) return; event.preventDefault(); onDragOver(); }}
       onDragStart={onDragStart}
@@ -2069,6 +2088,7 @@ function DayPlaceRow({
         if (event.key === "Enter" || event.key === " ") onSelect(place.id);
       }}
       tabIndex={0}
+      aria-current={selected || undefined}
       aria-label={`Show ${place.name} on the map`}
       title={place.addedBy ? `Added by ${place.addedBy}` : undefined}
     >
