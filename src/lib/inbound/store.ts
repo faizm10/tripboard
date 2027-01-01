@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import type { getDatabase } from "@/lib/db";
 import { authUsers } from "@/lib/db/auth-schema";
 import { inboundMessages, tripInboxes, tripMembers } from "@/lib/db/schema";
@@ -18,7 +18,8 @@ export async function memberEmails(db: Database, tripId: string) {
   const rows = await db
     .select({ userId: tripMembers.userId, name: tripMembers.displayName, email: authUsers.email })
     .from(tripMembers)
-    .innerJoin(authUsers, eq(authUsers.id, tripMembers.userId))
+    // Account ids are uuids, but trip members hold them as text, and Postgres won't compare the two.
+    .innerJoin(authUsers, eq(sql`${authUsers.id}::text`, tripMembers.userId))
     .where(eq(tripMembers.tripId, tripId));
   return new Map(rows.map((row) => [row.email.toLowerCase(), row]));
 }

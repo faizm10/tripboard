@@ -20,6 +20,15 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.88.3",
+    date: "2027-01-01",
+    title: "Forwarded booking emails arrive again",
+    pr: 79,
+    changes: [
+      "Booking emails you forward to a trip's address now show up for review. A mistake in checking who sent them was stopping them.",
+    ],
+  },
+  {
     version: "2.88.2",
     date: "2027-01-01",
     title: "Find a place in the list from its map pin",
