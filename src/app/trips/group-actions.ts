@@ -3,8 +3,9 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDatabase } from "@/lib/db";
-import { inboundMessages, tripInboxes, travelerProfiles, tripBookingDetails, tripguardIncidents, tripChoiceVotes, tripDecisions, tripFlights, tripHotels, tripPlaces, tripPreferences } from "@/lib/db/schema";
+import { inboundMessages, tripCalendarFeeds, tripInboxes, travelerProfiles, tripBookingDetails, tripguardIncidents, tripChoiceVotes, tripDecisions, tripFlights, tripHotels, tripPlaces, tripPreferences } from "@/lib/db/schema";
 import { saveBookingDetailsSchema } from "@/lib/booking-details";
+import { feedPath, newFeedToken } from "@/lib/calendar-feed";
 import { inboxAddress, newInboxToken } from "@/lib/inbound/email";
 import { inboundDomain } from "@/lib/inbound/store";
 import { preferencesSchema, uniqueTags } from "@/lib/preferences";
@@ -174,4 +175,38 @@ async function closeInboundAction(tripId: string, messageId: string, status: "im
 /** Marks a forwarded email as added to the trip or set aside, so it leaves the review list. */
 export async function closeInboundMessage(tripId: string, messageId: string, status: "imported" | "dismissed") {
   return runTripAction(() => closeInboundAction(tripId, messageId, status));
+}
+
+async function calendarFeedAction(tripId: string, change: "read" | "replace" | "remove") {
+  const viewer = await requireSignedIn();
+  const { db } = await requireTripMember(z.uuid().parse(tripId), viewer.id);
+  const mine = and(eq(tripCalendarFeeds.tripId, tripId), eq(tripCalendarFeeds.userId, viewer.id));
+  if (change === "read") {
+    const [feed] = await db.select({ token: tripCalendarFeeds.token }).from(tripCalendarFeeds).where(mine).limit(1);
+    return { path: feed ? feedPath(feed.token) : null };
+  }
+  if (change === "remove") {
+    await db.delete(tripCalendarFeeds).where(mine);
+    return { path: null };
+  }
+  const token = newFeedToken();
+  await db
+    .insert(tripCalendarFeeds)
+    .values({ tripId, userId: viewer.id, token })
+    .onConflictDoUpdate({ target: [tripCalendarFeeds.tripId, tripCalendarFeeds.userId], set: { token, createdAt: new Date() } });
+  return { path: feedPath(token) };
+}
+
+/** The signed-in person's own calendar link for this trip, or null if they haven't made one. */
+export async function getCalendarFeed(tripId: string) {
+  return runTripAction(() => calendarFeedAction(tripId, "read"));
+}
+
+/** Makes a calendar link. Any earlier link the person had for this trip stops working. */
+export async function createCalendarFeed(tripId: string) {
+  return runTripAction(() => calendarFeedAction(tripId, "replace"));
+}
+
+export async function removeCalendarFeed(tripId: string) {
+  return runTripAction(() => calendarFeedAction(tripId, "remove"));
 }
