@@ -1296,7 +1296,6 @@ export function TripWorkspace({
           onSelect={selectPlace}
           places={mapPlaces}
           legs={mapLegs}
-          routeActive={Boolean(routeMode) && routeStops.length >= 2}
           routeCoordinates={routeCoordinates}
           routeNumbers={routeNumbers}
           selectedId={selectedId}

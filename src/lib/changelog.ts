@@ -20,6 +20,15 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.88.1",
+    date: "2027-01-01",
+    title: "Day plan maps follow your edits",
+    pr: 75,
+    changes: [
+      "When you move or remove a stop in your day plan, the map updates the pin numbers and the lines between stops.",
+    ],
+  },
+  {
     version: "2.88.0",
     date: "2026-12-31",
     title: "Opening hours when you ask",
