@@ -4,6 +4,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { AppProviders } from "@/components/site/app-providers";
 import { OfflineBanner } from "@/components/site/offline-banner";
 import { PwaRegister } from "@/components/site/pwa-register";
+import { THEME_COLORS, THEME_INIT_SCRIPT } from "@/lib/color-theme";
 import "mapbox-gl/dist/mapbox-gl.css";
 import "./globals.css";
 
@@ -22,7 +23,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#FFFFFF",
+  themeColor: THEME_COLORS.light,
   width: "device-width",
   initialScale: 1,
 };
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={sans.variable} data-scroll-behavior="smooth" suppressHydrationWarning>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <AppProviders>
           <OfflineBanner />
           {children}

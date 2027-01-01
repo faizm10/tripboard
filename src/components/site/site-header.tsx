@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AccountMenu } from "@/components/account/account-menu";
 import { Logo } from "@/components/site/logo";
+import { ThemeMenu } from "@/components/site/theme-menu";
 import { getViewer } from "@/lib/auth";
 
 export async function SiteHeader() {
@@ -18,6 +19,7 @@ export async function SiteHeader() {
         <Link href="/changelog">Changelog</Link>
       </nav>
       <div className="site-actions">
+        <ThemeMenu />
         {signedIn ? (
           <>
             <Link className="button button-small button-ink" href="/trips">

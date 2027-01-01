@@ -20,6 +20,15 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.89.0",
+    date: "2027-01-01",
+    title: "Light and dark appearance",
+    pr: 77,
+    changes: [
+      "Use the Appearance menu in the header to switch between Light, Dark, and System. Tripboard remembers your choice on this browser, and the maps follow it too.",
+    ],
+  },
+  {
     version: "2.88.3",
     date: "2027-01-01",
     title: "Forwarded booking emails arrive again",
