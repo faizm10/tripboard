@@ -550,6 +550,17 @@ export const tripInboxes = pgTable("trip_inboxes", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * One person's private calendar link for one trip. Calendar apps can't sign in, so the token is the
+ * only key: replacing it or deleting the row cuts off every calendar using the old link.
+ */
+export const tripCalendarFeeds = pgTable("trip_calendar_feeds", {
+  tripId: uuid("trip_id").notNull().references(() => trips.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull(),
+  token: text("token").notNull().unique(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [primaryKey({ columns: [table.tripId, table.userId] })]);
+
 /** A booking email forwarded to a trip, what was read from it, and whether someone has reviewed it. */
 export const inboundMessages = pgTable("inbound_messages", {
   id: uuid("id").primaryKey().defaultRandom(),
