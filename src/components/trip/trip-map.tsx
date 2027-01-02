@@ -4,6 +4,7 @@ import { CalendarDays, LocateFixed, MapPin, Minus, Plus, Sparkles, TramFront, X 
 import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { hotelDistanceLabel, type MapSuggestion } from "@/lib/assistant/suggestions";
 import type { CityLocation } from "@/lib/cities";
+import { getColorTheme, subscribeToTheme } from "@/lib/color-theme";
 import { formatWeekdayDate } from "@/lib/dates";
 import { nameNeedsAddressLookup } from "@/lib/google-maps";
 import { LEG_LAYERS, LEG_SOURCE, TRANSIT_KINDS, TRANSIT_LAYERS, legLayers, transitLayers } from "@/lib/map-layers";
@@ -14,6 +15,8 @@ import { readTransitLayer, subscribeTransitLayer, writeTransitLayer } from "@/li
 import { PLACE_CATEGORIES, type HotelStay, type Place, type PlaceCategory } from "@/lib/types";
 
 const FALLBACK_CENTER: [number, number] = [-9.1393, 38.7139];
+const MAP_STYLES = { light: "mapbox://styles/mapbox/light-v11", dark: "mapbox://styles/mapbox/dark-v11" };
+const getServerTheme = () => "light" as const;
 const previewNameLookups = new Map<string, Promise<string | null>>();
 
 type TripMapProps = {
@@ -23,7 +26,6 @@ type TripMapProps = {
   routeCoordinates: [number, number][];
   routeNumbers: ReadonlyMap<string, number>;
   selectedId: string;
-  routeActive: boolean;
   /** One line per leg between the shown stops, each styled by how you travel it. */
   legs?: LegCollection | null;
   mapToken?: string;
@@ -249,7 +251,6 @@ export function TripMap({
   routeCoordinates,
   routeNumbers,
   selectedId,
-  routeActive,
   legs = null,
   mapToken,
   onSelect,
@@ -272,6 +273,10 @@ export function TripMap({
   const shownDestinationRef = useRef("");
   const initialDestinationRef = useRef(destination);
   const [mapReady, setMapReady] = useState(false);
+  const currentStyleRef = useRef("");
+  const styleReadyRef = useRef(false);
+  const [styleVersion, setStyleVersion] = useState(0);
+  const theme = useSyncExternalStore(subscribeToTheme, getColorTheme, getServerTheme);
   const transitOn = useSyncExternalStore(subscribeTransitLayer, readTransitLayer, () => false);
   const unplannedCount = places.filter((place) => !place.plannedDate).length;
   const categoryCounts = PLACE_CATEGORIES.map((category) => ({ category, count: places.filter((place) => place.category === category).length })).filter(({ count }) => count > 0);
@@ -298,15 +303,20 @@ export function TripMap({
       const mapboxgl = mapboxPackage.default;
       mapboxRef.current = mapboxgl;
       mapboxgl.accessToken = mapToken;
+      currentStyleRef.current = MAP_STYLES[getColorTheme()];
       const map = new mapboxgl.Map({
         container: containerRef.current,
-        style: "mapbox://styles/mapbox/light-v11",
+        style: currentStyleRef.current,
         center: location?.coordinates ?? FALLBACK_CENTER,
         zoom: 12,
         attributionControl: false,
       });
       mapRef.current = map;
       map.addControl(new mapboxgl.AttributionControl({ compact: true }), "bottom-right");
+      map.on("style.load", () => {
+        styleReadyRef.current = true;
+        setStyleVersion((version) => version + 1);
+      });
       map.on("load", () => {
         if (location) {
           showCity(map, location, false);
@@ -329,9 +339,19 @@ export function TripMap({
       mapRef.current?.remove();
       mapRef.current = null;
       mapboxRef.current = null;
+      styleReadyRef.current = false;
       shownDestinationRef.current = "";
     };
   }, [mapToken]);
+
+  useEffect(() => {
+    const style = MAP_STYLES[theme];
+    const map = mapRef.current;
+    if (!mapReady || !map || currentStyleRef.current === style) return;
+    currentStyleRef.current = style;
+    styleReadyRef.current = false;
+    map.setStyle(style, { diff: false, localFontFamily: undefined, localIdeographFontFamily: "sans-serif" });
+  }, [mapReady, theme]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -537,25 +557,25 @@ export function TripMap({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!mapReady || !map) return;
+    if (!mapReady || !map || !styleReadyRef.current) return;
     const source = map.getSource(LEG_SOURCE) as import("mapbox-gl").GeoJSONSource | undefined;
     if (legs?.features.length) {
       if (source) source.setData(legs);
       else {
         map.addSource(LEG_SOURCE, { type: "geojson", data: legs });
-        legLayers().forEach((layer) => map.addLayer(layer));
+        legLayers(theme === "dark").forEach((layer) => map.addLayer(layer));
       }
     } else if (source) {
       Object.values(LEG_LAYERS).forEach((id) => { if (map.getLayer(id)) map.removeLayer(id); });
       map.removeSource(LEG_SOURCE);
     }
-  }, [legs, mapReady]);
+  }, [legs, mapReady, styleVersion, theme]);
 
   // Hover or tap a leg to see what it's for: "Louvre → Café de Flore · Walk · 12 min".
   useEffect(() => {
     const map = mapRef.current;
     const mapboxgl = mapboxRef.current;
-    if (!mapReady || !map || !mapboxgl) return;
+    if (!mapReady || !map || !mapboxgl || !legs?.features.length) return;
     const popup = new mapboxgl.Popup({ closeButton: false, closeOnClick: false, className: "leg-popup", offset: 10 });
     const show = (event: import("mapbox-gl").MapMouseEvent) => {
       const properties = event.features?.[0]?.properties as Partial<LegProperties> | undefined;
@@ -577,14 +597,14 @@ export function TripMap({
       map.off("mousemove", LEG_LAYERS.hit, show);
       map.off("click", LEG_LAYERS.hit, show);
       map.off("mouseleave", LEG_LAYERS.hit, hide);
-      popup.remove();
+      hide();
     };
-  }, [mapReady]);
+  }, [legs, mapReady]);
 
   // Subway, tram and rail lines from the Streets data the base map already loads.
   useEffect(() => {
     const map = mapRef.current;
-    if (!mapReady || !map) return;
+    if (!mapReady || !map || !styleReadyRef.current) return;
     const ids = Object.values(TRANSIT_LAYERS);
     if (!transitOn) {
       ids.forEach((id) => { if (map.getLayer(id)) map.removeLayer(id); });
@@ -599,9 +619,9 @@ export function TripMap({
     }
     // Under the base map's labels and the trip's own legs.
     const firstLabel = map.getStyle()?.layers?.find((layer) => layer.type === "symbol" && !layer.id.startsWith("trip-legs"))?.id;
-    transitLayers(source).forEach((layer) => { if (!map.getLayer(layer.id)) map.addLayer(layer, layer.type === "symbol" ? undefined : firstLabel); });
+    transitLayers(source, theme === "dark").forEach((layer) => { if (!map.getLayer(layer.id)) map.addLayer(layer, layer.type === "symbol" ? undefined : firstLabel); });
     if (map.getLayer(LEG_LAYERS.casing)) map.moveLayer(TRANSIT_LAYERS.stationLabels, LEG_LAYERS.casing);
-  }, [mapReady, transitOn]);
+  }, [mapReady, styleVersion, theme, transitOn]);
 
   function zoom(delta: number) {
     mapRef.current?.zoomTo(mapRef.current.getZoom() + delta);
@@ -632,8 +652,9 @@ export function TripMap({
     { left: "26%", top: "76%" },
     { left: "70%", top: "18%" },
   ];
-  const routeLongitudes = routeCoordinates.map(([longitude]) => longitude);
-  const routeLatitudes = routeCoordinates.map(([, latitude]) => latitude);
+  const routePoints = [...routeCoordinates, ...(legs?.features.flatMap(({ geometry }) => geometry.coordinates) ?? [])];
+  const routeLongitudes = routePoints.map(([longitude]) => longitude);
+  const routeLatitudes = routePoints.map(([, latitude]) => latitude);
   const west = Math.min(...routeLongitudes);
   const east = Math.max(...routeLongitudes);
   const south = Math.min(...routeLatitudes);
@@ -644,7 +665,7 @@ export function TripMap({
     projectAxis(longitude, west, east), 94 - projectAxis(latitude, south, north),
   ];
   const pinPosition = (coordinates: [number, number], index: number) => {
-    if (!routeActive) return positions[index % positions.length];
+    if (!legs?.features.length) return positions[index % positions.length];
     const [left, top] = projectPoint(coordinates);
     return { left: `${left}%`, top: `${top}%` };
   };
@@ -658,14 +679,19 @@ export function TripMap({
       <div className="demo-road road-c" />
       <div className="demo-park park-a">JARDIM<br />DA ESTRELA</div>
       <div className="demo-park park-b">GRAÇA</div>
-      {routeActive && (
-        <svg className="workspace-route" viewBox="0 0 1000 700" preserveAspectRatio="none" aria-hidden="true">
-          <path d={`M ${routeCoordinates.map((point) => {
-            const [x, y] = projectPoint(point);
-            return `${x * 10} ${y * 7}`;
-          }).join(" L ")}`} />
-        </svg>
-      )}
+      {legs?.features.length ? (
+        <>
+          <svg className="workspace-route" viewBox="0 0 1000 700" preserveAspectRatio="none" aria-hidden="true">
+            {legs.features.map(({ geometry }, index) => (
+              <path key={index} d={`M ${geometry.coordinates.map((point) => {
+                const [x, y] = projectPoint(point);
+                return `${x * 10} ${y * 7}`;
+              }).join(" L ")}`} />
+            ))}
+          </svg>
+          <LegList legs={legs} />
+        </>
+      ) : null}
       {places.map((place, index) => {
         return (
           <div

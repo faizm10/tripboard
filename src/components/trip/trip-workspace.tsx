@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  MessageSquare,
   MoreHorizontal,
   SlidersHorizontal,
   Sparkles,
@@ -76,6 +77,7 @@ import { TripAssistant, type ApplyResult } from "@/components/trip/trip-assistan
 import { AGENDA_MAX_LENGTH } from "@/lib/agenda";
 import { TransitEditor, TransitRideCard, transitLegs, type TransitDraft } from "@/components/trip/day-transit-planner";
 import { buildMapLegs, pickRideOption, type StreetRoute } from "@/lib/map-legs";
+import { markFeatureSeen } from "@/lib/new-features";
 import type { TransitOptionsResult, TransitPathSegment } from "@/lib/transit-routes";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { EditPlaceDialog, type PlaceEditDraft } from "@/components/trip/edit-place-dialog";
@@ -88,9 +90,12 @@ import { HotelQuoteDialog, type HotelQuoteDraft } from "@/components/trip/hotel-
 import { HotelsPanel } from "@/components/trip/hotels-panel";
 import { ImportBookingDialog } from "@/components/trip/import-booking-dialog";
 import { ActivityBanner, ActivityMenu, useTripActivity } from "@/components/trip/trip-activity";
+import { CalendarDialog } from "@/components/trip/calendar-dialog";
+import { ClaudeDialog } from "@/components/trip/claude-dialog";
 import { InviteDialog } from "@/components/trip/invite-dialog";
 import { GroupDialog } from "@/components/trip/group-dialog";
 import { TripDraftsDialog } from "@/components/trip/trip-drafts-dialog";
+import { NewBadge } from "@/components/trip/new-badge";
 import { TripGuardDialog } from "@/components/trip/tripguard-dialog";
 import type { TripDraft } from "@/lib/connect/drafts";
 import { openIncidents } from "@/lib/tripguard/view";
@@ -209,6 +214,7 @@ export function TripWorkspace({
     endDate: trip.endDate,
   });
   const [selectedId, setSelectedId] = useState(trip.places[0]?.id ?? "");
+  const [placeToReveal, setPlaceToReveal] = useState<{ id: string } | null>(null);
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>(trip.startDate ? "day" : "saved");
   const [activeDate, setActiveDate] = useState<string | null>(trip.startDate || null);
   const [filter, setFilter] = useState<PlaceCategory | "All">("All");
@@ -223,6 +229,10 @@ export function TripWorkspace({
   const workspaceRef = useRef<HTMLDivElement>(null);
   const splitHandleRef = useRef<HTMLDivElement>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [claudeOpen, setClaudeOpen] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const openClaude = () => { markFeatureSeen("claude"); setClaudeOpen(true); };
+  const openCalendar = () => { markFeatureSeen("calendar"); setCalendarOpen(true); };
   const [groupOpen, setGroupOpen] = useState(openGroup);
   const [guardOpen, setGuardOpen] = useState(openTripGuard);
   const [waitingDrafts, setWaitingDrafts] = useState(drafts);
@@ -329,12 +339,29 @@ export function TripWorkspace({
     if (stored !== null) applyMapSplit(workspaceRef.current, splitHandleRef.current, stored);
   }, []);
 
-  const selectPlace = useCallback((id: string) => {
+  const revealPlace = useCallback((id: string) => {
+    const place = places.find((item) => item.id === id);
+    if (!place) return;
     setSelectedId(id);
-    if (window.matchMedia("(min-width: 1100px)").matches) {
-      requestAnimationFrame(() => document.getElementById(`place-${id}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
-    }
-  }, []);
+    setWorkspaceMode((current) => current === "day" ? current : "saved");
+    setFilter((current) => current === place.category ? current : "All");
+    setMobileView("list");
+    setPlaceToReveal({ id });
+  }, [places]);
+
+  const selectMapPlace = useCallback((id: string) => {
+    if (window.matchMedia("(min-width: 1100px)").matches) revealPlace(id);
+    else setSelectedId(id);
+  }, [revealPlace]);
+
+  useEffect(() => {
+    if (!placeToReveal) return;
+    const row = document.getElementById(`place-${placeToReveal.id}`);
+    if (!row) return;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    row.focus({ preventScroll: true });
+    row.scrollIntoView({ behavior: reducedMotion ? "instant" : "smooth", block: "center" });
+  }, [placeToReveal]);
 
   useEffect(() => {
     if (!routeMode || routeStops.length < 2) {
@@ -1029,7 +1056,8 @@ export function TripWorkspace({
               <DropdownMenuItem onSelect={() => setGroupOpen(true)}><Users size={16} /> Group</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setGuardOpen(true)}><ShieldCheck size={16} /> TripGuard{guardAlerts.length ? ` (${guardAlerts.length})` : ""}</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setInviteOpen(true)}><Share2 size={16} /> Invite people</DropdownMenuItem>
-              <DropdownMenuItem asChild><a href={`/trips/${trip.id}/calendar`}><CalendarPlus size={16} /> Export calendar</a></DropdownMenuItem>
+              <DropdownMenuItem onSelect={openClaude}><MessageSquare size={16} /> Plan with Claude <NewBadge feature="claude" /></DropdownMenuItem>
+              <DropdownMenuItem onSelect={openCalendar}><CalendarPlus size={16} /> Add to calendar <NewBadge feature="calendar" /></DropdownMenuItem>
               <DropdownMenuItem asChild><a href={`/trips/${trip.id}/print`}><Printer size={16} /> Printable itinerary</a></DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -1043,7 +1071,8 @@ export function TripWorkspace({
               {saveState === "saving" ? "Saving" : saveState === "saved" ? "Saved" : (saveNotice || "Couldn’t save")}
             </span>
           ) : null}
-          <a className="trip-bar-link" href={`/trips/${trip.id}/calendar`}><CalendarPlus size={14} /> Export calendar</a>
+          <button onClick={openClaude} type="button"><MessageSquare size={14} /> Plan with Claude <NewBadge feature="claude" /></button>
+          <button onClick={openCalendar} type="button"><CalendarPlus size={14} /> Add to calendar <NewBadge feature="calendar" /></button>
           <a className="trip-bar-link" href={`/trips/${trip.id}/print`}><Printer size={14} /> Print</a>
           {persistable ? <ActivityMenu items={activity.items} now={activity.dataUpdatedAt} /> : null}
           <button onClick={() => setGroupOpen(true)} type="button"><Users size={14} /> Group</button>
@@ -1161,12 +1190,13 @@ export function TripWorkspace({
               <article
                 className={`saved-place${selectedId === place.id ? " selected" : ""}`}
                 id={`place-${place.id}`}
-                onClick={() => selectPlace(place.id)}
+                onClick={() => setSelectedId(place.id)}
                 onKeyDown={(event) => {
                   if (event.currentTarget !== event.target) return;
-                  if (event.key === "Enter" || event.key === " ") selectPlace(place.id);
+                  if (event.key === "Enter" || event.key === " ") setSelectedId(place.id);
                 }}
                 tabIndex={0}
+                aria-current={selectedId === place.id || undefined}
                 aria-label={`Show ${place.name} on the map`}
                 key={place.id}
               >
@@ -1227,7 +1257,7 @@ export function TripWorkspace({
               choicePending={saveState === "saving"}
               onRemoveNote={removeNote}
               onRemovePlace={removePlace}
-              onSelectPlace={selectPlace}
+              onSelectPlace={setSelectedId}
               onReorderDay={reorderDay}
               onToggleSaved={toggleSaved}
               onUpdateNote={updateNote}
@@ -1293,10 +1323,9 @@ export function TripWorkspace({
           onAddSuggestion={addSuggestionFromMap}
           onClearSuggestions={() => { setAssistantSuggestions([]); setFocusedSuggestionId(null); }}
           onFocusSuggestion={setFocusedSuggestionId}
-          onSelect={selectPlace}
+          onSelect={selectMapPlace}
           places={mapPlaces}
           legs={mapLegs}
-          routeActive={Boolean(routeMode) && routeStops.length >= 2}
           routeCoordinates={routeCoordinates}
           routeNumbers={routeNumbers}
           selectedId={selectedId}
@@ -1306,7 +1335,7 @@ export function TripWorkspace({
         <div className="map-topbar">
           <button className={`route-button${routeMode ? " active" : ""}`} disabled={!routeAvailable} onClick={() => setRouteMode((current) => current ?? "walking")} type="button"><Route size={16} /> {routeMode ? "Route active" : "Plan a route"}</button>
         </div>
-        {selected ? <button className={`mobile-place-peek${selected.category === "Transit" ? " transit" : ""}`} onClick={() => setMobileView("list")} type="button"><span>{selectedMapLabel}</span><strong>{selected.name}</strong><small>{selected.neighborhood} · View details</small></button> : null}
+        {selected ? <button className={`mobile-place-peek${selected.category === "Transit" ? " transit" : ""}`} onClick={() => revealPlace(selected.id)} type="button"><span>{selectedMapLabel}</span><strong>{selected.name}</strong><small>{selected.neighborhood} · View details</small></button> : null}
         {routeMode && routeAvailable ? (
           <div className="route-dock">
             <header><div><p className="eyebrow">Route preview</p><strong>{routeStops.length} stops · {kilometers ?? "…"} km</strong></div><button className="icon-button" onClick={() => setRouteMode(null)} aria-label="Close route preview" type="button"><X size={18} /></button></header>
@@ -1360,6 +1389,8 @@ export function TripWorkspace({
       {importOpen ? <ImportBookingDialog cities={cities} inbox={persistable ? trip.inbox : undefined} tripId={persistable ? trip.id : undefined} onAddHotel={(stay, extras) => saveHotel(stay, "new", extras)} onAddJourney={(journey, extras) => saveFlight(journey, extras)} onClose={() => setImportOpen(false)} tripStart={planDates[0]} /> : null}
       {hotelEditor ? <HotelStayDialog cities={cities} dates={planDates} destination={details.destination} flights={flights} hotel={hotelEditor === "new" ? null : hotelEditor} hotels={plannedHotels} initialDate={activeDate ?? planDates[0] ?? ""} onClose={() => setHotelEditor(null)} onDelete={removeHotel} onSave={saveHotel} /> : null}
       {hotelQuoteEditor ? <HotelQuoteDialog cities={cities} currency={finances?.currency || trip.hotelBudgetCurrency || "USD"} dates={planDates.length ? planDates : itineraryDates} destination={details.destination} hotel={hotelQuoteEditor === "new" ? null : hotelQuoteEditor} onClose={() => setHotelQuoteEditor(null)} onDelete={removeHotel} onSave={(draft) => saveHotel(draft, hotelQuoteEditor)} /> : null}
+      {claudeOpen ? <ClaudeDialog demo={!persistable} onClose={() => setClaudeOpen(false)} tripTitle={details.title} /> : null}
+      {calendarOpen ? <CalendarDialog demo={!persistable} onClose={() => setCalendarOpen(false)} tripId={trip.id} /> : null}
       {inviteOpen ? <InviteDialog demo={!persistable} onClose={() => setInviteOpen(false)} tripId={trip.id} /> : null}
       {groupOpen ? (
         <GroupDialog
@@ -2059,7 +2090,7 @@ function DayPlaceRow({
     <article
       className={`day-stop${selected ? " selected" : ""}${canReorder ? " reorderable" : ""}${dragging ? " dragging" : ""}${dropTarget ? " drop-target" : ""}`}
       draggable={canReorder}
-      id={`day-place-${place.id}`}
+      id={`place-${place.id}`}
       onDragEnd={onDragEnd}
       onDragOver={(event) => { if (!canReorder) return; event.preventDefault(); onDragOver(); }}
       onDragStart={onDragStart}
@@ -2070,6 +2101,7 @@ function DayPlaceRow({
         if (event.key === "Enter" || event.key === " ") onSelect(place.id);
       }}
       tabIndex={0}
+      aria-current={selected || undefined}
       aria-label={`Show ${place.name} on the map`}
       title={place.addedBy ? `Added by ${place.addedBy}` : undefined}
     >

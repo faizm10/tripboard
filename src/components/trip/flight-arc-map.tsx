@@ -74,7 +74,7 @@ export function FlightArcMap({
 
   return (
     <div className={`flight-arc-map${className ? ` ${className}` : ""}`}>
-      <Map className="flight-arc-map-canvas" center={center} zoom={zoom} theme="light">
+      <Map className="flight-arc-map-canvas" center={center} zoom={zoom}>
         {routes.length === 1 ? (
           <FlightRoute
             from={routes[0].from.toUpperCase()}

@@ -20,6 +20,74 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.92.0",
+    date: "2027-01-01",
+    title: "See what's new on your trip",
+    pr: 83,
+    changes: [
+      "Plan with Claude and Add to calendar carry a small New label until you open them.",
+    ],
+  },
+  {
+    version: "2.91.0",
+    date: "2027-01-01",
+    title: "How to plan your trip from Claude",
+    pr: 81,
+    changes: [
+      "Tap Plan with Claude on any trip to see how to connect Claude and what to ask it, with messages that name your trip.",
+      "Add to Claude opens Claude with Tripboard's name and address already filled in. Once it's connected, Ask opens a chat with your message ready.",
+      "Ask for places, day notes, agenda text or costs in Claude. They arrive on your board as a draft, and nothing changes until someone on the trip applies it.",
+    ],
+  },
+  {
+    version: "2.90.0",
+    date: "2027-01-01",
+    title: "Your trip in your own calendar",
+    pr: 78,
+    changes: [
+      "Tap Add to calendar on a trip to get a private link that keeps the trip up to date in Google Calendar, Apple Calendar or Outlook.",
+      "Choose separate events for each journey, stay and day, or one event for the whole trip.",
+      "Notes are left out of the link. You can replace it or turn it off whenever you like, and it stops working if you leave the trip.",
+      "Calendar apps decide how often to check for changes, and some take a day or more. You can still download a one-time copy.",
+    ],
+  },
+  {
+    version: "2.89.0",
+    date: "2027-01-01",
+    title: "Light and dark appearance",
+    pr: 77,
+    changes: [
+      "Tripboard now matches your device's light or dark setting. Tap the sun or moon in the header to switch, and this browser remembers your choice. The maps follow it too.",
+    ],
+  },
+  {
+    version: "2.88.3",
+    date: "2027-01-01",
+    title: "Forwarded booking emails arrive again",
+    pr: 79,
+    changes: [
+      "Booking emails you forward to a trip's address now show up for review. A mistake in checking who sent them was stopping them.",
+    ],
+  },
+  {
+    version: "2.88.2",
+    date: "2027-01-01",
+    title: "Find a place in the list from its map pin",
+    pr: 76,
+    changes: [
+      "Choose a place on the map to jump to its highlighted row. On your phone, tap View details to see the highlighted place in the list.",
+    ],
+  },
+  {
+    version: "2.88.1",
+    date: "2027-01-01",
+    title: "Day plan maps follow your edits",
+    pr: 75,
+    changes: [
+      "When you move or remove a stop in your day plan, the map updates the pin numbers and the lines between stops.",
+    ],
+  },
+  {
     version: "2.88.0",
     date: "2026-12-31",
     title: "Opening hours when you ask",

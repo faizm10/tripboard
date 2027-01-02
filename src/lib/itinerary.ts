@@ -64,15 +64,54 @@ function journeyLabel(flight: Flight) {
   return `${mode} ${flight.departureAirport} → ${flight.arrivalAirport}${flight.flightNumber ? ` (${flight.flightNumber})` : ""}`;
 }
 
+/** How a subscribed calendar shows the trip: an event per journey, stay and day, or one for the whole trip. */
+export type FeedLayout = "items" | "trip";
+
+/** One date-only event from the first planned day to the last, listing what's booked and planned. */
+function wholeTripFields(trip: Trip, tripUrl: string) {
+  const { days } = buildItinerary(trip);
+  if (!days.length) return null;
+  const stays = selectedStays(trip.hotels);
+  const last = [days.at(-1)!.date, ...stays.map((stay) => stay.endDate), ...trip.flights.map((flight) => flight.arrivalDate)].sort().at(-1)!;
+  const lines = [
+    ...trip.flights.toSorted((left, right) => `${left.plannedDate}${left.departureTime}`.localeCompare(`${right.plannedDate}${right.departureTime}`))
+      .map((flight) => `${flight.plannedDate} ${flight.departureTime} · ${journeyLabel(flight)}`),
+    ...stays.toSorted((left, right) => left.startDate.localeCompare(right.startDate)).map((stay) => `${stay.startDate} to ${stay.endDate} · Stay: ${stay.name}`),
+    ...days.filter((day) => day.places.length).map((day) => `${day.date} · ${day.places.map((place) => place.name).join(", ")}`),
+  ];
+  return [
+    `DTSTART;VALUE=DATE:${compactDate(days[0].date)}`,
+    `DTEND;VALUE=DATE:${compactDate(addIsoDays(last, 1))}`,
+    `SUMMARY:${escapeText(trip.title)}`,
+    `LOCATION:${escapeText(trip.destination)}`,
+    `DESCRIPTION:${escapeText([...lines, "", `Open in Tripboard: ${tripUrl}`].join("\n"))}`,
+    `URL:${tripUrl}`,
+    "TRANSP:TRANSPARENT",
+  ];
+}
+
 /**
  * A calendar of the trip with UTC journey times, date-only reminders for unresolved journeys,
- * and date-only events for stays and daily stops.
+ * and date-only events for stays and daily stops. Passing `feed` makes the version calendar apps
+ * subscribe to: anyone holding its link can read it, so it leaves out everything people typed as notes.
  */
-export async function buildTripCalendar(trip: Trip, origin: string, now = new Date()) {
+export async function buildTripCalendar(trip: Trip, origin: string, now = new Date(), feed?: FeedLayout) {
   const stamp = now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
   const events: string[][] = [];
   const event = (uid: string, fields: string[]) => events.push(["BEGIN:VEVENT", `UID:${uid}@usetripboard`, `DTSTAMP:${stamp}`, ...fields, "END:VEVENT"]);
   const tripUrl = `${origin}/trips/${trip.id}`;
+
+  const finish = () => [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Tripboard//Trip calendar//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", `X-WR-CALNAME:${escapeText(trip.title)}`,
+    ...(feed ? ["REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H"] : []),
+    ...events.flat(), "END:VCALENDAR",
+  ].map(fold).join("\r\n") + "\r\n";
+
+  if (feed === "trip") {
+    const fields = wholeTripFields(trip, tripUrl);
+    if (fields) event(`trip-${trip.id}`, fields);
+    return finish();
+  }
 
   const journeyTimes = await Promise.all(trip.flights.map(journeyInstants));
   for (const [index, flight] of trip.flights.entries()) {
@@ -106,12 +145,13 @@ export async function buildTripCalendar(trip: Trip, origin: string, now = new Da
     ]);
   }
   for (const day of buildItinerary(trip).days) {
-    if (!day.places.length && !day.notes.length) continue;
+    const notes = feed ? [] : day.notes;
+    if (!day.places.length && !notes.length) continue;
     const names = day.places.map((place) => place.name);
     const summary = names.length ? `${trip.title}: ${names.slice(0, 2).join(", ")}${names.length > 2 ? ` +${names.length - 2}` : ""}` : `${trip.title}: day notes`;
     const description = [
-      ...day.places.map((place, index) => `${index + 1}. ${place.name}${place.address ? ` · ${place.address}` : ""}${place.note ? ` · ${place.note}` : ""}`),
-      ...day.notes.map((note) => `Note: ${note.note}`),
+      ...day.places.map((place, index) => `${index + 1}. ${place.name}${place.address ? ` · ${place.address}` : ""}${place.note && !feed ? ` · ${place.note}` : ""}`),
+      ...notes.map((note) => `Note: ${note.note}`),
       "",
       `Open in Tripboard: ${tripUrl}`,
     ].join("\n");
@@ -126,7 +166,5 @@ export async function buildTripCalendar(trip: Trip, origin: string, now = new Da
     ]);
   }
 
-  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Tripboard//Trip calendar//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", `X-WR-CALNAME:${escapeText(trip.title)}`, ...events.flat(), "END:VCALENDAR"]
-    .map(fold)
-    .join("\r\n") + "\r\n";
+  return finish();
 }

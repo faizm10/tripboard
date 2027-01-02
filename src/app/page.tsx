@@ -9,6 +9,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
+import { LandingClaude } from "@/components/site/landing-claude";
 import { LandingDemo } from "@/components/site/landing-demo";
 import { LandingFlights } from "@/components/site/landing-flights";
 import { SiteFooter } from "@/components/site/site-footer";
@@ -55,7 +56,7 @@ const features: { icon: LucideIcon; title: string; body: string }[] = [
 
 /**
  * Home. A centred hero over the demo video, the flight map, six things the app
- * does, and one last call to act.
+ * does, how to plan from Claude, and one last call to act.
  */
 export default async function Home() {
   const viewer = await getViewer();
@@ -112,6 +113,8 @@ export default async function Home() {
             ))}
           </ul>
         </section>
+
+        <LandingClaude signedIn={signedIn} />
 
         <section className="lp-cta">
           <h2>

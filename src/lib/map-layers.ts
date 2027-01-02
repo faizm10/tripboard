@@ -1,4 +1,5 @@
 import type { ExpressionSpecification, FilterSpecification, LayerSpecification } from "mapbox-gl";
+import { LEG_INK, LEG_MUTED } from "@/lib/map-legs";
 
 /**
  * Layer definitions for the trip map: the legs between day-plan stops, and the optional transit
@@ -12,17 +13,22 @@ const width: ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 10,
 // Zoom expressions can't be nested inside arithmetic, so the white casing gets its own ramp (3px wider).
 const casingWidth: ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 10, 5.5, 15, 8];
 
-export function legLayers(): LayerSpecification[] {
+export function legLayers(dark = false): LayerSpecification[] {
+  const text = dark ? "#f3ede6" : "#111111";
+  const halo = dark ? "#21201f" : "#ffffff";
+  const color: ExpressionSpecification = dark
+    ? ["match", ["get", "color"], LEG_INK, text, LEG_MUTED, "#afb6bf", ["get", "color"]]
+    : ["get", "color"];
   const line = (id: string, style: "solid" | "dashed" | "dotted", dasharray?: number[]): LayerSpecification => ({
     id,
     type: "line",
     source: LEG_SOURCE,
     filter: ["==", ["get", "style"], style],
     layout: { "line-cap": style === "dotted" ? "round" : "butt", "line-join": "round" },
-    paint: { "line-color": ["get", "color"], "line-width": width, ...(dasharray ? { "line-dasharray": dasharray } : {}) },
+    paint: { "line-color": color, "line-width": width, ...(dasharray ? { "line-dasharray": dasharray } : {}) },
   });
   return [
-    { id: LEG_LAYERS.casing, type: "line", source: LEG_SOURCE, filter: ["!=", ["get", "kind"], "unplanned"], layout: { "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": casingWidth, "line-opacity": 0.9 } },
+    { id: LEG_LAYERS.casing, type: "line", source: LEG_SOURCE, filter: ["!=", ["get", "kind"], "unplanned"], layout: { "line-join": "round" }, paint: { "line-color": halo, "line-width": casingWidth, "line-opacity": 0.9 } },
     line(LEG_LAYERS.solid, "solid"),
     line(LEG_LAYERS.dashed, "dashed", [2, 1.6]),
     line(LEG_LAYERS.dotted, "dotted", [0.1, 1.8]),
@@ -32,7 +38,7 @@ export function legLayers(): LayerSpecification[] {
       source: LEG_SOURCE,
       filter: ["==", ["get", "labelled"], true],
       layout: { "symbol-placement": "line-center", "text-field": ["get", "label"], "text-size": 11, "text-font": ["DIN Pro Medium", "Arial Unicode MS Regular"], "text-allow-overlap": false },
-      paint: { "text-color": "#111111", "text-halo-color": "#ffffff", "text-halo-width": 1.6 },
+      paint: { "text-color": text, "text-halo-color": halo, "text-halo-width": 1.6 },
     },
     // Wide and invisible, so a leg is easy to tap.
     { id: LEG_LAYERS.hit, type: "line", source: LEG_SOURCE, paint: { "line-color": "#000000", "line-opacity": 0, "line-width": 16 } },
@@ -56,7 +62,7 @@ const station: FilterSpecification = ["all", ["==", ["get", "stop_type"], "stati
 const trackColor: ExpressionSpecification = ["match", ["get", "type"], ...TRANSIT_KINDS.flatMap((kind) => [[...kind.types], kind.color]), "#6b6f76"] as unknown as ExpressionSpecification;
 
 /** Subway, tram and rail lines with their stations, drawn from the given Mapbox Streets v8 source. */
-export function transitLayers(source: string): LayerSpecification[] {
+export function transitLayers(source: string, dark = false): LayerSpecification[] {
   return [
     {
       id: TRANSIT_LAYERS.lines,
@@ -88,7 +94,7 @@ export function transitLayers(source: string): LayerSpecification[] {
       minzoom: 13,
       filter: station,
       layout: { "text-field": ["get", "name"], "text-size": 10.5, "text-offset": [0, 0.9], "text-anchor": "top", "text-optional": true, "text-font": ["DIN Pro Medium", "Arial Unicode MS Regular"] },
-      paint: { "text-color": "#3a3f45", "text-halo-color": "#ffffff", "text-halo-width": 1.4 },
+      paint: { "text-color": dark ? "#f3ede6" : "#3a3f45", "text-halo-color": dark ? "#21201f" : "#ffffff", "text-halo-width": 1.4 },
     },
   ];
 }
