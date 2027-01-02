@@ -4,7 +4,7 @@ import { ChevronDown, Plug } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { disconnectConnectedApp } from "@/app/account/connection-actions";
-import { ClaudeExamples, ConnectAddress } from "@/components/connect/claude-guide";
+import { AddToClaude, ClaudeExamples, ConnectAddress } from "@/components/connect/claude-guide";
 import { unwrap } from "@/lib/action-result";
 import { CLAUDE_PLANS_NOTE, CLAUDE_STEPS } from "@/lib/connect/claude-guide";
 import type { KnownApp } from "@/lib/connect/config";
@@ -63,7 +63,7 @@ export function AccountConnections({ address, connections, demo }: { address: st
       {connections.length ? (
         <ul className="account-keys">{connections.map((connection) => <ConnectionRow connection={connection} key={connection.clientId} />)}</ul>
       ) : null}
-      {address && claudeConnected ? <ClaudeExamples /> : null}
+      {address && claudeConnected ? <ClaudeExamples connected /> : null}
       {address ? (
         connections.length ? (
           <details className="connect-more">
@@ -87,6 +87,7 @@ function ConnectSteps({ address, apps }: { address: string; apps: typeof APP_STE
             <details key={app}>
               <summary>Connect {name} <ChevronDown aria-hidden="true" size={16} /></summary>
               <ol>{steps.map((step) => <li key={step}>{step}</li>)}</ol>
+              {app === "claude" ? <div className="connect-add"><AddToClaude address={address} /></div> : null}
               <p>{note}</p>
               {app === "claude" ? <ClaudeExamples /> : null}
             </details>
