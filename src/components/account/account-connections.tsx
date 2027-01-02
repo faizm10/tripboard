@@ -1,10 +1,12 @@
 "use client";
 
-import { Check, ChevronDown, Copy, Plug } from "lucide-react";
+import { ChevronDown, Plug } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { disconnectConnectedApp } from "@/app/account/connection-actions";
+import { AddToClaude, ClaudeExamples, ConnectAddress } from "@/components/connect/claude-guide";
 import { unwrap } from "@/lib/action-result";
+import { CLAUDE_PLANS_NOTE, CLAUDE_STEPS } from "@/lib/connect/claude-guide";
 import type { KnownApp } from "@/lib/connect/config";
 import type { AppConnection } from "@/lib/connect/connections";
 
@@ -13,8 +15,8 @@ const APP_STEPS: { app: KnownApp; name: string; steps?: string[]; note: string }
   {
     app: "claude",
     name: "Claude",
-    steps: ["In Claude, open Settings, then Connectors.", "Choose Add custom connector and paste the address.", "Choose Connect, sign in to Tripboard and tap Allow."],
-    note: "Works on every Claude plan. The free plan has room for one custom connector.",
+    steps: CLAUDE_STEPS,
+    note: CLAUDE_PLANS_NOTE,
   },
   {
     app: "chatgpt",
@@ -46,6 +48,7 @@ function useRefreshOnReturn(enabled: boolean) {
 
 export function AccountConnections({ address, connections, demo }: { address: string | null; connections: AppConnection[]; demo: boolean }) {
   useRefreshOnReturn(Boolean(address));
+  const claudeConnected = connections.some((connection) => connection.app === "claude" && connection.canDraft);
   const remaining = APP_STEPS.filter(({ app }) => !connections.some((connection) => connection.app === app));
 
   return (
@@ -60,6 +63,7 @@ export function AccountConnections({ address, connections, demo }: { address: st
       {connections.length ? (
         <ul className="account-keys">{connections.map((connection) => <ConnectionRow connection={connection} key={connection.clientId} />)}</ul>
       ) : null}
+      {address && claudeConnected ? <ClaudeExamples connected /> : null}
       {address ? (
         connections.length ? (
           <details className="connect-more">
@@ -74,32 +78,18 @@ export function AccountConnections({ address, connections, demo }: { address: st
 }
 
 function ConnectSteps({ address, apps }: { address: string; apps: typeof APP_STEPS }) {
-  const [copied, setCopied] = useState(false);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(address);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // The address stays selectable when the browser blocks copying.
-    }
-  }
-
   return (
     <div className="connect-setup">
-      <p className="connect-label" id="connect-address-label">Tripboard&rsquo;s address for apps</p>
-      <div className="connect-address">
-        <code aria-labelledby="connect-address-label">{address}</code>
-        <button className="button button-small button-ink" onClick={() => void copy()} type="button">{copied ? <Check aria-hidden="true" size={14} /> : <Copy aria-hidden="true" size={14} />} <span aria-live="polite">{copied ? "Copied" : "Copy"}</span></button>
-      </div>
+      <ConnectAddress address={address} />
       {apps.length ? (
         <div className="connect-guides">
           {apps.map(({ app, name, steps, note }) => steps ? (
             <details key={app}>
               <summary>Connect {name} <ChevronDown aria-hidden="true" size={16} /></summary>
               <ol>{steps.map((step) => <li key={step}>{step}</li>)}</ol>
+              {app === "claude" ? <div className="connect-add"><AddToClaude address={address} /></div> : null}
               <p>{note}</p>
+              {app === "claude" ? <ClaudeExamples /> : null}
             </details>
           ) : (
             <div className="connect-soon" key={app}>
