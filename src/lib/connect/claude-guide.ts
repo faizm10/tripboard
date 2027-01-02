@@ -1,12 +1,31 @@
 /** What people need to use Tripboard from Claude, shared by the trip page, the account page and the homepage. */
-export const CLAUDE_CONNECTORS_URL = "https://claude.ai/customize/connectors";
 export const CLAUDE_CHAT_URL = "https://claude.ai/new";
 
-/** Checked against Claude's help page on custom connectors on 2027-01-01. */
+/**
+ * Opens Claude's Add custom connector form with Tripboard's name and address filled in. The person still
+ * confirms it there. Documented at claude.com/docs/connectors/building/directory-vs-custom.
+ */
+export function claudeConnectUrl(address: string) {
+  const url = new URL("https://claude.ai/customize/connectors");
+  url.searchParams.set("modal", "add-custom-connector");
+  url.searchParams.set("connectorName", "Tripboard");
+  url.searchParams.set("connectorUrl", address);
+  return url.toString();
+}
+
+/**
+ * Opens a new chat with the message typed in but not sent. Claude documents `q` for its desktop app and
+ * not for the website, so anything using this should copy the message too.
+ */
+export function claudeAskUrl(message: string) {
+  return `${CLAUDE_CHAT_URL}?q=${encodeURIComponent(message)}`;
+}
+
+/** Checked against Claude's docs on custom connectors on 2027-01-01. */
 export const CLAUDE_STEPS = [
-  "On claude.ai, open Connectors. Choose Add, then Add custom connector.",
-  "Paste Tripboard’s address and choose Continue. For the sign-in method, pick OAuth with Automatic registration, then Add.",
-  "Connect it, sign in to Tripboard and tap Allow.",
+  "Choose Add to Claude. Tripboard’s name and address are already filled in.",
+  "Check them, keep the sign-in settings Claude picked, and choose Add.",
+  "If Claude shows Connect, choose it. Sign in to Tripboard and tap Allow.",
   "In a chat, press +, choose Connectors and switch Tripboard on.",
 ];
 
