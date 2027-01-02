@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ThemeMenu } from "@/components/site/theme-menu";
+import { ThemeToggle } from "@/components/site/theme-toggle";
 import { listenForThemeChanges, THEME_COLORS, THEME_INIT_SCRIPT, THEME_STORAGE_KEY } from "@/lib/color-theme";
 
 const systemPreference = new EventTarget();
@@ -51,17 +51,16 @@ describe("Appearance", () => {
     expect(meta.content).toBe(THEME_COLORS.light);
   });
 
-  it("follows system changes until a user chooses an explicit theme", async () => {
+  it("follows the device until someone switches, then keeps their choice", () => {
     new Function(THEME_INIT_SCRIPT)();
     stopListening = listenForThemeChanges();
     expect(document.documentElement).toHaveClass("dark");
     changeSystemTheme(false);
     expect(document.documentElement).toHaveClass("light");
 
-    render(<ThemeMenu />);
-    fireEvent.keyDown(screen.getByRole("button", { name: "Appearance" }), { key: "Enter" });
-    expect(screen.getByRole("menuitemradio", { name: "System" })).toBeChecked();
-    await act(async () => { fireEvent.click(screen.getByRole("menuitemradio", { name: "Dark" })); });
+    render(<ThemeToggle />);
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Switch to dark mode" }));
 
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
     expect(document.documentElement).toHaveClass("dark");
