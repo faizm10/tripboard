@@ -25,9 +25,9 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: "How to plan your trip from Claude",
     pr: 81,
     changes: [
-      "Tap Plan with Claude on any trip to see how to connect Claude and what to ask it, with messages to copy that name your trip.",
+      "Tap Plan with Claude on any trip to see how to connect Claude and what to ask it, with messages that name your trip.",
+      "Add to Claude opens Claude with Tripboard's name and address already filled in. Once it's connected, Ask opens a chat with your message ready.",
       "Ask for places, day notes, agenda text or costs in Claude. They arrive on your board as a draft, and nothing changes until someone on the trip applies it.",
-      "The steps for connecting Claude are up to date with Claude's current settings.",
     ],
   },
   {
