@@ -1,8 +1,8 @@
 "use client";
 
-import { Check, Copy } from "lucide-react";
+import { ArrowUpRight, Check, Copy } from "lucide-react";
 import { useState } from "react";
-import { claudeExamples } from "@/lib/connect/claude-guide";
+import { claudeAskUrl, claudeConnectUrl, claudeExamples } from "@/lib/connect/claude-guide";
 
 /** Copies text. When the browser blocks it, the text beside the button stays selectable. */
 export function CopyButton({ label, text }: { label?: string; text: string }) {
@@ -25,6 +25,20 @@ export function CopyButton({ label, text }: { label?: string; text: string }) {
   );
 }
 
+/** Opens Claude with Tripboard's details filled in, ready to confirm. */
+export function AddToClaude({ address }: { address: string }) {
+  return <a className="button button-ink" href={claudeConnectUrl(address)} rel="noreferrer" target="_blank">Add to Claude <ArrowUpRight aria-hidden="true" size={15} /></a>;
+}
+
+/** Opens a chat with the message typed in, and copies it in case Claude leaves the box empty. */
+function AskClaude({ label, message }: { label: string; message: string }) {
+  return (
+    <a aria-label={label} className="button button-small button-ink" href={claudeAskUrl(message)} onClick={() => void navigator.clipboard?.writeText(message).catch(() => {})} rel="noreferrer" target="_blank">
+      Ask <ArrowUpRight aria-hidden="true" size={14} />
+    </a>
+  );
+}
+
 export function ConnectAddress({ address }: { address: string }) {
   return (
     <>
@@ -37,15 +51,17 @@ export function ConnectAddress({ address }: { address: string }) {
   );
 }
 
-export function ClaudeExamples({ tripTitle }: { tripTitle?: string }) {
+/** `connected` means Claude can send drafts, so each message can open straight in a chat. */
+export function ClaudeExamples({ connected = false, tripTitle }: { connected?: boolean; tripTitle?: string }) {
   return (
     <div className="claude-examples">
       <h3>Try saying</h3>
       <ul>
         {claudeExamples(tripTitle).map((example, index) => (
-          <li key={example}><span>{example}</span><CopyButton label={`Copy example ${index + 1}`} text={example} /></li>
+          <li key={example}><span>{example}</span>{connected ? <AskClaude label={`Ask Claude example ${index + 1}`} message={example} /> : <CopyButton label={`Copy example ${index + 1}`} text={example} />}</li>
         ))}
       </ul>
+      {connected ? <p className="connect-note">Ask opens Claude with the message typed in. It’s copied too, so paste it if the box is empty.</p> : null}
     </div>
   );
 }
