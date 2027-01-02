@@ -4,9 +4,9 @@ import { ArrowUpRight, Check, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { getClaudeConnection } from "@/app/account/connection-actions";
-import { ClaudeExamples, ConnectAddress } from "@/components/connect/claude-guide";
+import { AddToClaude, ClaudeExamples, ConnectAddress } from "@/components/connect/claude-guide";
 import { unwrap } from "@/lib/action-result";
-import { CLAUDE_CHAT_URL, CLAUDE_CONNECTORS_URL, CLAUDE_PLANS_NOTE, CLAUDE_STEPS, type ClaudeConnection } from "@/lib/connect/claude-guide";
+import { CLAUDE_CHAT_URL, CLAUDE_PLANS_NOTE, CLAUDE_STEPS, type ClaudeConnection } from "@/lib/connect/claude-guide";
 
 /** How to plan this trip by chatting in Claude: connecting it once, then what to say. */
 export function ClaudeDialog({ demo, onClose, tripTitle }: { demo: boolean; onClose: () => void; tripTitle: string }) {
@@ -56,14 +56,18 @@ export function ClaudeDialog({ demo, onClose, tripTitle }: { demo: boolean; onCl
           ) : connection.address ? (
             <div className="claude-setup">
               <h3>Connect it once</h3>
-              <ConnectAddress address={connection.address} />
               <ol>{CLAUDE_STEPS.map((step) => <li key={step}>{step}</li>)}</ol>
-              <a className="button button-ghost" href={CLAUDE_CONNECTORS_URL} rel="noreferrer" target="_blank">Open Claude&rsquo;s connectors <ArrowUpRight aria-hidden="true" size={15} /></a>
+              <AddToClaude address={connection.address} />
+              <details className="claude-manual">
+                <summary>Add it by hand instead</summary>
+                <p>On claude.ai, open Connectors. Choose Add, then Add custom connector, and paste this address.</p>
+                <ConnectAddress address={connection.address} />
+              </details>
               <p className="connect-note">{CLAUDE_PLANS_NOTE}</p>
             </div>
           ) : <p className="claude-status">Connecting apps is switched off on this server right now.</p>}
 
-        <ClaudeExamples tripTitle={tripTitle} />
+        <ClaudeExamples connected={connection?.status === "ready"} tripTitle={tripTitle} />
         <div className="claude-links">
           {connected ? <a className="button button-ink" href={CLAUDE_CHAT_URL} rel="noreferrer" target="_blank">Open Claude <ArrowUpRight aria-hidden="true" size={15} /></a> : null}
           {demo ? null : <Link href="/account#connected-apps">Manage connected apps</Link>}
