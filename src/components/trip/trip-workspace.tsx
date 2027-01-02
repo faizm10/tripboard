@@ -77,6 +77,7 @@ import { TripAssistant, type ApplyResult } from "@/components/trip/trip-assistan
 import { AGENDA_MAX_LENGTH } from "@/lib/agenda";
 import { TransitEditor, TransitRideCard, transitLegs, type TransitDraft } from "@/components/trip/day-transit-planner";
 import { buildMapLegs, pickRideOption, type StreetRoute } from "@/lib/map-legs";
+import { markFeatureSeen } from "@/lib/new-features";
 import type { TransitOptionsResult, TransitPathSegment } from "@/lib/transit-routes";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { EditPlaceDialog, type PlaceEditDraft } from "@/components/trip/edit-place-dialog";
@@ -94,6 +95,7 @@ import { ClaudeDialog } from "@/components/trip/claude-dialog";
 import { InviteDialog } from "@/components/trip/invite-dialog";
 import { GroupDialog } from "@/components/trip/group-dialog";
 import { TripDraftsDialog } from "@/components/trip/trip-drafts-dialog";
+import { NewBadge } from "@/components/trip/new-badge";
 import { TripGuardDialog } from "@/components/trip/tripguard-dialog";
 import type { TripDraft } from "@/lib/connect/drafts";
 import { openIncidents } from "@/lib/tripguard/view";
@@ -229,6 +231,8 @@ export function TripWorkspace({
   const [inviteOpen, setInviteOpen] = useState(false);
   const [claudeOpen, setClaudeOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const openClaude = () => { markFeatureSeen("claude"); setClaudeOpen(true); };
+  const openCalendar = () => { markFeatureSeen("calendar"); setCalendarOpen(true); };
   const [groupOpen, setGroupOpen] = useState(openGroup);
   const [guardOpen, setGuardOpen] = useState(openTripGuard);
   const [waitingDrafts, setWaitingDrafts] = useState(drafts);
@@ -1052,8 +1056,8 @@ export function TripWorkspace({
               <DropdownMenuItem onSelect={() => setGroupOpen(true)}><Users size={16} /> Group</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setGuardOpen(true)}><ShieldCheck size={16} /> TripGuard{guardAlerts.length ? ` (${guardAlerts.length})` : ""}</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setInviteOpen(true)}><Share2 size={16} /> Invite people</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setClaudeOpen(true)}><MessageSquare size={16} /> Plan with Claude</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setCalendarOpen(true)}><CalendarPlus size={16} /> Add to calendar</DropdownMenuItem>
+              <DropdownMenuItem onSelect={openClaude}><MessageSquare size={16} /> Plan with Claude <NewBadge feature="claude" /></DropdownMenuItem>
+              <DropdownMenuItem onSelect={openCalendar}><CalendarPlus size={16} /> Add to calendar <NewBadge feature="calendar" /></DropdownMenuItem>
               <DropdownMenuItem asChild><a href={`/trips/${trip.id}/print`}><Printer size={16} /> Printable itinerary</a></DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -1067,8 +1071,8 @@ export function TripWorkspace({
               {saveState === "saving" ? "Saving" : saveState === "saved" ? "Saved" : (saveNotice || "Couldn’t save")}
             </span>
           ) : null}
-          <button onClick={() => setClaudeOpen(true)} type="button"><MessageSquare size={14} /> Plan with Claude</button>
-          <button onClick={() => setCalendarOpen(true)} type="button"><CalendarPlus size={14} /> Add to calendar</button>
+          <button onClick={openClaude} type="button"><MessageSquare size={14} /> Plan with Claude <NewBadge feature="claude" /></button>
+          <button onClick={openCalendar} type="button"><CalendarPlus size={14} /> Add to calendar <NewBadge feature="calendar" /></button>
           <a className="trip-bar-link" href={`/trips/${trip.id}/print`}><Printer size={14} /> Print</a>
           {persistable ? <ActivityMenu items={activity.items} now={activity.dataUpdatedAt} /> : null}
           <button onClick={() => setGroupOpen(true)} type="button"><Users size={14} /> Group</button>
