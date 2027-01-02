@@ -2,10 +2,12 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { admin } from "better-auth/plugins/admin";
+import { oAuthProxy } from "better-auth/plugins/oauth-proxy";
 import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { isReadonlyCookieStoreError } from "@/lib/auth-errors";
 import { CLOSED_AUTH_PATHS, connectedAppPlugins } from "@/lib/connect/auth-plugins";
+import { PROXY_CALLBACK_PATH, proxyOptions } from "@/lib/auth-proxy";
 import { authSettings } from "@/lib/env";
 import { getDatabase } from "@/lib/db";
 import { authSchema, authUsers } from "@/lib/db/auth-schema";
@@ -23,6 +25,7 @@ function createAuth(settings: NonNullable<ReturnType<typeof authSettings>>, db: 
   const previewOrigins = [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL]
     .filter((host): host is string => Boolean(host))
     .map((host) => `https://${host}`);
+  const proxy = proxyOptions(settings);
   return betterAuth({
     secret: settings.secret,
     baseURL: settings.baseUrl,
@@ -35,8 +38,10 @@ function createAuth(settings: NonNullable<ReturnType<typeof authSettings>>, db: 
     socialProviders: settings.google ? { google: settings.google } : {},
     session: { cookieCache: { enabled: true, maxAge: 300 } },
     // nextCookies must stay last so Server Actions can set the session cookie.
-    plugins: [admin(), ...(settings.baseUrl ? connectedAppPlugins(settings.baseUrl) : []), nextCookies()],
-    disabledPaths: CLOSED_AUTH_PATHS,
+    plugins: [admin(), ...(proxy ? [oAuthProxy(proxy)] : []), ...(settings.baseUrl ? connectedAppPlugins(settings.baseUrl) : []), nextCookies()],
+    // Only a preview may accept a passed-back sign-in. On the live site it would let anyone holding the
+    // previews' secret sign in as someone else.
+    disabledPaths: settings.proxy?.liveUrl ? CLOSED_AUTH_PATHS : [...CLOSED_AUTH_PATHS, PROXY_CALLBACK_PATH],
     logger: { level: "warn" },
     telemetry: { enabled: false },
   });
@@ -59,7 +64,7 @@ export function getAuth() {
   const settings = authSettings();
   const db = getDatabase();
   if (!settings || !db) return null;
-  const key = `${settings.secret}|${settings.baseUrl}|${settings.google?.clientId ?? ""}`;
+  const key = `${settings.secret}|${settings.baseUrl}|${settings.google?.clientId ?? ""}|${settings.proxy?.secret ?? ""}|${settings.proxy?.liveUrl ?? ""}`;
   if (!instance || instance.key !== key) instance = { key, auth: createAuth(settings, db) };
   return instance.auth;
 }

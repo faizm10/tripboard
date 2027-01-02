@@ -11,6 +11,7 @@ Fill in `.env.local` (or run `vercel env pull .env.local`) to connect live servi
 - `BETTER_AUTH_SECRET`: signs sign-in cookies (Better Auth runs inside the app). At least 32 characters (`openssl rand -base64 32`).
 - `BETTER_AUTH_URL`: the public origin, e.g. `https://usetripboard.vercel.app`. Set it for Production only; previews use their own Vercel URL.
 - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (optional): "Sign in with Google". The OAuth client needs `<origin>/api/auth/callback/google` as an authorized redirect URI. Without them, only email sign-in shows.
+- `AUTH_PROXY_SECRET` and `AUTH_PROXY_URL` (optional): "Sign in with Google" on Vercel previews. See [Google sign-in on previews](#google-sign-in-on-previews).
 - `ADMIN_EMAIL`: server-only email allowed to use the `/admin` control tower. Set it to the verified Tripboard administrator email.
 - `NEXT_PUBLIC_MAPBOX_TOKEN` and `MAPBOX_ACCESS_TOKEN`: Mapbox map rendering and Directions.
 - `GOOGLE_MAPS_API_KEY`: Google Places (New) and Geocoding for city search, place search, and photos, plus Routes and Time Zone for transit options in the day planner. Server-only.
@@ -24,6 +25,21 @@ Fill in `.env.local` (or run `vercel env pull .env.local`) to connect live servi
 Create the Google key in [Google Cloud Console](https://console.cloud.google.com/google/maps-apis). Enable **Places API (New)**, **Geocoding API**, **Routes API** and **Time Zone API**, restrict the key to those APIs, and paste it into `.env.local` as `GOOGLE_MAPS_API_KEY`. Do not prefix it with `NEXT_PUBLIC_`. Restart `npm run dev` after adding it.
 
 For a linked Vercel project, `vercel env pull .env.local` fills in the non-secret values. Vercel won't download secrets, so it writes `[SENSITIVE]` for them (including `DATABASE_URL` and `BETTER_AUTH_SECRET`). Tripboard treats `[SENSITIVE]`, blank values, and an auth secret shorter than 32 characters as "not set" and stays in demo mode, logging a warning that says which one. Paste real values from the Supabase dashboard to connect live data. Secrets stay server-only; the only browser-exposed value is the intentionally public `NEXT_PUBLIC_MAPBOX_TOKEN`. Drizzle loads `.env.local` for its CLI commands.
+
+## Google sign-in on previews
+
+Google only returns to addresses registered in advance, and every preview has a new one. So a preview sends Google to the live site, which passes the sign-in back to the preview, encrypted and valid for a minute. Nothing needs registering per branch.
+
+| Variable | Production | Preview |
+|---|---|---|
+| `AUTH_PROXY_SECRET` | same value in both, at least 32 characters (`openssl rand -hex 32`) | same value |
+| `AUTH_PROXY_URL` | leave unset | the live origin, `https://usetripboard.vercel.app` |
+| `GOOGLE_CLIENT_ID` | already set | same value |
+
+- Previews don't need `GOOGLE_CLIENT_SECRET`, because the live site talks to Google.
+- The code and `AUTH_PROXY_SECRET` must be live in Production before previews can use it. Redeploy after changing a variable.
+- Don't reuse `BETTER_AUTH_SECRET` as the proxy secret. The live site never accepts a passed-back sign-in, so the proxy secret alone can't sign anyone in there.
+- The account is created in whichever database the preview uses.
 
 ## Connect Claude, ChatGPT and other apps
 
