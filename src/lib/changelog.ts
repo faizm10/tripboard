@@ -23,6 +23,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "2.91.0",
     date: "2027-01-01",
     title: "How to plan your trip from Claude",
+    pr: 81,
     changes: [
       "Tap Plan with Claude on any trip to see how to connect Claude and what to ask it, with messages to copy that name your trip.",
       "Ask for places, day notes, agenda text or costs in Claude. They arrive on your board as a draft, and nothing changes until someone on the trip applies it.",
