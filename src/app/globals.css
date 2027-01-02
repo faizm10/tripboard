@@ -330,8 +330,9 @@ a { color: inherit; text-decoration: none; }
 .site-nav a, .text-link { border-bottom: 1px solid transparent; transition: border-color var(--dur-fast) var(--ease-out); }
 .site-nav a:hover, .text-link:hover { border-bottom-color: var(--accent); color: var(--accent); }
 .site-actions { display: flex; align-items: center; justify-content: flex-end; gap: 20px; font-size: 14px; }
-.theme-trigger { flex: none; }
-.theme-trigger[data-state="open"] { background: var(--surface); border-color: var(--accent-line); }
+.theme-trigger, .theme-trigger:hover { flex: none; border-color: transparent; }
+.theme-trigger:not(:hover) { background: transparent; }
+.theme-trigger[data-state="open"] { background: var(--surface); }
 .theme-menu { min-width: 144px; }
 
 .hero-section {
