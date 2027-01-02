@@ -2198,12 +2198,12 @@ html {
   border-inline: 1px solid var(--line);
   background: var(--paper);
 }
-.lp-frame > :is(.lp-flights, .lp-features, .lp-cta, .site-footer) {
+.lp-frame > :is(.lp-flights, .lp-features, .lp-claude, .lp-cta, .site-footer) {
   position: relative;
   border-top: 1px solid var(--line);
 }
-.lp-frame > :is(.lp-flights, .lp-features, .lp-cta, .site-footer)::before,
-.lp-frame > :is(.lp-flights, .lp-features, .lp-cta, .site-footer)::after {
+.lp-frame > :is(.lp-flights, .lp-features, .lp-claude, .lp-cta, .site-footer)::before,
+.lp-frame > :is(.lp-flights, .lp-features, .lp-claude, .lp-cta, .site-footer)::after {
   content: "";
   position: absolute;
   z-index: 2;
@@ -2214,8 +2214,8 @@ html {
     linear-gradient(var(--quiet), var(--quiet)) center / 11px 1px no-repeat,
     linear-gradient(var(--quiet), var(--quiet)) center / 1px 11px no-repeat;
 }
-.lp-frame > :is(.lp-flights, .lp-features, .lp-cta, .site-footer)::before { left: -6px; }
-.lp-frame > :is(.lp-flights, .lp-features, .lp-cta, .site-footer)::after { right: -6px; }
+.lp-frame > :is(.lp-flights, .lp-features, .lp-claude, .lp-cta, .site-footer)::before { left: -6px; }
+.lp-frame > :is(.lp-flights, .lp-features, .lp-claude, .lp-cta, .site-footer)::after { right: -6px; }
 
 /* Two-tone headings: the claim in ink, the explanation in grey. */
 .lp h1 span { color: var(--accent); }
@@ -2426,6 +2426,10 @@ html {
 .lp-grid h3 { margin: 22px 0 8px; font-size: 18px; font-weight: 600; letter-spacing: -.025em; }
 .lp-grid p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.55; text-wrap: pretty; }
 
+.lp-claude .lp-grid li > span { color: var(--accent); font-size: 14px; font-weight: 650; }
+.lp-claude .lp-grid h3 { margin-top: 10px; }
+.lp-claude-start { margin: 0; padding: clamp(24px, 3vw, 36px); border-top: 1px solid var(--line); }
+
 .lp-cta {
   display: flex;
   padding: clamp(80px, 10vw, 136px) clamp(20px, 5vw, 64px);
@@ -2448,6 +2452,9 @@ html {
   .lp-grid li:nth-child(2n) { border-right: 0; }
   .lp-grid li:nth-last-child(-n + 3) { border-bottom: 1px solid var(--line); }
   .lp-grid li:nth-last-child(-n + 2) { border-bottom: 0; }
+  .lp-claude .lp-grid { grid-template-columns: 1fr; }
+  .lp-claude .lp-grid li { border-right: 0; border-bottom: 1px solid var(--line); }
+  .lp-claude .lp-grid li:last-child { border-bottom: 0; }
   .lp-flights { grid-template-columns: 1fr; gap: 24px; }
   .lp-flights-copy { max-width: none; }
 }
@@ -3556,6 +3563,21 @@ ul.itinerary-places { list-style: disc; }
 @media (max-width: 900px) { .admin-ai-grid { grid-template-columns: 1fr; } }
 
 /* Connected apps: the approval page, the account section and drafts waiting on a trip */
+.claude-dialog > p { margin: 0 0 14px; font-size: 13px; line-height: 1.5; }
+.claude-dialog > header .icon-button { flex: none; }
+.claude-dialog h3, .claude-examples h3 { margin: 0 0 8px; font-size: 14px; font-weight: 650; }
+.claude-dialog .claude-status { padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.claude-status svg { display: inline; vertical-align: -3px; color: var(--cat-shop-ink); }
+.claude-status a, .claude-links > a:not(.button) { text-decoration: underline; }
+.claude-setup ol { display: grid; margin: 0 0 14px; padding-left: 20px; gap: 6px; font-size: 13px; line-height: 1.5; list-style: decimal; }
+.claude-setup .connect-note { margin-top: 10px; }
+.claude-examples { margin-top: 18px; }
+.claude-examples ul { display: grid; margin: 0; padding: 0; gap: 8px; list-style: none; }
+.claude-examples li { display: flex; padding: 8px 8px 8px 14px; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid var(--line); border-radius: var(--radius-md); font-size: 13px; line-height: 1.45; }
+.claude-examples li > span { min-width: 0; overflow-wrap: anywhere; user-select: all; }
+.claude-examples li > button { flex: none; }
+.connect-guides .claude-examples { margin: 0; padding: 0 16px 16px; }
+.claude-links { display: flex; margin-top: 18px; flex-wrap: wrap; align-items: center; gap: 16px; font-size: 12px; }
 .connect-can { display: grid; max-width: 420px; margin: 0 0 20px; padding: 0; gap: 10px; list-style: none; font-size: 14px; line-height: 1.45; }
 .connect-can li { display: flex; align-items: flex-start; gap: 10px; }
 .connect-can svg { flex: none; margin-top: 2px; color: var(--cat-shop-ink); }
