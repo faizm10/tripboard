@@ -23,6 +23,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "2.92.0",
     date: "2027-01-01",
     title: "See what's new on your trip",
+    pr: 83,
     changes: [
       "Plan with Claude and Add to calendar carry a small New label until you open them.",
     ],
