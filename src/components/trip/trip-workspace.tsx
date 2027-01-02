@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  MessageSquare,
   MoreHorizontal,
   SlidersHorizontal,
   Sparkles,
@@ -89,6 +90,7 @@ import { HotelsPanel } from "@/components/trip/hotels-panel";
 import { ImportBookingDialog } from "@/components/trip/import-booking-dialog";
 import { ActivityBanner, ActivityMenu, useTripActivity } from "@/components/trip/trip-activity";
 import { CalendarDialog } from "@/components/trip/calendar-dialog";
+import { ClaudeDialog } from "@/components/trip/claude-dialog";
 import { InviteDialog } from "@/components/trip/invite-dialog";
 import { GroupDialog } from "@/components/trip/group-dialog";
 import { TripDraftsDialog } from "@/components/trip/trip-drafts-dialog";
@@ -225,6 +227,7 @@ export function TripWorkspace({
   const workspaceRef = useRef<HTMLDivElement>(null);
   const splitHandleRef = useRef<HTMLDivElement>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [claudeOpen, setClaudeOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [groupOpen, setGroupOpen] = useState(openGroup);
   const [guardOpen, setGuardOpen] = useState(openTripGuard);
@@ -1049,6 +1052,7 @@ export function TripWorkspace({
               <DropdownMenuItem onSelect={() => setGroupOpen(true)}><Users size={16} /> Group</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setGuardOpen(true)}><ShieldCheck size={16} /> TripGuard{guardAlerts.length ? ` (${guardAlerts.length})` : ""}</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setInviteOpen(true)}><Share2 size={16} /> Invite people</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setClaudeOpen(true)}><MessageSquare size={16} /> Plan with Claude</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setCalendarOpen(true)}><CalendarPlus size={16} /> Add to calendar</DropdownMenuItem>
               <DropdownMenuItem asChild><a href={`/trips/${trip.id}/print`}><Printer size={16} /> Printable itinerary</a></DropdownMenuItem>
             </DropdownMenuContent>
@@ -1063,6 +1067,7 @@ export function TripWorkspace({
               {saveState === "saving" ? "Saving" : saveState === "saved" ? "Saved" : (saveNotice || "Couldn’t save")}
             </span>
           ) : null}
+          <button onClick={() => setClaudeOpen(true)} type="button"><MessageSquare size={14} /> Plan with Claude</button>
           <button onClick={() => setCalendarOpen(true)} type="button"><CalendarPlus size={14} /> Add to calendar</button>
           <a className="trip-bar-link" href={`/trips/${trip.id}/print`}><Printer size={14} /> Print</a>
           {persistable ? <ActivityMenu items={activity.items} now={activity.dataUpdatedAt} /> : null}
@@ -1380,6 +1385,7 @@ export function TripWorkspace({
       {importOpen ? <ImportBookingDialog cities={cities} inbox={persistable ? trip.inbox : undefined} tripId={persistable ? trip.id : undefined} onAddHotel={(stay, extras) => saveHotel(stay, "new", extras)} onAddJourney={(journey, extras) => saveFlight(journey, extras)} onClose={() => setImportOpen(false)} tripStart={planDates[0]} /> : null}
       {hotelEditor ? <HotelStayDialog cities={cities} dates={planDates} destination={details.destination} flights={flights} hotel={hotelEditor === "new" ? null : hotelEditor} hotels={plannedHotels} initialDate={activeDate ?? planDates[0] ?? ""} onClose={() => setHotelEditor(null)} onDelete={removeHotel} onSave={saveHotel} /> : null}
       {hotelQuoteEditor ? <HotelQuoteDialog cities={cities} currency={finances?.currency || trip.hotelBudgetCurrency || "USD"} dates={planDates.length ? planDates : itineraryDates} destination={details.destination} hotel={hotelQuoteEditor === "new" ? null : hotelQuoteEditor} onClose={() => setHotelQuoteEditor(null)} onDelete={removeHotel} onSave={(draft) => saveHotel(draft, hotelQuoteEditor)} /> : null}
+      {claudeOpen ? <ClaudeDialog demo={!persistable} onClose={() => setClaudeOpen(false)} tripTitle={details.title} /> : null}
       {calendarOpen ? <CalendarDialog demo={!persistable} onClose={() => setCalendarOpen(false)} tripId={trip.id} /> : null}
       {inviteOpen ? <InviteDialog demo={!persistable} onClose={() => setInviteOpen(false)} tripId={trip.id} /> : null}
       {groupOpen ? (
