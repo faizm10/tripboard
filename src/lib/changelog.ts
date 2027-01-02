@@ -20,6 +20,16 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.91.0",
+    date: "2027-01-01",
+    title: "How to plan your trip from Claude",
+    changes: [
+      "Tap Plan with Claude on any trip to see how to connect Claude and what to ask it, with messages to copy that name your trip.",
+      "Ask for places, day notes, agenda text or costs in Claude. They arrive on your board as a draft, and nothing changes until someone on the trip applies it.",
+      "The steps for connecting Claude are up to date with Claude's current settings.",
+    ],
+  },
+  {
     version: "2.90.0",
     date: "2027-01-01",
     title: "Your trip in your own calendar",
