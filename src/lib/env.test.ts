@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { databaseUrl, envValue, authSettings } from "@/lib/env";
+import { authProxySettings, databaseUrl, envValue, authSettings } from "@/lib/env";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -39,5 +39,26 @@ describe("environment values", () => {
     vi.stubEnv("VERCEL_URL", "tripboard-git-x.vercel.app");
     vi.stubEnv("BETTER_AUTH_SECRET", "x".repeat(32));
     expect(authSettings()?.baseUrl).toBe("https://tripboard-git-x.vercel.app");
+  });
+
+  it("lets a preview offer Google through the live site without the client secret", () => {
+    vi.stubEnv("BETTER_AUTH_SECRET", "x".repeat(32));
+    vi.stubEnv("BETTER_AUTH_URL", "");
+    vi.stubEnv("VERCEL_URL", "tripboard-abc.vercel.app");
+    vi.stubEnv("GOOGLE_CLIENT_ID", "id");
+    vi.stubEnv("GOOGLE_CLIENT_SECRET", "");
+    vi.stubEnv("AUTH_PROXY_URL", "https://live.example/");
+    expect(authSettings()?.google).toBeNull();
+    vi.stubEnv("AUTH_PROXY_SECRET", "short");
+    expect(authSettings()?.google).toBeNull();
+    vi.stubEnv("AUTH_PROXY_SECRET", "p".repeat(32));
+    expect(authSettings()).toMatchObject({ google: { clientId: "id" }, proxy: { liveUrl: "https://live.example" } });
+  });
+
+  it("never treats the live site as a preview of itself", () => {
+    vi.stubEnv("BETTER_AUTH_URL", "https://live.example");
+    vi.stubEnv("AUTH_PROXY_SECRET", "p".repeat(32));
+    vi.stubEnv("AUTH_PROXY_URL", "https://live.example/");
+    expect(authProxySettings()?.liveUrl).toBeUndefined();
   });
 });

@@ -49,6 +49,27 @@ export function authBaseUrl() {
 }
 
 /**
+ * Google only returns to addresses registered in advance, and every Vercel preview has a new one. So
+ * previews send Google to the live site, which passes the sign-in back encrypted with a shared secret.
+ * The live site sets only the secret; `liveUrl` is set on previews and says where to send Google.
+ */
+export function authProxySettings() {
+  const secret = envValue("AUTH_PROXY_SECRET");
+  if (!secret) return undefined;
+  if (secret.length < 32) {
+    warnOnce("auth-proxy-secret", "AUTH_PROXY_SECRET is shorter than 32 characters, so Google sign-in on previews is off. Generate one with: openssl rand -hex 32");
+    return undefined;
+  }
+  const url = envValue("AUTH_PROXY_URL")?.replace(/\/$/, "");
+  const liveUrl = url && url !== authBaseUrl() ? url : undefined;
+  if (liveUrl && !/^https?:\/\/[^/]+$/.test(liveUrl)) {
+    warnOnce("auth-proxy-url", "AUTH_PROXY_URL should be the live site's origin, such as https://example.com, so Google sign-in on previews is off.");
+    return undefined;
+  }
+  return { secret, liveUrl };
+}
+
+/**
  * Sign-in needs a secret of at least 32 characters. Google is optional: without
  * its client id and secret, only email sign-in is offered.
  */
@@ -60,10 +81,13 @@ export function authSettings() {
     return null;
   }
   const clientId = envValue("GOOGLE_CLIENT_ID");
-  const clientSecret = envValue("GOOGLE_CLIENT_SECRET");
+  const proxy = authProxySettings();
+  // The live site exchanges the code with Google, so a preview never needs the real client secret.
+  const clientSecret = envValue("GOOGLE_CLIENT_SECRET") ?? (proxy?.liveUrl ? "held-by-the-live-site" : undefined);
   return {
     secret,
     baseUrl: authBaseUrl(),
     google: clientId && clientSecret ? { clientId, clientSecret } : null,
+    proxy,
   };
 }
