@@ -20,6 +20,14 @@ export const REPO_URL = "https://github.com/faizm10/tripboard";
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.92.0",
+    date: "2027-01-01",
+    title: "See what's new on your trip",
+    changes: [
+      "Plan with Claude and Add to calendar carry a small New label until you open them.",
+    ],
+  },
+  {
     version: "2.91.0",
     date: "2027-01-01",
     title: "How to plan your trip from Claude",
