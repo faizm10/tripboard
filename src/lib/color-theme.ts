@@ -1,4 +1,5 @@
 export type ColorTheme = "light" | "dark";
+/** "system" means the person hasn't chosen yet, so the device decides. */
 export type ThemePreference = ColorTheme | "system";
 
 export const THEME_STORAGE_KEY = "tripboard.color-theme";
@@ -28,9 +29,9 @@ function applyTheme(preference: ThemePreference) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLORS[theme]);
 }
 
-export function setThemePreference(preference: ThemePreference) {
-  try { localStorage.setItem(THEME_STORAGE_KEY, preference); } catch { /* Keep the choice for this page. */ }
-  applyTheme(preference);
+export function setColorTheme(theme: ColorTheme) {
+  try { localStorage.setItem(THEME_STORAGE_KEY, theme); } catch { /* Keep the choice for this page. */ }
+  applyTheme(theme);
 }
 
 export function subscribeToTheme(listener: () => void) {
