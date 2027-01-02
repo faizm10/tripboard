@@ -37,7 +37,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: "Light and dark appearance",
     pr: 77,
     changes: [
-      "Use the Appearance menu in the header to switch between Light, Dark, and System. Tripboard remembers your choice on this browser, and the maps follow it too.",
+      "Tripboard now matches your device's light or dark setting. Tap the sun or moon in the header to switch, and this browser remembers your choice. The maps follow it too.",
     ],
   },
   {
